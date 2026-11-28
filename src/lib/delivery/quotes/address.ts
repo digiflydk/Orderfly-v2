@@ -11,6 +11,7 @@ export const deliveryUnitFits = (input: string) => fittedUnit(input) !== null;
 /** Explicit checkout floor/door value, normalised; null when empty. Rejects control/format characters and overlong text. */
 export function normalizeDeliveryUnit(input: string | null | undefined): string | null {
  if (input == null) return null;
+ if (input.length > DELIVERY_UNIT_RAW_MAX) throw Error('ambiguous_delivery_address');
  if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(input.replace(/[\t\n\r]/g, ' '))) throw Error('ambiguous_delivery_address');
  const unit = fittedUnit(input);
  if (unit === null) throw Error('ambiguous_delivery_address');
