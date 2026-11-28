@@ -30,9 +30,11 @@ test('Etage/dør: explicit field wins, comma suffix is the fallback, and both ar
  const both=normalizeDanishDeliveryAddress({...base,street:'Store Kongensgade 50, 4. tv.',unit:'2. th.'});assert.equal(both.unit,'2. th.');assert.equal(both.street,'Store Kongensgade');assert.equal(both.building,'50');
  for(const empty of ['',' \t ',null,undefined])assert.equal(normalizeDanishDeliveryAddress({...base,street:'Store Kongensgade 50, 4. tv.',unit:empty}).unit,'4. tv.');
  assert.equal(normalizeDanishDeliveryAddress({...base,unit:'u'.repeat(60)}).unit,'u'.repeat(60));
- for(const bad of ['u'.repeat(61),'2.\u0000th','2.​th','2.\ud800th'])assert.throws(()=>normalizeDanishDeliveryAddress({...base,unit:bad}),/ambiguous_delivery_address/);
+ for(const bad of ['\uFDFA'.repeat(2_000_000),'u'.repeat(61),'2.\u0000th','2.​th','2.\ud800th'])assert.throws(()=>normalizeDanishDeliveryAddress({...base,unit:bad}),/ambiguous_delivery_address/);
  assert.equal(normalizeDeliveryUnit('２. ｔｈ.'),'2. th.');
- assert.equal(normalizeDeliveryUnit('½'.repeat(20)),'1⁄2'.repeat(20));assert.throws(()=>normalizeDeliveryUnit('½'.repeat(21)),/ambiguous_delivery_address/);
+ assert.equal(normalizeDeliveryUnit('½'.repeat(20)),'1⁄2'.repeat(20));
+ // A huge raw value is refused before NFKC, so untrusted input cannot make the server normalise megabytes (U+FDFA expands 18×).
+ {const t0=Date.now();assert.throws(()=>normalizeDeliveryUnit('\uFDFA'.repeat(2_000_000)),/ambiguous_delivery_address/);assert.ok(Date.now()-t0<200,'raw cap rejects without normalising');}assert.throws(()=>normalizeDeliveryUnit('½'.repeat(21)),/ambiguous_delivery_address/);
  assert.equal(deliveryAddressLine({street:'Store Kongensgade 50',zipCode:'1264',city:'København K'}),'Store Kongensgade 50, 1264 København K');
  assert.equal(deliveryAddressLine({street:'Store Kongensgade 50, 2. th.',zipCode:'1264',city:'København K',unit:null}),'Store Kongensgade 50, 2. th., 1264 København K');
  assert.equal(deliveryAddressLine({street:'Store Kongensgade 50, 4. tv.',zipCode:'1264',city:'København K',unit:' 2. th. '}),'Store Kongensgade 50, 2. th., 1264 København K');

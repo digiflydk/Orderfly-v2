@@ -1,10 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { quoteTimingsSchema } from '@/lib/delivery/quotes/performance-schema';
-import { validManagedDeliveryQuote, type ManagedDeliveryQuoteView, type ManagedQuoteState, type ManagedQuoteAcceptance } from './managed-delivery-quote';
+import { managedQuoteExpired, validManagedDeliveryQuote, type ManagedDeliveryQuoteView, type ManagedQuoteState, type ManagedQuoteAcceptance } from './managed-delivery-quote';
 export type CustomerQuoteResult=(({ok:true}&ManagedDeliveryQuoteView)|{ok:false;code:string;message?:string})&{timings?:unknown};
 // Match the server's minimum remaining lifetime before opening hosted payment.
-export const managedQuotePaymentWindowMs=60_000;
 /** requestIdentity covers every cart/address/time/discount/scope input. Requests
  * are serialized because abandoning a server action does not stop provider I/O. */
 export function useManagedDeliveryQuote<T>({enabled,requestIdentity,input,requestQuote,autoRequestReady=false,locked=false}: {enabled:boolean;requestIdentity:string;input:T|null;requestQuote:(input:T&{checkoutKey:string})=>Promise<CustomerQuoteResult>;autoRequestReady?:boolean;locked?:boolean}) {
@@ -28,7 +27,7 @@ export function useManagedDeliveryQuote<T>({enabled,requestIdentity,input,reques
    const result=await snapshot.requestQuote({...snapshot.input,checkoutKey:key.current});
    clientDuration=performance.now()-started;timings=result.timings;
    if(!mounted.current||token!==sequence.current||!current.current.enabled||current.current.requestIdentity!==expected)return;
-   if(result.ok&&validManagedDeliveryQuote(result)&&result.expiresAtMs>Date.now()+managedQuotePaymentWindowMs){
+   if(result.ok&&validManagedDeliveryQuote(result)&&!managedQuoteExpired(result)){
     setPreviousFeeMinor(lastFee.current);lastFee.current=result.customerFeeMinor;
     setNow(Date.now());setStored({identity:expected,state:{kind:'ready',quote:result}});
    }else setStored({identity:expected,state:{kind:'unavailable',reason:result.ok?'quote_expired':result.code,pickupAllowed:false}});
@@ -51,7 +50,7 @@ export function useManagedDeliveryQuote<T>({enabled,requestIdentity,input,reques
  },[enabled,autoRequestReady,locked,requestIdentity,request,wake]);
  useEffect(()=>{if(!enabled)return;const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[enabled]);
  const state:ManagedQuoteState=enabled&&stored.identity===requestIdentity?stored.state:{kind:'idle'};
- const expired=state.kind==='ready'&&state.quote.expiresAtMs<=Math.max(now,Date.now())+managedQuotePaymentWindowMs;
+ const expired=state.kind==='ready'&&managedQuoteExpired(state.quote,now);
  const quote=autoRequestReady&&state.kind==='ready'&&!expired?state.quote:null;
  // Like a refusal, an expired quote needs an explicit new request, so no earlier price may be shown meanwhile.
  const failed=state.kind==='unavailable'||expired;

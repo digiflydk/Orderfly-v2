@@ -4,11 +4,11 @@ import { useStorefrontV2 } from '@/context/storefront-v2-context';
 import {NEWSLETTER_CONSENT_VERSION,newsletterConsentText} from '@/lib/marketing/consent';
 import {formatPrice,itemCountLabel,localizeTime} from '@/lib/storefront-format';
 import { Textarea } from '@/components/ui/textarea';
-import { ManagedDeliveryQuote, type ManagedDeliveryQuoteView } from './managed-delivery-quote';
+import { ManagedDeliveryQuote, managedQuoteExpired, type ManagedDeliveryQuoteView } from './managed-delivery-quote';
 import { ManagedDeliveryLoading } from './managed-delivery-loading';
 import { customerDeliveryEstimate } from '@/lib/delivery/customer-eta';
 import {useDeliveryPricePreview} from './use-delivery-price-preview';
-import { useManagedDeliveryQuote, managedQuotePaymentWindowMs } from './use-managed-delivery-quote';
+import { useManagedDeliveryQuote } from './use-managed-delivery-quote';
 import { normalizeDeliveryPhone } from '@/lib/delivery/quotes/phone';
 import { normalizeDanishDeliveryAddress, deliveryUnitFits, DELIVERY_UNIT_MAX } from '@/lib/delivery/quotes/address';
 import { requestManagedDeliveryQuoteAction } from '@/app/checkout/actions';
@@ -776,7 +776,7 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
         taxes: 0
       };
 
-      if(managedActive){if(!deliveryConsent||!managedQuote||quoteIdentityRef.current!==quoteIdentity||managedQuote.expiresAtMs<=Date.now()+managedQuotePaymentWindowMs){setCheckoutError('Vent på en opdateret leveringspris, og kontrollér beløbet før betaling.');return;}paymentDetails.deliveryFee=deliveryConsent.customerFeeMinor/100;}
+      if(managedActive){if(!deliveryConsent||!managedQuote||quoteIdentityRef.current!==quoteIdentity||managedQuoteExpired(managedQuote)){setCheckoutError('Vent på en opdateret leveringspris, og kontrollér beløbet før betaling.');return;}paymentDetails.deliveryFee=deliveryConsent.customerFeeMinor/100;}
 
       // Recheck even if the page or an upsell dialog has been open for a while.
       try { resolveManagedFulfillmentTime(location, deliveryType!, selectedTime, serverNow(), deliverySchedule); }

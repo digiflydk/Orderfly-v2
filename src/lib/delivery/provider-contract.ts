@@ -28,11 +28,12 @@ const tracking = z.string().url().max(2048).refine(v => { const u = new URL(v); 
 export const pickupEstimateProvenanceSchema=z.object({source:text(100),reliability:z.enum(['preliminary','verified_update']),observedAt:instant}).strict();
 export const DELIVERY_ITEM_MAX_OPTIONS = 100;
 export const DELIVERY_ITEM_OPTION_MAX_LENGTH = 150;
-const graphemes = new Intl.Segmenter('und', { granularity: 'grapheme' });
+let graphemes: Intl.Segmenter | undefined;
 /** Fits `value` into `max` UTF-16 units; a cut ends in "…" and never splits a grapheme (emoji, combining marks). */
 export function truncateText(value: string, max: number): string {
   if (value.length <= max) return value;
   let cut = '';
+  graphemes ??= new Intl.Segmenter('und', { granularity: 'grapheme' });
   for (const { segment } of graphemes.segment(value)) { if (cut.length + segment.length > max - 1) break; cut += segment; }
   return `${cut.trimEnd()}…`;
 }
