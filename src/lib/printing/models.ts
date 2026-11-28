@@ -46,3 +46,12 @@ export const PRINTER_TRANSPORT_LABELS: Readonly<Record<PrinterTransport, string>
 export const PRINTER_MANUFACTURER_LABELS: Readonly<Record<PrinterManufacturer, string>> = {
   star: 'Star Micronics', epson: 'Epson',
 };
+
+export type PrinterProfile = { model: PrinterModel; transport: PrinterTransport; paperWidthMm: PaperWidthMm };
+/** After a model change, width and transport fall back to what the model supports. */
+export function fitPrinterProfile(p: PrinterProfile): PrinterProfile {
+  const paperWidthMm = printerModelSupportsWidth(p.model, p.paperWidthMm) ? p.paperWidthMm : p.paperWidthMm === 80 ? 58 : 80;
+  const supported = supportedPrinterProfile({ ...p, paperWidthMm, manufacturer: printerManufacturerOf(p.model) });
+  return { model: p.model, paperWidthMm, transport: supported ? p.transport : defaultPrinterTransport(p.model) };
+}
+export const manufacturerModels = (manufacturer: PrinterManufacturer) => PRINTER_MODELS.filter(model => printerManufacturerOf(model) === manufacturer);

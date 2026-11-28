@@ -5,17 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import type { PrinterConfiguration } from '@/lib/printing/domain';
-import { PRINTER_MANUFACTURERS, PRINTER_MANUFACTURER_LABELS, PRINTER_MODELS, PRINTER_MODEL_LABELS, PRINTER_TRANSPORTS, PRINTER_TRANSPORT_LABELS,
-  defaultPrinterTransport, printerManufacturerOf, printerModelSupportsWidth, supportedPrinterProfile, type PrinterManufacturer, type PrinterModel } from '@/lib/printing/models';
-
-export type PrinterProfile = Pick<PrinterConfiguration, 'model' | 'transport' | 'paperWidthMm'>;
-/** After a model change, width and transport fall back to what the model supports. */
-export function fitPrinterProfile(p: PrinterProfile): PrinterProfile {
-  const paperWidthMm = printerModelSupportsWidth(p.model, p.paperWidthMm) ? p.paperWidthMm : p.paperWidthMm === 80 ? 58 : 80;
-  const supported = supportedPrinterProfile({ ...p, paperWidthMm, manufacturer: printerManufacturerOf(p.model) });
-  return { model: p.model, paperWidthMm, transport: supported ? p.transport : defaultPrinterTransport(p.model) };
-}
-export const manufacturerModels = (manufacturer: PrinterManufacturer) => PRINTER_MODELS.filter(model => printerManufacturerOf(model) === manufacturer);
+import { PRINTER_MANUFACTURERS, PRINTER_MANUFACTURER_LABELS, PRINTER_MODEL_LABELS, PRINTER_TRANSPORTS, PRINTER_TRANSPORT_LABELS,
+  fitPrinterProfile, manufacturerModels, printerManufacturerOf, printerModelSupportsWidth, supportedPrinterProfile, type PrinterManufacturer, type PrinterModel, type PrinterProfile } from '@/lib/printing/models';
 
 type Item = { configuration: PrinterConfiguration; revision: number };
 type Props = { brandId: string; locationId: string; item?: Item; onSaved: () => void; onCancel: () => void; onSessionLost: () => void; permitted: boolean; onPendingChange: (pending: boolean) => void; onFeedback: (message: string, requiresRefresh: boolean) => void };

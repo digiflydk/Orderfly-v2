@@ -5,9 +5,8 @@ import { Input } from '@/components/ui/input';
 import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import { PrinterPilotAddress } from './printer-pilot-address';
 import { PrinterConnectionSecret } from './printer-connection-secret';
-import { fitPrinterProfile, manufacturerModels, type PrinterProfile } from './printer-configuration-form';
 import type { PrinterConfiguration } from '@/lib/printing/domain';
-import { PRINTER_MANUFACTURERS, PRINTER_MANUFACTURER_LABELS, PRINTER_MODEL_LABELS, defaultPrinterTransport, printerManufacturerOf, printerModelSupportsWidth,
+import { PRINTER_MANUFACTURERS, PRINTER_MANUFACTURER_LABELS, PRINTER_MODEL_LABELS, defaultPrinterTransport, fitPrinterProfile, manufacturerModels, type PrinterProfile, printerManufacturerOf, printerModelSupportsWidth,
   type PrinterManufacturer, type PrinterModel } from '@/lib/printing/models';
 type Location = { id: string; brandId: string; name: string };
 type Result = { item: { configuration: PrinterConfiguration; revision: number }; username: string; secret: string };
