@@ -6,6 +6,8 @@ import { createCredentialController, credentialOperationAllowed, type Credential
 import { PrinterConnectionSecret } from './printer-connection-secret';
 import { PrinterPilotControls } from './pilot-controls';
 import { PrinterPilotAddress } from './printer-pilot-address';
+import { serverPolledOutput } from '@/lib/printing/models';
+import type { PrinterConfiguration } from '@/lib/printing/domain';
 
 const labels: Record<CredentialOperation, string> = { issue: 'Opret printeradgang', rotate: 'Erstat adgangskode', revoke: 'Tilbagekald printeradgang' };
 const states = { missing: 'Ikke oprettet', current: 'Oprettet', revoked: 'Tilbagekaldt', stale: 'Printeren er ændret. Adgangskoden skal erstattes.' };
@@ -13,8 +15,9 @@ const states = { missing: 'Ikke oprettet', current: 'Oprettet', revoked: 'Tilbag
 /** Mounted only for the row's authorized superadmin scope; no output activation. */
 export function PrinterCredentialsPanel({ scope, printerName, permitted, onSessionLost, onClose, pilotProfile }: {
   scope: CredentialScope; printerName: string; permitted: boolean; onSessionLost: () => void; onClose: () => void;
-  pilotProfile?: { model: 'mc-print2' | 'mc-print3'; paperWidthMm: 58 | 80; transport: 'cloudprnt-http' | 'cloudprnt-mqtt'; state: 'active' | 'paused' | 'disabled' };
+  pilotProfile?: Pick<PrinterConfiguration, 'manufacturer' | 'model' | 'paperWidthMm' | 'transport' | 'state'>;
 }) {
+  const polled = pilotProfile && serverPolledOutput(pilotProfile) ? pilotProfile : null;
   const sessionLost = useRef(onSessionLost); sessionLost.current = onSessionLost;
   const controller = useMemo(() => createCredentialController({ brandId: scope.brandId, locationId: scope.locationId,
     printerId: scope.printerId, printerRevision: scope.printerRevision }, permitted, () => sessionLost.current()),
@@ -30,7 +33,7 @@ export function PrinterCredentialsPanel({ scope, printerName, permitted, onSessi
     {busy && <p role="status">{view.phase === 'loading' ? 'Indlæser status…' : 'Afventer bekræftelse…'}</p>}
     {view.message && <p role={view.phase === 'error' ? 'alert' : 'status'}>{view.message}</p>}
     {view.metadata && <p>Status: {states[view.metadata.state]}</p>}
-    {permitted && pilotProfile?.transport === 'cloudprnt-http' && <PrinterPilotAddress scope={scope} showUsername={view.phase !== 'secret'} />}
+    {permitted && polled && <PrinterPilotAddress scope={scope} manufacturer={polled.manufacturer} showUsername={view.phase !== 'secret'} />}
     {view.phase === 'confirm' && view.operation && <div className="space-y-3">
       <p>{view.operation === 'issue' ? 'Opret en ny adgangskode til denne printer?' : view.operation === 'rotate'
         ? 'Den tidligere adgangskode stopper med at virke. Erstat den med en ny kode?' : 'Printeren mister sin adgang. Tilbagekald adgangskoden?'}</p>
@@ -45,10 +48,10 @@ export function PrinterCredentialsPanel({ scope, printerName, permitted, onSessi
       {(['issue', 'rotate', 'revoke'] as const).filter(op => credentialOperationAllowed(view.metadata!, op)).map(op =>
         <Button key={op} variant={op === 'revoke' ? 'outline' : 'default'} onClick={() => controller.select(op)}>{labels[op]}</Button>)}
     </div>}
-    {view.phase === 'ready' && view.metadata?.state === 'current' && permitted && pilotProfile?.transport === 'cloudprnt-http' && <PrinterPilotControls
+    {view.phase === 'ready' && view.metadata?.state === 'current' && permitted && polled && <PrinterPilotControls
       key={JSON.stringify([scope.brandId, scope.locationId, scope.printerId, scope.printerRevision, view.metadata.credentialRevision])}
-      scope={{ ...scope, credentialRevision: view.metadata.credentialRevision }} model={pilotProfile.model} paperWidthMm={pilotProfile.paperWidthMm}
-      active={pilotProfile.state === 'active'} permitted={permitted} onSessionLost={onSessionLost} />}
+      scope={{ ...scope, credentialRevision: view.metadata.credentialRevision }} model={polled.model} paperWidthMm={polled.paperWidthMm}
+      active={polled.state === 'active'} permitted={permitted} onSessionLost={onSessionLost} />}
     <div className="flex flex-wrap gap-3">
       {permitted && !busy && view.phase !== 'confirm' && view.phase !== 'secret' && <Button variant="outline" onClick={() => void controller.refresh()}>Indlæs status</Button>}
       <Button variant="outline" disabled={view.phase === 'writing'} onClick={close}>Luk</Button>

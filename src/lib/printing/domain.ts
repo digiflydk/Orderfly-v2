@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { PaperWidthMm, PrinterManufacturer, PrinterModel, PrinterTransport } from './models';
 
 /** Server-side printing foundations. No device credentials belong in this model. */
 export type PrintScope = { brandId: string; locationId: string };
@@ -6,11 +7,11 @@ export type PrinterConfiguration = PrintScope & {
   id: string;
   name: string;
   description?: string;
-  manufacturer: 'star';
-  model: 'mc-print2' | 'mc-print3';
-  transport: 'cloudprnt-http' | 'cloudprnt-mqtt';
+  manufacturer: PrinterManufacturer;
+  model: PrinterModel;
+  transport: PrinterTransport;
   state: 'active' | 'paused' | 'disabled';
-  paperWidthMm: 58 | 80;
+  paperWidthMm: PaperWidthMm;
 };
 export type PrintJobKind = 'kitchen' | 'packing';
 export type PrintJobIdentity = PrintScope & {

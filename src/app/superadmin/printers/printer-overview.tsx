@@ -11,6 +11,7 @@ import { PrinterLifecycleDialog } from './printer-lifecycle-dialog';
 import { PrinterCredentialsPanel } from './printer-credentials-panel';
 import { PrinterActivationPanel } from './printer-activation-panel';
 import type { PrinterConfiguration } from '@/lib/printing/domain';
+import { PRINTER_MODELS, PRINTER_MODEL_LABELS, PRINTER_TRANSPORT_LABELS, supportedPrinterProfile } from '@/lib/printing/models';
 
 type Brand = { id: string; name: string };
 type Location = { id: string; name: string; brandId: string };
@@ -52,9 +53,7 @@ function readPage(value: unknown, brandId: string, locationId: string, after: st
     if (!c || !id.test(c.id) || seen.has(c.id) || (model && c.model !== model) || c.brandId !== brandId || c.locationId !== locationId
       || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 80
       || (c.description !== undefined && (typeof c.description !== 'string' || c.description.length > 160))
-      || c.manufacturer !== 'star' || !['mc-print2', 'mc-print3'].includes(c.model)
-      || !['cloudprnt-http', 'cloudprnt-mqtt'].includes(c.transport) || !['active', 'paused', 'disabled'].includes(c.state)
-      || ![58, 80].includes(c.paperWidthMm) || !Number.isSafeInteger(item.revision) || item.revision < 1
+      || !supportedPrinterProfile(c) || !['active', 'paused', 'disabled'].includes(c.state) || !Number.isSafeInteger(item.revision) || item.revision < 1
       || (item.activity !== undefined && !validActivity(item.activity))
       || (item.connection !== undefined && (typeof item.connection.connected !== 'boolean' || !validTimestamp(item.connection.lastSeenAt)
         || typeof item.connection.checkedAt !== 'number' || !validTimestamp(item.connection.checkedAt) || !['test', 'live', null].includes(item.connection.endpoint)))) throw Error('invalid_response');
@@ -207,7 +206,7 @@ export function PrinterOverview({ brands, locations, createLocations = [], editL
                 <TableCell className="max-w-[240px] break-words"><span className="font-semibold">{c.name}</span>{c.description && <p className="mt-1 text-xs text-muted-foreground">{c.description}</p>}</TableCell>
                 <TableCell>{brands.find(b => b.id === c.brandId)?.name}</TableCell>
                 <TableCell>{locations.find(l => l.id === c.locationId && l.brandId === c.brandId)?.name}</TableCell>
-                <TableCell className="text-sm text-muted-foreground"><span className="whitespace-nowrap">Star {c.model === 'mc-print3' ? 'mC-Print3' : 'mC-Print2'}</span><br />{c.paperWidthMm} mm<br /><span className="whitespace-nowrap">{c.transport === 'cloudprnt-http' ? 'CloudPRNT HTTP' : 'CloudPRNT MQTT'}</span></TableCell>
+                <TableCell className="text-sm text-muted-foreground"><span className="whitespace-nowrap">{PRINTER_MODEL_LABELS[c.model]}</span><br />{c.paperWidthMm} mm<br /><span className="whitespace-nowrap">{PRINTER_TRANSPORT_LABELS[c.transport]}</span></TableCell>
                 <TableCell><span className={connected ? 'block whitespace-nowrap text-sm font-medium text-green-700' : 'block whitespace-nowrap text-sm text-muted-foreground'}>{connected ? 'Forbundet' : 'Ikke forbundet'}</span><span className="text-xs text-muted-foreground">{{ active: 'Aktiveret', paused: 'På pause', disabled: 'Deaktiveret' }[c.state]}</span></TableCell>
                 <TableCell className="text-sm">{cn?.lastSeenAt ? <ActivityTime value={cn.lastSeenAt} /> : 'Ingen kontakt registreret'}{cn?.endpoint && <span className="block text-xs text-muted-foreground">{cn.endpoint === 'test' ? 'Test URL' : 'Live URL'}</span>}</TableCell>
                 <TableCell><div className="flex min-w-[245px] flex-wrap gap-2">
@@ -246,7 +245,7 @@ export function PrinterOverview({ brands, locations, createLocations = [], editL
         {locations.filter(row => !brandId || row.brandId === brandId).map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
       </AdminSelectField>
       <AdminSelectField label="Printertype" value={model} disabled={!!editor} onChange={event => { setModel(event.target.value); setAfter(null); setFeedback(null); }}>
-        <option value="">Alle printertyper</option><option value="mc-print2">Star mC-Print2</option><option value="mc-print3">Star mC-Print3</option>
+        <option value="">Alle printertyper</option>{PRINTER_MODELS.map(m => <option key={m} value={m}>{PRINTER_MODEL_LABELS[m]}</option>)}
       </AdminSelectField>
       <Button variant="outline" disabled={!!editor} onClick={closeAndRefresh}>
         <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />Opdater
@@ -260,7 +259,7 @@ export function PrinterOverview({ brands, locations, createLocations = [], editL
       key={JSON.stringify([credential.key, credential.item.configuration.brandId, credential.item.configuration.locationId, credential.item.configuration.id, credential.item.revision])}
       scope={{ brandId: credential.item.configuration.brandId, locationId: credential.item.configuration.locationId,
         printerId: credential.item.configuration.id, printerRevision: credential.item.revision }} printerName={credential.item.configuration.name}
-      pilotProfile={{ model: credential.item.configuration.model, paperWidthMm: credential.item.configuration.paperWidthMm, transport: credential.item.configuration.transport, state: credential.item.configuration.state }}
+      pilotProfile={credential.item.configuration}
       permitted={credentialAllowed} onSessionLost={loseSession} onClose={() => setCredential(null)} />}
     {editor && !editor.action && !sessionLost && (editorAllowed || savePending) && <PrinterConfigurationForm
       key={JSON.stringify([editor.scope, editor.item?.configuration.id || '', editor.item?.revision || 0])}
@@ -304,7 +303,7 @@ export function PrinterOverview({ brands, locations, createLocations = [], editL
                   <TableCell>{activity?.printHistory === 'never' ? 'Aldrig printet'
                     : <ActivityTime value={activity?.lastConfirmedPrintAt} />}</TableCell><TableCell>{totalPrinters ?? 'Ikke registreret'}</TableCell>
                   <TableCell className="max-w-[220px] break-words font-medium">{c.name}</TableCell>
-                  <TableCell className="text-muted-foreground"><span className="whitespace-nowrap">Star {c.model === 'mc-print2' ? 'mC-Print2' : 'mC-Print3'}</span><br />{c.transport === 'cloudprnt-http' ? 'CloudPRNT HTTP' : 'CloudPRNT MQTT'}<br />{c.paperWidthMm} mm<br /><a className="text-primary underline" href={`/superadmin/receipts?brandId=${encodeURIComponent(c.brandId)}&model=${c.model}&paperWidthMm=${c.paperWidthMm}#testbon`}>Vis testbon</a><br /><a className="text-primary underline" href={`/superadmin/receipts?type=kitchen&brandId=${encodeURIComponent(c.brandId)}`}>Vis køkkenbon</a></TableCell>
+                  <TableCell className="text-muted-foreground"><span className="whitespace-nowrap">{PRINTER_MODEL_LABELS[c.model]}</span><br />{PRINTER_TRANSPORT_LABELS[c.transport]}<br />{c.paperWidthMm} mm<br /><a className="text-primary underline" href={`/superadmin/receipts?brandId=${encodeURIComponent(c.brandId)}&model=${c.model}&paperWidthMm=${c.paperWidthMm}#testbon`}>Vis testbon</a><br /><a className="text-primary underline" href={`/superadmin/receipts?type=kitchen&brandId=${encodeURIComponent(c.brandId)}`}>Vis køkkenbon</a></TableCell>
                   <TableCell><div className="flex flex-wrap gap-2 min-w-[180px]">
                     <Button aria-label={`Aktivér ${c.name}`} size="sm" variant="outline" disabled={!canEdit || !!editor || !!credential || !!feedback?.requiresRefresh || c.state === 'active'} onClick={() => openEditor({ configuration: c, revision }, 'resume')}>Aktivér</Button>
                     <Button aria-label={`Rediger ${c.name}`} title={!canEdit ? 'Ingen redigeringsadgang på denne lokation' : undefined} size="sm" variant="outline" disabled={!canEdit || !!editor || !!credential || !!feedback?.requiresRefresh || c.state !== 'disabled'} onClick={() => openEditor({ configuration: c, revision })}>Edit</Button>

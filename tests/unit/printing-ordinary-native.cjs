@@ -91,8 +91,12 @@ async function fixture(menu = false) {
   const command = { ...scope, authorization: `Basic ${Buffer.from(`orderfly:${draft.secret}`).toString('base64')}` };
   const poll = () => api.pollOrdinaryPrint({ ...command, ready: true });
   const download = token => api.downloadOrdinaryPrint({ ...command, token });
-  const confirm = (token, code = '200 OK') => api.recordOrdinaryPrintResult({ ...command,
-    query: new URLSearchParams({ token, mac: '00:11:22:33:44:55', code }).toString() });
+  // The CloudPRNT adapter parses the device code; the native lane receives only its outcome.
+  const confirm = (token, code = '200 OK') => {
+    const parsed = load('src/lib/printing/cloudprnt-http.ts').parseCloudPrntConfirmation(
+      new URLSearchParams({ token, mac: '00:11:22:33:44:55', code }).toString());
+    return api.recordOrdinaryPrintResult({ ...command, token: parsed.token, outcome: parsed.outcome });
+  };
   const replay = () => db.runTransaction(async transaction => {
     const outbox = load('src/lib/printing/outbox.ts');
     const plan = await outbox.prepareOriginalPrintIntent(db, transaction, { ...scope, orderId: 'o1', kind: 'kitchen' });
@@ -341,9 +345,8 @@ test('an old confirmed token replay cannot clear a newer in-flight job pointer',
 test('direct result preparation rechecks stopped window instead of trusting wrapper authorization', enabled(async () => {
   const f = await fixture(), offer = await f.poll(); await f.download(offer.jobToken);
   f.window.stoppedAt = Date.now();
-  await assert.rejects(f.db.runTransaction(transaction => f.results.prepareCloudPrntPrintConfirmation(
-    { db: f.db, transaction }, { ...f.command, jobId: f.job.id,
-      query: new URLSearchParams({ token: offer.jobToken, mac: '00:11:22:33:44:55', code: 'OK' }).toString() })));
+  await assert.rejects(f.db.runTransaction(transaction => f.results.preparePrintConfirmation(
+    { db: f.db, transaction }, { ...f.command, jobId: f.job.id, token: offer.jobToken })));
   assert.equal(f.rows.has(path('printResults', f.job.id)), false);
   assert.equal(f.rows.get(path('statusMetadata')).printHistory, 'unknown');
 }));

@@ -18,6 +18,7 @@ import { readBrandAutomaticPrintPolicy } from './brand-automatic-print';
 import { prepareAutomaticOutputTargets } from './automatic-output-policy';
 import { ordinaryDispatchSchema } from './ordinary-print-storage';
 import { orderTestBinding as binding, orderTestScopeSchema, orderTestWindowSchema, ORDER_TEST_WINDOW_MS } from './order-test-schema';
+import { serverPolledOutput } from './models';
 export { orderTestScopeSchema, orderTestWindowSchema, ORDER_TEST_WINDOW_MS } from './order-test-schema';
 
 const revision = z.number().int().positive().safe();
@@ -75,7 +76,7 @@ export async function requireOrdinaryOutputPolicy(context: NativeTransactionCont
     || c.data.revokedAt !== null || c.data.issuedAt > now || p.data.revision !== identity.printerRevision
     || p.data.configuration.id !== identity.printerId || p.data.configuration.brandId !== identity.brandId
     || p.data.configuration.locationId !== identity.locationId || p.data.configuration.state !== 'active'
-    || p.data.configuration.transport !== 'cloudprnt-http' || p.data.configuration.manufacturer !== 'star'
+    || !serverPolledOutput(p.data.configuration)
     || p.data.configuration.model !== w.data.model || p.data.configuration.paperWidthMm !== w.data.paperWidthMm
     || w.data.stoppedAt !== null || now < w.data.issuedAt || now >= w.data.expiresAt) return fail('order_test_conflict');
   return Object.freeze({ model: w.data.model, paperWidthMm: w.data.paperWidthMm,
@@ -160,8 +161,7 @@ export async function controlOrderTestWindow(input: unknown) {
         }
         return project({ ...w.data, stoppedAt: w.data.stoppedAt ?? now });
       }
-      if (window.exists || p.data.configuration.state !== 'active' || p.data.configuration.transport !== 'cloudprnt-http'
-        || p.data.configuration.manufacturer !== 'star') return fail('order_test_conflict');
+      if (window.exists || p.data.configuration.state !== 'active' || !serverPolledOutput(p.data.configuration)) return fail('order_test_conflict');
       let qid = randomBytes(32).toString('base64url');
       if (a.operation === 'start') {
       const ptr = z.object({ schemaVersion: z.literal(1), sessionId: token }).strict().safeParse(pointer.data());

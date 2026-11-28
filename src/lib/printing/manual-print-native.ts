@@ -5,7 +5,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import type { NativeTransactionContext } from '@/lib/server/firestore-compat';
 import { verifyCloudPrntHttpDevice } from './cloudprnt-http-auth';
 import { storedPrinterSchema } from './storage';
-import { parseCloudPrntConfirmation } from './cloudprnt-http';
+import { printOutcomeSchema } from './print-result-native';
+import { serverPolledOutput } from './models';
 import { ManualPrintError, MANUAL_PRINT_MAX_BYTES, manualPrintPointerSchema,
   storedManualPrintJobSchema, type ManualPrintJob } from './manual-print-schema';
 
@@ -34,8 +35,7 @@ async function authorized(context: NativeTransactionContext, command: Command) {
   const configured = storedPrinterSchema.safeParse(row.data());
   if (!configured.success || configured.data.revision !== identity.printerRevision) return conflict();
   const dispatchAllowed = ['active', 'trialing'].includes(brand.data()?.status) && identity.printerState === 'active'
-    && configured.data.configuration.manufacturer === 'star' && configured.data.configuration.transport === 'cloudprnt-http'
-    && ['mc-print2', 'mc-print3'].includes(configured.data.configuration.model);
+    && serverPolledOutput(configured.data.configuration);
   return { printer, identity, dispatchAllowed };
 }
 function checkedJob(value: unknown, requestId: string, identity: Awaited<ReturnType<typeof verifyCloudPrntHttpDevice>>, now: number,
@@ -67,11 +67,12 @@ function payload(job: ManualPrintJob) {
 /** Explicit manual work only. null permits the ordinary lane to try; an occupied
  * manual pointer blocks ordinary offers. Both transactions read both pointers. */
 export async function pollManualPrint(input: unknown) {
-  const parsed = commandSchema.extend({ ready: z.boolean() }).strict().safeParse(input);
+  const parsed = commandSchema.extend({ ready: z.boolean(), deliveryToken: token.optional() }).strict().safeParse(input);
   if (!parsed.success) return conflict();
-  const { ready, ...command } = parsed.data, db = getAdminDb();
-  // One random token per operation, also across native transaction retries.
-  const deliveryToken = randomBytes(32).toString('base64url'), digest = tokenDigest(command, deliveryToken);
+  const { ready, deliveryToken: supplied, ...command } = parsed.data, db = getAdminDb();
+  // One token per operation, also across native transaction retries. Epson SDP
+  // supplies its own derived token because its job id cannot carry this one.
+  const deliveryToken = supplied ?? randomBytes(32).toString('base64url'), digest = tokenDigest(command, deliveryToken);
   return db.runTransaction(async transaction => {
     const context = { db, transaction }, { printer, identity, dispatchAllowed } = await authorized(context, command);
     const pointerRef = printer.collection('manualState').doc('current');
@@ -153,16 +154,15 @@ export async function downloadManualPrint(input: unknown) {
 /** Device acknowledgement belongs solely to the manual job. It never rewrites
  * original order manifests, original delivery history or synthetic results. */
 export async function recordManualPrintResult(input: unknown) {
-  const parsed = commandSchema.extend({ query: z.string().max(2048) }).strict().safeParse(input);
+  const parsed = commandSchema.extend({ token, outcome: printOutcomeSchema }).strict().safeParse(input);
   if (!parsed.success) return conflict();
-  const { query, ...command } = parsed.data, confirmation = parseCloudPrntConfirmation(query);
-  if (!token.safeParse(confirmation.token).success) return conflict();
+  const { token: deliveryToken, outcome, ...command } = parsed.data;
   const db = getAdminDb();
   return db.runTransaction(async transaction => {
-    const dispatch = await readDispatch({ db, transaction }, command, confirmation.token);
+    const dispatch = await readDispatch({ db, transaction }, command, deliveryToken);
     if (dispatch === null) return null;
     const { printer, ref, job, now } = dispatch;
-    const state = confirmation.outcome === 'confirmed' ? 'confirmed' : confirmation.outcome === 'reported_failure' ? 'failed' : 'unknown';
+    const state = outcome === 'confirmed' ? 'confirmed' : outcome === 'reported_failure' ? 'failed' : 'unknown';
     if (job.state === state && job.completedAt !== null && job.downloadedAt !== null) return { outcome: state, duplicate: true };
     const pointerRef = printer.collection('manualState').doc('current'), pointer = await transaction.get(pointerRef);
     const ptr = manualPrintPointerSchema.safeParse(pointer.data());

@@ -2,12 +2,13 @@ import { deflateSync } from 'node:zlib';
 import { z } from 'zod';
 import { renderKitchenReceipt } from './kitchen-receipt';
 import { kitchenBitmapGlyph } from './kitchen-bitmap-font';
+import { PRINTER_MODELS, printerModelSupportsWidth } from './models';
 
 export const KITCHEN_PNG_LIMITS = Object.freeze({ heightDots: 8192, payloadBytes: 262144 });
 const profileSchema = z.object({
-  model: z.enum(['mc-print2', 'mc-print3']),
+  model: z.enum(PRINTER_MODELS),
   paperWidthMm: z.union([z.literal(58), z.literal(80)]),
-}).strict().refine(value => value.model !== 'mc-print2' || value.paperWidthMm === 58);
+}).strict().refine(value => printerModelSupportsWidth(value.model, value.paperWidthMm));
 
 export class KitchenPngError extends Error {
   constructor(readonly code: 'invalid_profile' | 'unsupported_character' | 'image_too_large') { super(code); }

@@ -3,6 +3,7 @@ import type { NativeTransactionContext } from '@/lib/server/firestore-compat';
 import type { BrandAutomaticPrint } from './brand-automatic-print-schema';
 import { prepareSavedPrinterRouting } from './saved-routing';
 import { credentialSchema } from './device-credentials-service';
+import { serverPolledOutput } from './models';
 
 /** Current routed kitchen targets, not a snapshot captured during a pilot. Every
  * invocation runs in the producer/transport's own native transaction. */
@@ -17,7 +18,7 @@ export async function prepareAutomaticOutputTargets(context: NativeTransactionCo
   const selectedIds = new Set(routing.rules.filter(rule => rule.effect === 'include').map(rule => rule.printerId));
   if (routing.revision === null || !selectedIds.size) return [];
   const targets = routing.printers.filter(printer => selectedIds.has(printer.configuration.id));
-  if (targets.length !== selectedIds.size || targets.some(({ configuration: p }) => p.state !== 'active' || p.transport !== 'cloudprnt-http' || p.manufacturer !== 'star')) return [];
+  if (targets.length !== selectedIds.size || targets.some(({ configuration: p }) => p.state !== 'active' || !serverPolledOutput(p))) return [];
   const credentials = await Promise.all(targets.map(async printer => {
     const saved = await context.transaction.get(context.db.collection('locations').doc(scope.locationId).collection('printers')
       .doc(printer.configuration.id).collection('deviceCredentials').doc('current'));

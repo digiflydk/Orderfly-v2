@@ -10,6 +10,7 @@ import { kitchenPrintEligibility, type KitchenOrder } from './domain';
 import { prepareKitchenPrintSnapshot } from './receipt-print-content';
 import { renderKitchenReceiptSvg } from '@/lib/receipts/print-layout';
 import { rasterizeReceipt } from '@/lib/receipts/print-raster';
+import type { PrinterModel } from './models';
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const invalid = (): never => { throw new Error('ordinary_content_unavailable'); };
@@ -18,7 +19,7 @@ const invalid = (): never => { throw new Error('ordinary_content_unavailable'); 
  * Menu components use scoped native routing and preserve their saved selections.
  */
 export async function prepareOrdinaryJobContent(context: NativeTransactionContext,
-  job: z.infer<typeof storedQueuedPrintJobSchema>, profile: { model: 'mc-print2' | 'mc-print3'; paperWidthMm: 58 | 80 }) {
+  job: z.infer<typeof storedQueuedPrintJobSchema>, profile: { model: PrinterModel; paperWidthMm: 58 | 80 }) {
   if (job.kind !== 'kitchen') return invalid();
   const { db, transaction: tx } = context;
   const orderRef = db.collection('orders').doc(job.orderId);

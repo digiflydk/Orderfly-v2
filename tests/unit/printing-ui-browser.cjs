@@ -253,6 +253,26 @@ for (const [name, width, height] of [['desktop', 1440, 900], ['mobile', 375, 667
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1);
   });
 }
+test('advanced setup constrains an Epson printer to Server Direct Print at 80 mm', async t => {
+  const context = await browser.newContext(); t.after(() => context.close());
+  const page = await context.newPage(), mutations = [];
+  await page.route('**/api/merchant/printers**', async route => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fulfill({ json: { items: [], nextCursor: null } });
+    const body = req.postDataJSON(); mutations.push(body);
+    await route.fulfill({ status: 201, json: { item: { configuration: body.configuration, revision: 1 } } });
+  });
+  await gotoAdvanced(page, origin + '?writes'); await choose(page); await fillNew(page);
+  await page.getByRole('combobox', { name: 'Printermærke', exact: true }).selectOption('epson');
+  await expect(page.getByRole('combobox', { name: 'Printermodel', exact: true })).toHaveValue('tm-m30ii');
+  await expect(page.getByRole('combobox', { name: 'Printtransport', exact: true })).toHaveValue('epson-sdp');
+  await expect(page.getByRole('combobox', { name: 'Papirbredde', exact: true })).toHaveValue('80');
+  for (const value of ['cloudprnt-http', 'cloudprnt-mqtt']) assert.equal(await page.locator(`option[value="${value}"]`).evaluate(option => option.disabled), true);
+  assert.equal(await page.getByRole('option', { name: '58 mm', exact: true }).evaluate(option => option.disabled), true);
+  await page.getByRole('button', { name: 'Gem deaktiveret printer' }).click();
+  await expect(page.getByText('Printeropsætningen er gemt som deaktiveret.', { exact: true })).toBeVisible();
+  assert.deepEqual(mutations, [{ configuration: { id: 'new_printer', brandId: 'a', locationId: 'la', name: 'Køkken Østerbro', description: '', manufacturer: 'epson', model: 'tm-m30ii', transport: 'epson-sdp', state: 'disabled', paperWidthMm: 80 } }]);
+});
 test('write errors retain ordinary input, require fresh conflict data and clear an expired session', async t => {
   const context = await browser.newContext(); t.after(() => context.close()); const page = await context.newPage();
   let status = 400, writes = 0, reads = 0;
@@ -725,6 +745,38 @@ for(const width of [375,1440]) test(`simple enrollment creates once, reveals/cop
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1);assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
  await page.screenshot({path:path.join(root,'test-results',`printing-simple-setup-${width}.png`),fullPage:true});
  await page.getByRole('button',{name:'Færdig',exact:true}).click();await expect(password).toHaveCount(0);
+});
+test('simple enrollment offers Epson at 80 mm only and shows the Server Direct Print addresses and Web Config guide',async t=>{
+ const context=await browser.newContext();t.after(()=>context.close());const page=await context.newPage(),commands=[];
+ await page.route('**/api/merchant/printers?*',route=>route.fulfill({json:{items:[item('epson','a','la',{manufacturer:'epson',model:'tm-m30iii',transport:'epson-sdp',paperWidthMm:80})],nextCursor:null}}));
+ await page.route('**/api/superadmin/printers/connections',async route=>{const c=route.request().postDataJSON();commands.push(c);await route.fulfill({status:201,json:{item:{configuration:{...c,id:'prn_epson',state:'active',transport:'epson-sdp'},revision:1},username:'orderfly',secret:'a'.repeat(43)}})});
+ await page.route('https://setup.test/**',async route=>{const url=new URL(route.request().url());if(url.pathname.startsWith('/api/'))return route.fallback();const res=await fetch(origin+url.pathname+url.search);await route.fulfill({status:200,headers:{'content-type':res.headers.get('content-type')},body:Buffer.from(await res.arrayBuffer())})});
+ await page.goto('https://setup.test/?writes');await choose(page);
+ await expect(page.getByRole('row').filter({hasText:'Køkken epson'})).toContainText('Epson TM-m30III');await expect(page.getByRole('row').filter({hasText:'Køkken epson'})).toContainText('Epson Server Direct Print');
+ await beginConnection(page);
+ const model=page.getByRole('combobox',{name:'Model',exact:true}),width=page.getByRole('combobox',{name:'Bonstørrelse',exact:true});
+ await page.getByLabel('Printermærke').selectOption('epson');
+ await expect(model).toHaveValue('tm-m30ii');assert.deepEqual(await model.locator('option').evaluateAll(o=>o.map(x=>x.value)),['tm-m30ii','tm-m30iii']);
+ await expect(width).toHaveValue('80');assert.equal(await width.locator('option[value="58"]').evaluate(o=>o.disabled),true);
+ await model.selectOption('tm-m30iii');
+ await page.getByRole('button',{name:'Opret',exact:true}).click();await expect(page.getByRole('heading',{name:'Køkken ny er oprettet'})).toBeVisible();
+ assert.deepEqual(commands,[{brandId:'a',locationId:'la',name:'Køkken ny',description:'Pizzastation',manufacturer:'epson',model:'tm-m30iii',paperWidthMm:80}]);
+ await expect(page.getByText('Server Direct Print-indstillinger',{exact:false})).toBeVisible();
+ await expect(page.getByLabel('Server Direct Print-pilotadresse')).toHaveValue('https://setup.test/api/epson-sdp-pilot/a/la/prn_epson');
+ await expect(page.getByLabel('Server Direct Print-ordre-adresse')).toHaveValue('https://setup.test/api/epson-sdp/a/la/prn_epson');
+ await expect(page.getByLabel('CloudPRNT-pilotadresse')).toHaveCount(0);
+ const guide=page.getByRole('region',{name:'Opsætning i Epson Web Config'});
+ for(const text of ['TM-i Settings → Services → Server Direct Print','5 sekunder','local_printer','orderfly'])await expect(guide).toContainText(text);
+});
+test('simple enrollment switches back from Epson to a supported Star profile',async t=>{
+ const context=await browser.newContext();t.after(()=>context.close());const page=await context.newPage(),commands=[];
+ await page.route('**/api/merchant/printers?*',route=>route.fulfill({json:{items:[],nextCursor:null}}));
+ await page.route('**/api/superadmin/printers/connections',async route=>{const c=route.request().postDataJSON();commands.push(c);await route.fulfill({status:201,json:{item:{configuration:{...c,id:'prn_star',state:'active',transport:'cloudprnt-http'},revision:1},username:'orderfly',secret:'a'.repeat(43)}})});
+ await page.goto(origin+'?writes');await beginConnection(page);
+ await page.getByLabel('Printermærke').selectOption('epson');await page.getByLabel('Printermærke').selectOption('star');
+ await page.getByRole('combobox',{name:'Model',exact:true}).selectOption('mc-print2');await expect(page.getByRole('combobox',{name:'Bonstørrelse',exact:true})).toHaveValue('58');
+ await page.getByRole('button',{name:'Opret',exact:true}).click();await expect(page.getByRole('heading',{name:'Køkken ny er oprettet'})).toBeVisible();
+ assert.deepEqual(commands.map(c=>[c.manufacturer,c.model,c.paperWidthMm]),[['star','mc-print2',58]]);
 });
 test('simple enrollment locks pending and unknown outcomes, hides secrets after permission revocation',async t=>{
  const context=await browser.newContext();t.after(()=>context.close());const page=await context.newPage();let release,calls=0,mode='unknown';

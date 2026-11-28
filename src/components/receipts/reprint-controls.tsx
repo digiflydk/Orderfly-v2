@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { serverPolledOutput } from '@/lib/printing/models';
 
 type Scope = { orderId: string; brandId: string; locationId: string; kind: 'kitchen' | 'customer' };
 type Printer = { id: string; name: string; revision: number; connected: boolean; endpoint: 'live' | 'test' | null };
@@ -69,7 +70,7 @@ export function ReprintControls({ translate = (value: string) => value, merchant
           if (!c || c.brandId !== props.brandId || c.locationId !== props.locationId || typeof c.id !== 'string' || !identifier.test(c.id)
             || typeof c.name !== 'string' || !c.name.trim() || c.name.length > 80 || !Number.isSafeInteger(item.revision) || item.revision < 1
             || typeof item.connection?.connected !== 'boolean' || ![null, 'test', 'live'].includes(item.connection?.endpoint)) throw Error('invalid_response');
-          if (c.state === 'active' && c.transport === 'cloudprnt-http') {
+          if (c.state === 'active' && serverPolledOutput(c)) {
             if (found.some(p => p.id === c.id)) throw Error('invalid_response');
             found.push({ id: c.id, name: c.name, revision: item.revision, connected: item.connection.connected, endpoint: item.connection.endpoint });
           }

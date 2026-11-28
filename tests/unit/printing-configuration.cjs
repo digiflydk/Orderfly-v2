@@ -117,3 +117,13 @@ test('pause queues, deactivate rejects new jobs, and soft-delete retains history
   assert.deepEqual(policy('deleted'), { acceptsNewJobs: false, dispatchesJobs: false, visibleInSetup: false, retainHistory: true, reviewQueueBeforeResume: true });
   assert.throws(() => policy('unknown'));
 });
+
+test('Epson TM-m30II/III are 80 mm Server Direct Print printers only, and never carry Star evidence', () => {
+  const epson = { ...config, manufacturer: 'epson', model: 'tm-m30iii', transport: 'epson-sdp' };
+  for (const model of ['tm-m30ii', 'tm-m30iii']) assert.equal(validate({ ...epson, model }, scope, location).ok, true);
+  for (const value of [{ ...epson, paperWidthMm: 58 }, { ...epson, transport: 'cloudprnt-http' }, { ...epson, transport: 'cloudprnt-mqtt' },
+    { ...epson, manufacturer: 'star' }, { ...config, transport: 'epson-sdp' }, { ...config, model: 'tm-m30ii' }]) {
+    assert.deepEqual(validate(value, scope, location), { ok: false, code: 'invalid_configuration' });
+  }
+  assert.deepEqual(capability(epson, { ...evidence, model: 'tm-m30iii' }), { status: 'pending', reason: 'invalid_evidence' });
+});

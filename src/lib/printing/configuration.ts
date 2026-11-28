@@ -1,10 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
 import type { PrinterConfiguration, PrintScope } from './domain';
+import { PRINTER_MANUFACTURERS, PRINTER_MODELS, PRINTER_TRANSPORTS, supportedPrinterProfile } from './models';
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const scopeSchema = z.object({ brandId: identifier, locationId: identifier }).strict();
-const modelSchema = z.enum(['mc-print2', 'mc-print3']);
+const modelSchema = z.enum(PRINTER_MODELS);
 const stateSchema = z.enum(['active', 'paused', 'disabled']);
 
 /** Configuration is a credential-free DTO. Device evidence is never accepted here. */
@@ -14,19 +15,12 @@ export const printerConfigurationSchema = z.object({
   locationId: identifier,
   name: z.string().max(160).regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u).trim().min(1).max(80),
   description: z.string().max(160).regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u).trim().optional(),
-  manufacturer: z.literal('star'),
+  manufacturer: z.enum(PRINTER_MANUFACTURERS),
   model: modelSchema,
-  transport: z.enum(['cloudprnt-http', 'cloudprnt-mqtt']),
+  transport: z.enum(PRINTER_TRANSPORTS),
   state: stateSchema,
   paperWidthMm: z.union([z.literal(58), z.literal(80)]),
-}).strict().superRefine((config, context) => {
-  if (config.model === 'mc-print2' && config.transport === 'cloudprnt-mqtt') {
-    context.addIssue({ code: 'custom', path: ['transport'], message: 'Unsupported transport' });
-  }
-  if (config.model === 'mc-print2' && config.paperWidthMm !== 58) {
-    context.addIssue({ code: 'custom', path: ['paperWidthMm'], message: 'Unsupported paper width' });
-  }
-});
+}).strict().refine(supportedPrinterProfile, { message: 'Unsupported printer profile' });
 
 type ConfigurationResult = { ok: true; configuration: PrinterConfiguration }
   | { ok: false; code: 'invalid_configuration' | 'invalid_scope' | 'scope_mismatch' };
@@ -50,7 +44,8 @@ export function validatePrinterConfiguration(
 
 const deviceEvidenceSchema = z.object({
   printerId: identifier, brandId: identifier, locationId: identifier,
-  model: modelSchema,
+  // Star CloudPRNT firmware evidence; Epson SDP has no equivalent device query.
+  model: z.enum(['mc-print2', 'mc-print3']),
   variant: z.string().regex(/^[A-Z0-9-]{1,32}$/).optional(),
   firmware: z.string().regex(/^\d{1,3}\.\d{1,3}(?:\.\d{1,3})?$/),
   verifiedAt: z.number().int().positive().safe(),

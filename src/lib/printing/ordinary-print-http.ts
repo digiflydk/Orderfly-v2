@@ -103,9 +103,8 @@ export async function handleOrdinaryPrintHttp(request: Request, params: Promise<
     const query = parseCloudPrntConfirmation(url.search);
     if (!token(query.token)) return invalid();
     nativeStarted = true;
-    if (await recordManualPrintResult({ ...command, query: url.search }) === null) {
-      await recordOrdinaryPrintResult({ ...command, query: url.search });
-    }
+    const result = { ...command, token: query.token, outcome: query.outcome };
+    if (await recordManualPrintResult(result) === null) await recordOrdinaryPrintResult(result);
     return reply(200, {});
   } catch (error) {
     if (error instanceof CloudPrntHttpAuthenticationError) return error.code === 'device_unavailable'

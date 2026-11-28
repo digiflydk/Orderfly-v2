@@ -7,6 +7,7 @@ import { credentialSchema } from './device-credentials-service';
 import { createSyntheticTestBonContent, readSyntheticTestBonContent, PrintJobContentError } from './job-content';
 import { directTestSessionSchema } from './direct-test-schema';
 import { pilotQualificationSessionSchema } from './pilot-qualification';
+import { PRINTER_MODELS, printerModelSupportsWidth } from './models';
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -15,18 +16,18 @@ const instant = z.number().int().positive().safe().max(8.64e15);
 const revision = z.number().int().positive().safe();
 const scope = { brandId: id, locationId: id, printerId: id };
 const binding = { ...scope, printerRevision: revision, credentialRevision: revision };
-const creation = z.object({ ...binding, sessionId: token, model: z.enum(['mc-print2', 'mc-print3']),
+const creation = z.object({ ...binding, sessionId: token, model: z.enum(PRINTER_MODELS),
   paperWidthMm: z.union([z.literal(58), z.literal(80)]), createdAt: instant, expiresAt: instant }).strict()
   .refine(row => row.expiresAt > row.createdAt && row.expiresAt - row.createdAt <= 600_000);
 
 export const syntheticPilotJobSchema = z.object({ schemaVersion: z.literal(1), purpose: z.literal('synthetic-testbon'),
-  ...binding, sessionId: token, jobId: token, model: z.enum(['mc-print2', 'mc-print3']),
+  ...binding, sessionId: token, jobId: token, model: z.enum(PRINTER_MODELS),
   paperWidthMm: z.union([z.literal(58), z.literal(80)]), createdAt: instant, expiresAt: instant,
   content: z.unknown(), state: z.enum(['queued', 'offered', 'download_started', 'confirmed', 'failed', 'unknown']),
   tokenDigest: digest.nullable(), offeredAt: instant.nullable(), downloadStartedAt: instant.nullable(),
   confirmedAt: instant.nullable(), outcome: z.enum(['confirmed', 'failed', 'unknown']).nullable(),
 }).strict().refine(row => row.jobId === row.sessionId && row.expiresAt > row.createdAt
-  && row.expiresAt - row.createdAt <= 600_000 && (row.model !== 'mc-print2' || row.paperWidthMm === 58)
+  && row.expiresAt - row.createdAt <= 600_000 && printerModelSupportsWidth(row.model, row.paperWidthMm)
   && (row.state === 'queued'
     ? row.tokenDigest === null && row.offeredAt === null && row.downloadStartedAt === null && row.confirmedAt === null && row.outcome === null
     : row.tokenDigest !== null && row.offeredAt !== null && row.offeredAt >= row.createdAt && row.offeredAt < row.expiresAt
@@ -72,7 +73,8 @@ function request(input: unknown, operation: 'poll' | 'download' | 'result') {
     if (!input || typeof input !== 'object' || Array.isArray(input)
       || ![Object.prototype, null].includes(Object.getPrototypeOf(input))) return invalid();
     const fields = ['brandId', 'locationId', 'printerId', 'authorization', ...(operation === 'poll' ? ['ready'] : ['token']),
-      ...(operation === 'result' ? ['outcome'] : [])];
+      ...(operation === 'result' ? ['outcome'] : []),
+      ...(Object.prototype.hasOwnProperty.call(input, 'deliveryToken') ? ['deliveryToken'] : [])];
     const keys = Reflect.ownKeys(input);
     if (keys.length !== fields.length || keys.some(key => typeof key !== 'string' || !fields.includes(key))) return invalid();
     const copy: Record<string, unknown> = {};
@@ -83,7 +85,7 @@ function request(input: unknown, operation: 'poll' | 'download' | 'result') {
         : typeof d.value !== 'string' || d.value.length > (key === 'authorization' ? 256 : 128)) return invalid();
       copy[key] = d.value;
     }
-    const parsed = z.object({ ...scope, authorization: z.string().min(1).max(256), ready: z.boolean().optional(), token: token.optional(),
+    const parsed = z.object({ ...scope, authorization: z.string().min(1).max(256), ready: z.boolean().optional(), token: token.optional(), deliveryToken: token.optional(),
       outcome: z.enum(['confirmed', 'failed', 'unknown']).optional() }).strict().safeParse(copy);
     if (!parsed.success) return invalid();
     return parsed.data;
@@ -131,10 +133,12 @@ async function operate(input: unknown, operation: 'poll' | 'download' | 'result'
       if (q.contentDigest !== content.sha256) return invalid();
       // Reconstructible only with this current authenticated private credential;
       // no plaintext token or device secret is stored in any native record.
-      const deliveryToken = createHmac('sha256', currentCredential.data.secretDigest).update(JSON.stringify(['orderfly-synthetic-pilot-v1',
+      // Epson SDP supplies a token derived from its short job id; each of its polls
+      // may re-offer an undownloaded job under a new token, never a downloaded one.
+      const deliveryToken = c.deliveryToken ?? createHmac('sha256', currentCredential.data.secretDigest).update(JSON.stringify(['orderfly-synthetic-pilot-v1',
         j.brandId, j.locationId, j.printerId, j.printerRevision, j.credentialRevision, j.jobId, content.sha256])).digest('base64url');
-      const tokenDigest = hash(deliveryToken);
-      if (j.state !== 'queued' && !same(j.tokenDigest!, tokenDigest)) return invalid();
+      const tokenDigest = hash(deliveryToken), sameToken = j.state === 'queued' || same(j.tokenDigest!, tokenDigest);
+      if (!sameToken && !(operation === 'poll' && c.deliveryToken)) return invalid();
       // A terminal pointer deliberately remains reserved. Authenticated ready
       // polls may learn only that no work remains, even after expiry, but only
       // after the entire current private binding and canonical content validate.
@@ -143,7 +147,7 @@ async function operate(input: unknown, operation: 'poll' | 'download' | 'result'
       if (now >= j.expiresAt) return invalid();
       if (operation === 'poll') {
         if (!['queued', 'offered'].includes(j.state)) return { jobReady: false as const };
-        if (j.state === 'queued') tx.set(jobRef, { ...j, state: 'offered', tokenDigest, offeredAt: now });
+        if (!sameToken || j.state === 'queued') tx.set(jobRef, { ...j, state: 'offered', tokenDigest, offeredAt: j.offeredAt ?? now });
         return { jobReady: true as const, mediaTypes: ['image/png'], jobToken: deliveryToken };
       }
       if (!c.token || !same(hash(c.token), tokenDigest)) return invalid();

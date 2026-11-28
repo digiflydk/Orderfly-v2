@@ -7,11 +7,12 @@ import { validatePrinterConfiguration } from './configuration';
 import { storedPrinterSchema } from './storage';
 import { projectPrinterConnection } from './connection-status';
 import { projectPrinterActivity } from './activity-metadata';
+import { PRINTER_MODELS } from './models';
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const readSchema = z.object({
   brandId: identifier, locationId: identifier, printerId: identifier.optional(),
-  after: identifier.optional(), model: z.enum(['mc-print2', 'mc-print3']).optional(),
+  after: identifier.optional(), model: z.enum(PRINTER_MODELS).optional(),
   overview: z.literal('true').optional(),
   limit: z.string().regex(/^(?:[1-9]|[1-4][0-9]|50)$/).optional(),
 }).strict().refine(input => !input.printerId || (!input.after && !input.limit && !input.model && !input.overview));

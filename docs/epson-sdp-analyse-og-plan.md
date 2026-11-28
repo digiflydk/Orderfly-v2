@@ -1,9 +1,13 @@
 # Epson-printere – analyse og plan
 
-Status: **Analyse og plan klar til godkendelse (2026-11-28).** Der er ikke ændret applikationskode.
+Status: **Godkendt af ejeren 2026-11-28** (TM-m30II og TM-m30III, 80 mm). Bygget i issue #944, release 1.2.0. Teknisk beskrivelse: [printing-epson-sdp.md](printing-epson-sdp.md).
 Grundlag: `main` @ `3bb3d98` (Orderfly-v2, release 1.1.1). Esmeralda-repoet berøres ikke.
 
-Byggeriet starter først, når ejeren har godkendt planen og besvaret spørgsmålene i afsnit 6.
+**Afvigelser fra planen under byggeriet:**
+- Ingen ny pilotmetode (`epson_sdp_testbon`). Den eksisterende ét-kliks-testbon (`direct-test-print.ts`) kvalificerer allerede uden firmwareforespørgsel og bruges for Epson. Stars firmwareceremoni forbliver Star-only.
+- Ingen omdøbning af `verifyCloudPrntHttpDevice` og `createCloudPrntClaimAttempt`. Det ville kun være ændringer i navne.
+- Epson begrænser `printjobid` til 30 tegn. Leveringsnøglen (43 tegn) udledes derfor af job-id'et og printerens adgangskode med HMAC. Intet hemmeligt gemmes.
+- Spørgsmål 2 og 3 i afsnit 6 er stadig åbne: en fysisk testprinter og Epsons fulde manual. Fysisk print er derfor ikke verificeret.
 
 ---
 

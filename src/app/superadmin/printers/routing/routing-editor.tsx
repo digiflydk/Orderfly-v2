@@ -4,10 +4,12 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import type { PrinterRoutingRule } from '@/lib/printing/routing-preview';
+import { PRINTER_MANUFACTURERS, PRINTER_MODELS, PRINTER_TRANSPORTS, supportedPrinterProfile } from '@/lib/printing/models';
+import type { PrinterConfiguration } from '@/lib/printing/domain';
 type Brand = { id: string; name: string };
 type Location = Brand & { brandId: string };
 type Choice = { id: string; name: string; categoryId?: string };
-type Printer = { configuration: { id: string; name: string; brandId: string; locationId: string; state: 'active' | 'paused' | 'disabled'; manufacturer: 'star'; model: 'mc-print2' | 'mc-print3'; transport: 'cloudprnt-http' | 'cloudprnt-mqtt'; paperWidthMm: 58 | 80 }; revision: number };
+type Printer = { configuration: Omit<PrinterConfiguration, 'description'>; revision: number };
 const id = z.string().max(128).regex(/^[A-Za-z0-9_-]{1,128}$/);
 const name = z.string().min(1).max(160).refine(value => !!value.trim() && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(value));
 const scopeSchema = z.object({ brandId: id, locationId: id }).strict();
@@ -15,8 +17,8 @@ const ruleSchema = z.object({ id, brandId: id, locationId: id, printerId: id, ef
   match: z.discriminatedUnion('type', [z.object({ type: z.literal('all') }).strict(), z.object({ type: z.literal('product'), id }).strict(), z.object({ type: z.literal('category'), id }).strict()]),
   deliveryTypes: z.array(z.enum(['Pickup', 'Delivery'])).min(1).max(2).optional() }).strict();
 const printerSchema = z.object({ revision: z.number().int().positive().safe(), configuration: z.object({ id, brandId: id, locationId: id,
-  name: name.refine(value => value.length <= 80), state: z.enum(['active', 'paused', 'disabled']), manufacturer: z.literal('star'), model: z.enum(['mc-print2', 'mc-print3']),
-  transport: z.enum(['cloudprnt-http', 'cloudprnt-mqtt']), paperWidthMm: z.union([z.literal(58), z.literal(80)]) }).strict().refine(c => c.model !== 'mc-print2' || c.transport === 'cloudprnt-http' && c.paperWidthMm === 58) }).strict();
+  name: name.refine(value => value.length <= 80), state: z.enum(['active', 'paused', 'disabled']), manufacturer: z.enum(PRINTER_MANUFACTURERS), model: z.enum(PRINTER_MODELS),
+  transport: z.enum(PRINTER_TRANSPORTS), paperWidthMm: z.union([z.literal(58), z.literal(80)]) }).strict().refine(supportedPrinterProfile) }).strict();
 const savedSchema = z.object({ scope: scopeSchema, revision: z.number().int().positive().safe().nullable(), rules: z.array(ruleSchema).max(256), printers: z.array(printerSchema).max(16), referencesVerified: z.boolean(), dispatchAuthorized: z.literal(false) }).strict();
 const pageSchema = z.object({ items: z.array(printerSchema).max(20), nextCursor: id.nullable() }).strict();
 const choicesSchema = z.object({ scope: scopeSchema, kind: z.enum(['product', 'category']), items: z.array(z.object({ id, name, categoryId: id.optional() }).strict()).max(50), nextCursor: id.nullable() }).strict();
