@@ -2,13 +2,14 @@
 export const DELIVERY_UNIT_MAX = 60;
 const STREET_PATTERN = /^(.+?)\s+(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)(?:,\s*(.{1,60}))?$/;
 const tidy = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ');
+/** Length check after the quote's own normalisation (NFKC can lengthen text: "½" becomes "1⁄2"); checkout schemas share it. */
+export const deliveryUnitFits = (input: string) => tidy(input).length <= DELIVERY_UNIT_MAX;
 /** Explicit checkout floor/door value, normalised; null when empty. Rejects control/format characters and overlong text. */
 export function normalizeDeliveryUnit(input: string | null | undefined): string | null {
  if (input == null) return null;
  if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(input.replace(/[\t\n\r]/g, ' '))) throw Error('ambiguous_delivery_address');
- const unit = tidy(input);
- if (unit.length > DELIVERY_UNIT_MAX) throw Error('ambiguous_delivery_address');
- return unit || null;
+ if (!deliveryUnitFits(input)) throw Error('ambiguous_delivery_address');
+ return tidy(input) || null;
 }
 /**
  * Conservative Danish textual split; actual coordinate verification remains the routing adapter's responsibility.
