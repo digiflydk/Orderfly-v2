@@ -32,7 +32,7 @@ test('Change dialog uses shared calculator: expired day cannot be selected, next
     const getTimeSlots = serverSlots();
     const state = [], effects = []; let index = 0, saved;
     const hooks = {
-      useState:initial=>{const i=index++; if (!(i in state)) state[i]=initial; return [state[i],v=>{state[i]=v;}];},
+      useState:initial=>{const i=index++; if (!(i in state)) state[i]=typeof initial==='function'?initial():initial; return [state[i],v=>{state[i]=v;}];},
       useRef:initial=>{const i=index++; return state[i] ||= {current:initial};},
       useEffect:fn=>{effects.push(fn);}, useMemo:fn=>fn(),
     };
@@ -44,7 +44,7 @@ test('Change dialog uses shared calculator: expired day cannot be selected, next
       '@/lib/time-slots':{calculateTimeSlots},
       '@/lib/fulfillment-time':loadTs('src/lib/fulfillment-time.ts'),
       '@/lib/delivery/public-schedule':loadTs('src/lib/delivery/public-schedule.ts'),
-      '@/context/delivery-price-context':{useManagedDeliverySchedule:()=>null},
+      '@/context/delivery-price-context':{useManagedDeliverySchedule:()=>null,useServerNow:()=>()=>new Date()},
       '@/lib/storefront-format':loadTs('src/lib/storefront-format.ts'),
       '@/context/cart-context':{useCart:()=>({location,deliveryType:'pickup',selectedTime:'2026-09-06T10:20:00.000Z',setSelectedTime:v=>saved=v})},
     });
