@@ -384,6 +384,13 @@ test('managed rejected booking is flagged on the board and explained in detail w
  await expect(alert.getByText('Fejlkode til support: unavailable',{exact:true})).toBeVisible();
  await expect(page.getByText(/Kontakt restauranten/)).toHaveCount(0);await expect(page.getByText(/afhentningstid er endnu ikke kendt/)).toHaveCount(0);
 });
+test('a legacy order stored as Refunded reads Refunderet in the neutral colour on the card and in detail',async t=>{
+ const {page}=await fixture(t,768,1024,{orders:[order('ORD-LEGACY',{paymentStatus:'Refunded'})]});
+ const card=page.getByRole('button',{name:'Åbn ordre ORD-LEGACY',exact:true}),label=card.getByText('Refunderet',{exact:true});
+ await expect(label).toHaveClass(/text-slate-700/);await expect(label).not.toHaveClass(/text-amber-900/);
+ await card.click();const detail=page.getByText('Refunderet',{exact:true}).last();
+ await expect(detail).toBeVisible();await expect(detail).toHaveClass(/text-slate-700/);await expect(detail).not.toHaveClass(/text-amber-900/);
+});
 test('managed courier pickup interval is shown as an estimate, never as confirmed',async t=>{
  const managed=order('ORD-ETA',{deliveryType:'Delivery',status:'In Progress',managedDelivery:true,managedDeliveryTracking:{orderId:'ORD-ETA',bookingState:'accepted',deliveryStatus:'courier_assigned',paymentStatus:'paid',trackingUrl:null,deliveryInterval:{earliest:'2026-10-26T11:20:00Z',latest:'2026-10-26T11:40:00Z'},pickupInterval:{earliest:'2026-10-26T11:00:00Z',latest:'2026-10-26T11:10:00Z'},pickupReliable:true,updatedAt:null}});
  const {page}=await fixture(t,768,1024,{orders:[managed]});await page.getByRole('button',{name:'Åbn ordre ORD-ETA',exact:true}).click();

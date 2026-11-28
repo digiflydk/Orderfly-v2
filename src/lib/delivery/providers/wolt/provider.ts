@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { deliveryQuoteRequestSchema, deliveryCreateRequestSchema, deliveryCancelRequestSchema, deliveryReconcileRequestSchema,
   type DeliveryProvider, type DeliveryQuoteRequest, type DeliveryQuoteResult, type DeliveryCreateRequest,
-  type DeliveryCreateResult, type DeliveryCancelResult, type DeliveryReconcileResult, type DeliveryScope, type DeliveryMoney, type DeliveryItem, type ProviderCapabilities } from '../../provider-contract';
+  type DeliveryCreateResult, type DeliveryCancelResult, type DeliveryReconcileResult, type DeliveryScope, type DeliveryMoney, type DeliveryItem, type ProviderCapabilities, truncateText } from '../../provider-contract';
 import { resolveWoltBinding, type WoltBinding, type WoltBindingDependencies } from './binding';
 import { resolveWoltConfig, type WoltEnvironment, type WoltSecretResolver } from './config';
 import { createWoltHttpClient } from './http';
@@ -51,12 +51,7 @@ const nativeFulfillmentValid = (request: DeliveryQuoteRequest) => /^\+[1-9]\d{6,
 // capped to Wolt's 500-character description limit (create.ts parcel schema).
 const WOLT_PARCEL_DESCRIPTION_MAX = 500;
 export function woltParcelDescription(item: DeliveryItem): string {
-  const full = item.options?.length ? `${item.name} (${item.options.join(', ')})` : item.name;
-  if (full.length <= WOLT_PARCEL_DESCRIPTION_MAX) return full;
-  // Cut on code points so a surrogate pair (emoji) is never split.
-  let cut = '';
-  for (const char of full) { if (cut.length + char.length > WOLT_PARCEL_DESCRIPTION_MAX - 1) break; cut += char; }
-  return `${cut.trimEnd()}…`;
+  return truncateText(item.options?.length ? `${item.name} (${item.options.join(', ')})` : item.name, WOLT_PARCEL_DESCRIPTION_MAX);
 }
 // Parcel price is the declared goods value of ONE unit (Wolt multiplies by count).
 // Managed delivery checkout only runs for DKK brands (customer-controller).
@@ -68,11 +63,7 @@ export function woltDropoffComment(unit: string | null, instructions: string): s
   const message = instructions.trim();
   if (!message) return floor;
   const prefix = `${floor ? `${floor}\n` : ''}Besked: `, budget = WOLT_COMMENT_MAX - prefix.length;
-  if (message.length <= budget) return prefix + message;
-  // Cut on code points so a surrogate pair (emoji) is never split.
-  let cut = '';
-  for (const char of message) { if (cut.length + char.length > budget - 1) break; cut += char; }
-  return `${prefix}${cut.trimEnd()}…`;
+  return prefix + truncateText(message, budget);
 }
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;

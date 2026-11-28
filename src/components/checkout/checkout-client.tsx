@@ -10,7 +10,7 @@ import { customerDeliveryEstimate } from '@/lib/delivery/customer-eta';
 import {useDeliveryPricePreview} from './use-delivery-price-preview';
 import { useManagedDeliveryQuote, managedQuotePaymentWindowMs } from './use-managed-delivery-quote';
 import { normalizeDeliveryPhone } from '@/lib/delivery/quotes/phone';
-import { normalizeDanishDeliveryAddress, DELIVERY_UNIT_MAX } from '@/lib/delivery/quotes/address';
+import { normalizeDanishDeliveryAddress, deliveryUnitFits, DELIVERY_UNIT_MAX } from '@/lib/delivery/quotes/address';
 import { requestManagedDeliveryQuoteAction } from '@/app/checkout/actions';
 import { useCheckoutKeyboard } from '@/hooks/use-checkout-keyboard';
 import { statisticsAllowed } from '@/lib/analytics';
@@ -102,7 +102,7 @@ const checkoutSchema = z.object({
   zipCode: z.string().optional(),
   city: z.string().optional(),
   deliveryInstructions: z.string().max(400, 'Leveringsinstruktioner må højst være 400 tegn.').optional(),
-  deliveryUnit: z.string().regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u, 'Etage/dør må kun indeholde almindelige tegn (ingen skjulte tegn eller styretegn).').max(DELIVERY_UNIT_MAX, `Etage/dør må højst være ${DELIVERY_UNIT_MAX} tegn.`).optional(),
+  deliveryUnit: z.string().regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u, 'Etage/dør må kun indeholde almindelige tegn (ingen skjulte tegn eller styretegn).').refine(deliveryUnitFits, `Etage/dør må højst være ${DELIVERY_UNIT_MAX} tegn.`).optional(),
   subscribeToNewsletter: z.boolean().default(false),
   clubTermsAccepted: z.boolean().default(false),
   useClubDiscount: z.boolean().default(false),
