@@ -51,10 +51,13 @@ export function useManagedDeliveryQuote<T>({enabled,requestIdentity,input,reques
  },[enabled,autoRequestReady,locked,requestIdentity,request,wake]);
  useEffect(()=>{if(!enabled)return;const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[enabled]);
  const state:ManagedQuoteState=enabled&&stored.identity===requestIdentity?stored.state:{kind:'idle'};
- const quote=autoRequestReady&&state.kind==='ready'&&state.quote.expiresAtMs>Math.max(now,Date.now())+managedQuotePaymentWindowMs?state.quote:null;
+ const expired=state.kind==='ready'&&state.quote.expiresAtMs<=Math.max(now,Date.now())+managedQuotePaymentWindowMs;
+ const quote=autoRequestReady&&state.kind==='ready'&&!expired?state.quote:null;
+ // Like a refusal, an expired quote needs an explicit new request, so no earlier price may be shown meanwhile.
+ const failed=state.kind==='unavailable'||expired;
  const paymentProof:ManagedQuoteAcceptance|null=quote?{quoteId:quote.quoteId,quoteToken:quote.quoteToken,checkoutFingerprint:quote.checkoutFingerprint,customerFeeMinor:quote.customerFeeMinor,checkoutTotalMinor:quote.checkoutTotalMinor,currency:quote.currency}:null;
  // Render feedback immediately, including debounce and a newer identity queued
  // behind an obsolete request. Failure/expiry stays explicit-retry only.
  const loadingPending=enabled&&autoRequestReady&&input!==null&&(state.kind==='loading'||!locked&&state.kind==='idle');
- return {state,paymentProof,request,previousFeeMinor,checkoutKey:key.current,loadingPending};
+ return {state,paymentProof,request,previousFeeMinor,checkoutKey:key.current,loadingPending,failed};
 }

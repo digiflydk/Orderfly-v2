@@ -9,7 +9,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { displayFulfillmentTime, unavailableTime } from '@/lib/fulfillment-time';
 import { managedFulfillmentSlots, resolveManagedFulfillmentTime } from '@/lib/delivery/public-schedule';
-import { useManagedDeliverySchedule } from '@/context/delivery-price-context';
+import { useManagedDeliverySchedule, useServerNow } from '@/context/delivery-price-context';
 import { useCart } from '@/context/cart-context';
 import { format, addDays, startOfDay, isSameDay } from 'date-fns';
 import { da } from 'date-fns/locale';
@@ -18,12 +18,15 @@ interface TimeSlotDialogProps {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
   locationId: string;
+  /** The ASAP instant the caller submits (checkout's pinned managed ASAP); when omitted the dialog resolves it. */
+  asapInstant?: string | null;
 }
 
-export function TimeSlotDialog({ isOpen, setIsOpen, locationId }: TimeSlotDialogProps) {
+export function TimeSlotDialog({ isOpen, setIsOpen, locationId, asapInstant: submittedAsap }: TimeSlotDialogProps) {
   const { deliveryType, selectedTime, setSelectedTime, location } = useCart();
   const schedule = useManagedDeliverySchedule();
-  const [clock, setClock] = useState(Date.now());
+  const serverNow = useServerNow();
+  const [clock, setClock] = useState(() => serverNow().getTime());
   const today = startOfDay(toZonedTime(new Date(clock), 'Europe/Copenhagen'));
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [month, setMonth] = useState<Date>(today);
@@ -37,7 +40,7 @@ export function TimeSlotDialog({ isOpen, setIsOpen, locationId }: TimeSlotDialog
     const scope = `${locationId}:${deliveryType}`;
     if (openedScope.current === scope) return;
     openedScope.current = scope;
-    const now = new Date();
+    const now = serverNow();
     let date = startOfDay(toZonedTime(now, 'Europe/Copenhagen'));
     if (selectedTime !== 'asap' && Number.isFinite(Date.parse(selectedTime))) {
       date = startOfDay(toZonedTime(new Date(selectedTime), 'Europe/Copenhagen'));
@@ -51,23 +54,24 @@ export function TimeSlotDialog({ isOpen, setIsOpen, locationId }: TimeSlotDialog
     setInternalTime(selectedTime);
     setSaveError(false);
     setClock(now.getTime());
-  }, [isOpen, locationId, deliveryType, location, selectedTime, schedule]);
+  }, [isOpen, locationId, deliveryType, location, selectedTime, schedule, serverNow]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const tick = () => setClock(Date.now());
+    const tick = () => setClock(serverNow().getTime());
     const timer = setInterval(tick, 15000);
     window.addEventListener('focus', tick);
     return () => { clearInterval(timer); window.removeEventListener('focus', tick); };
-  }, [isOpen]);
+  }, [isOpen, serverNow]);
 
   const availableTimes = useMemo(() => location && deliveryType
     ? managedFulfillmentSlots(location, deliveryType, format(selectedDate, 'yyyy-MM-dd'), new Date(clock), schedule) : [],
     [location, deliveryType, selectedDate, clock, schedule]);
   const asapInstant = useMemo(() => {
+    if (submittedAsap !== undefined) return submittedAsap;
     try { return location && deliveryType ? resolveManagedFulfillmentTime(location, deliveryType, 'asap', new Date(clock), schedule) : null; }
     catch { return null; }
-  }, [location, deliveryType, clock, schedule]);
+  }, [submittedAsap, location, deliveryType, clock, schedule]);
   const canSelectAsap = isSameDay(selectedDate, today) && !!asapInstant;
   const selectionValid = internalTime === 'asap' ? canSelectAsap : availableTimes.includes(internalTime);
   const unavailableSelection = !!internalTime && !selectionValid;
@@ -77,17 +81,17 @@ export function TimeSlotDialog({ isOpen, setIsOpen, locationId }: TimeSlotDialog
     setSelectedDate(date);
     setInternalTime('');
     setSaveError(false);
-    setClock(Date.now());
+    setClock(serverNow().getTime());
   };
   const handleSave = () => {
     try {
       if (!selectionValid || !location || !deliveryType) throw new Error(unavailableTime);
-      resolveManagedFulfillmentTime(location, deliveryType, internalTime, new Date(), schedule);
+      resolveManagedFulfillmentTime(location, deliveryType, internalTime, serverNow(), schedule);
       setSelectedTime(internalTime);
       setIsOpen(false);
     } catch {
       setSaveError(true);
-      setClock(Date.now());
+      setClock(serverNow().getTime());
     }
   };
 

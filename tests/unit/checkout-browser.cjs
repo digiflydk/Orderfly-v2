@@ -102,8 +102,10 @@ before(async()=>{
  const surface=menu?React.createElement(React.Fragment,null,React.createElement(DesktopCart),React.createElement(MobileFloatingCart)):React.createElement(CheckoutClient,{brand,location,managedDeliveryEnabled:new URLSearchParams(window.location.search).get('case')?.startsWith('managed-')});
  const scenario=new URLSearchParams(window.location.search).get('case')||'';
  const v2=scenario.startsWith('v2-')||new URLSearchParams(window.location.search).get('v2')==='1';
- const schedule=scenario.startsWith('managed-schedule-')?{...(scenario==='managed-schedule-inherited'?{}:{scheduleMode:'manual'}),enabled:true,paused:false,timezone:'Europe/Copenhagen',preparationMinutes:20,weeklyHours:Array.from({length:7},(_,day)=>({day,intervals:day===(['managed-schedule-valid','managed-schedule-wolt'].includes(scenario)?5:3)?[{startMinute:660,endMinute:1260}]:[]})),exceptions:[],...(scenario==='managed-schedule-wolt'?{scheduledLead:{minMinutes:60,maxMinutes:10080}}:{})}:null;
- const scheduledSurface=React.createElement(DeliveryPriceProvider,{managed:scenario.startsWith('managed-'),schedule},surface);
+ const schedule=scenario.startsWith('managed-schedule-')?{...(scenario==='managed-schedule-inherited'?{}:{scheduleMode:'manual'}),enabled:true,paused:false,timezone:'Europe/Copenhagen',preparationMinutes:20,weeklyHours:Array.from({length:7},(_,day)=>({day,intervals:day===(scenario==='managed-schedule-valid'||scenario.startsWith('managed-schedule-wolt')?5:3)?[{startMinute:660,endMinute:1260}]:[]})),exceptions:[],...(scenario.startsWith('managed-schedule-wolt')?{scheduledLead:{minMinutes:60,maxMinutes:10080}}:{})}:null;
+ // The server clock reference the location layout sends; '-slow-clock' / '-fast-clock' model a device 10 minutes off.
+ const serverNow=scenario.endsWith('-slow-clock')?Date.now()+600000:scenario.endsWith('-fast-clock')?Date.now()-600000:undefined;
+ const scheduledSurface=React.createElement(DeliveryPriceProvider,{managed:scenario.startsWith('managed-'),schedule,serverNow},surface);
  const content=new URLSearchParams(window.location.search).get('case')==='upsell-qa209'?React.createElement(StorefrontCatalog,{products:[{id:'drink',productName:'Drink',price:20}],combos:[]},scheduledSurface):scheduledSurface;
  createRoot(document.getElementById('root')).render(React.createElement(FixtureCart,null,React.createElement(AnalyticsProvider,{brand},React.createElement(StorefrontV2Provider,{enabled:v2},v2?React.createElement('div',{'data-commerce-root':true,'data-brand-slug':'esmeralda','data-storefront-version':'2'},React.createElement('div',{className:'container mx-auto py-8 flex-1 max-w-[1140px] px-4'},content)):content))));
  `);
@@ -178,7 +180,8 @@ async function setup(t,scenario,email='test@example.test',options={}){
  if(scenario==='storage')await page.addInitScript(()=>{window.storageUnavailable=true;Object.defineProperty(window,'sessionStorage',{get(){throw Error('storage denied');}});});
  if(scenario==='telemetry')await page.addInitScript(()=>{window.telemetryUnavailable=true;});
  if(scenario==='cookie')await context.addCookies([{name:'orderfly_attribution',value:'%7Binvalid',url:origin}]);
- if(scenario.startsWith('managed-schedule-'))await page.clock.setFixedTime(new Date(scenario==='managed-schedule-wolt'?'2026-10-30T10:43:00.000Z':'2026-10-30T08:45:00.000Z'));
+ // Wolt: 11:43 local with the kitchen open; '-closed' 10:50 local, before the 11:00 opening; the device clocks are 10:40 (slow) and 10:55 (fast).
+ if(scenario.startsWith('managed-schedule-'))await page.clock.setFixedTime(new Date(scenario==='managed-schedule-wolt'?'2026-10-30T10:43:00.000Z':scenario==='managed-schedule-wolt-closed'?'2026-10-30T09:50:00.000Z':scenario.endsWith('-slow-clock')?'2026-10-30T09:40:00.000Z':scenario.endsWith('-fast-clock')?'2026-10-30T09:55:00.000Z':'2026-10-30T08:45:00.000Z'));
  if(scenario==='managed-future')await page.clock.setFixedTime(new Date('2026-10-27T22:00:00.000Z'));
  await page.goto(origin+'/?case='+scenario+(options.v2?'&v2=1':''));
  await page.getByPlaceholder(v2?'Indtast dit navn':'John Doe',{exact:true}).waitFor().catch(async error=>{
@@ -768,6 +771,58 @@ test('Wolt Drive picker keeps ASAP but offers no scheduled arrival under the 60-
  await dialog.getByRole('button',{name:'Gem tidspunkt'}).click();
  await fillDeliveryAddress(page);await quoted(page);
  assert.equal(await page.evaluate(()=>window.quoteInputs.at(-1).deliveryTime),'2026-10-30T12:00:00.000Z');
+});
+async function chooseAsap(page,label){
+ await page.getByRole('button',{name:'Ændre tidspunkt',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'Tidspunkt'}).click();
+ await page.getByRole('option',{name:`Hurtigst muligt (${label})`,exact:true}).click();
+ await dialog.getByRole('button',{name:'Gem tidspunkt'}).click();await expect(dialog).toHaveCount(0);
+}
+async function expectDialogAsap(page,label){
+ await page.getByRole('button',{name:'Ændre tidspunkt',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('combobox',{name:'Tidspunkt'}).click();
+ await expect(page.getByRole('option',{name:/^Hurtigst muligt \(/})).toHaveText(`Hurtigst muligt (${label})`);
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+}
+const refreshSchedule=async(page,at)=>{await page.clock.setFixedTime(new Date(at));await page.evaluate(()=>window.dispatchEvent(new Event('focus')));};
+test('Wolt Drive before opening: pinned ASAP is what the summary, dialog and quote use until it nears the accept margin',async t=>{
+ const page=await setup(t,'managed-schedule-wolt-closed');
+ await chooseAsap(page,'fre. 30. okt. 12:05');
+ await fillDeliveryAddress(page);await quoted(page);
+ assert.equal(await page.evaluate(()=>window.quoteInputs.at(-1).deliveryTime),'2026-10-30T11:05:00.000Z');
+ // Five minutes later a fresh ASAP would be 12:10; the pin stays, and the expired quote shows no stale price.
+ await refreshSchedule(page,'2026-10-30T09:55:00.000Z');
+ await expect(page.getByText('Leveringsprisen skal opdateres, før du kan betale.')).toBeVisible();
+ await expect(page.getByText('Leveringsprisen er beregnet. Vi bekræfter nu leveringen, før du kan betale.')).toHaveCount(0);
+ await expect(page.getByText('35,00 kr.',{exact:true}).filter({visible:true})).toHaveCount(0);
+ await expect(page.getByText('Ikke beregnet',{exact:true}).filter({visible:true}).first()).toBeVisible();
+ await expect(page.getByRole('button',{name:/Gå til betaling/}).first()).toBeDisabled();
+ await expect(page.getByText('Forventet levering ca. fre. 30. okt. 12:05',{exact:true})).toBeVisible();
+ await expectDialogAsap(page,'fre. 30. okt. 12:05');
+ const count=await page.evaluate(()=>window.quoteInputs.length);
+ await page.getByRole('button',{name:'Prøv igen'}).click();
+ await expect.poll(()=>page.evaluate(()=>window.quoteInputs.length)).toBe(count+1);
+ assert.equal(await page.evaluate(()=>window.quoteInputs.at(-1).deliveryTime),'2026-10-30T11:05:00.000Z');
+ await expect(page.getByRole('button',{name:/Gå til betaling/}).first()).toBeEnabled();
+ // Within a minute of the 60 + 7 accept margin the pin rotates to the fresh ASAP and the checkout requotes.
+ await refreshSchedule(page,'2026-10-30T09:58:00.000Z');
+ await expect.poll(()=>page.evaluate(()=>window.quoteInputs.at(-1).deliveryTime)).toBe('2026-10-30T11:15:00.000Z');
+ await expect(page.getByText('Forventet levering ca. fre. 30. okt. 12:15',{exact:true})).toBeVisible();
+ await expectDialogAsap(page,'fre. 30. okt. 12:15');
+});
+test('Wolt Drive slots and ASAP follow the server clock when the device clock is slow, never when it is fast',async t=>{
+ // Server 10:50, device 10:40: the device alone would offer 11:55, which the server refuses.
+ const slow=await setup(t,'managed-schedule-wolt-slow-clock');
+ await chooseAsap(slow,'fre. 30. okt. 12:05');
+ await slow.getByRole('button',{name:'Ændre tidspunkt',exact:true}).click();await slow.getByRole('dialog').getByRole('combobox',{name:'Tidspunkt'}).click();
+ await expect(slow.getByRole('option',{name:'fre. 30. okt. 12:00',exact:true})).toHaveCount(0);
+ await expect(slow.getByRole('option',{name:'fre. 30. okt. 12:05',exact:true})).toBeEnabled();
+ await slow.keyboard.press('Escape');await slow.keyboard.press('Escape');
+ await fillDeliveryAddress(slow);await quoted(slow);
+ assert.equal(await slow.evaluate(()=>window.quoteInputs.at(-1).deliveryTime),'2026-10-30T11:05:00.000Z');
+ // Server 10:45, device 10:55: only ever corrected forwards, so the device time stands.
+ const fast=await setup(t,'managed-schedule-wolt-fast-clock');
+ await expectDialogAsap(fast,'fre. 30. okt. 12:10');
 });
 test('failed courier confirmation after a price preview clears success text and stale price, and blocks payment',async t=>{
  const page=await setup(t,'managed-preview-unsupported');await fillDeliveryAddress(page);
