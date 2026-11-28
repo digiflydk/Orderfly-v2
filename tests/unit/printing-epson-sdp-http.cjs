@@ -100,6 +100,12 @@ test('authentication, transport and request shape are enforced before any native
   assert.equal((await f.post(getRequest, { headers: { 'content-type': 'application/json' } })).status, 400);
   assert.equal((await f.post('ConnectionType=Other')).status, 400);
   assert.equal((await f.post('x'.repeat(16_385))).status, 400);
+  // A chunked body without Content-Length is cut off at the bound, not buffered whole.
+  let pulled = 0;
+  const stream = new ReadableStream({ pull(controller) { pulled++; controller.enqueue(new Uint8Array(4096).fill(97)); } });
+  const chunked = await f.routes.test.POST(new Request('https://orderfly.test/api/epson-sdp-pilot/b1/l1/p1', { method: 'POST', duplex: 'half',
+    headers: { authorization: f.authorization, 'content-type': FORM }, body: stream }), { params: Promise.resolve(scope) });
+  assert.equal(chunked.status, 400); assert.ok(pulled <= 8);
   assert.equal((await f.routes.test.GET()).status, 405);
   assert.deepEqual(f.writes, []); assert.equal(f.job().state, 'queued');
 }));

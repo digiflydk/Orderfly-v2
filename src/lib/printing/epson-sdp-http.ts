@@ -32,9 +32,18 @@ async function body(request: Request) {
     || (length !== null && (!/^(0|[1-9][0-9]{0,4})$/.test(length) || Number(length) > EPSON_SDP_MAX_REQUEST_BYTES))) {
     throw new EpsonSdpProtocolError();
   }
-  const bytes = Buffer.from(await request.arrayBuffer());
-  if (bytes.length > EPSON_SDP_MAX_REQUEST_BYTES || (length !== null && bytes.length !== Number(length))) throw new EpsonSdpProtocolError();
-  return parseEpsonSdpRequest(new TextDecoder('utf-8', { fatal: true }).decode(bytes), request.headers.get('content-type') ?? '');
+  // Enforce the bound while streaming: a chunked body has no Content-Length.
+  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      size += chunk.value.byteLength;
+      if (size > EPSON_SDP_MAX_REQUEST_BYTES) { void reader.cancel().catch(() => undefined); throw new EpsonSdpProtocolError(); }
+      chunks.push(chunk.value);
+    }
+  } finally { reader.releaseLock(); }
+  if (length !== null && size !== Number(length)) throw new EpsonSdpProtocolError();
+  return parseEpsonSdpRequest(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)), request.headers.get('content-type') ?? '');
 }
 
 async function offer(command: z.infer<typeof scopeSchema> & { authorization: string }, lane: 'live' | 'test') {
