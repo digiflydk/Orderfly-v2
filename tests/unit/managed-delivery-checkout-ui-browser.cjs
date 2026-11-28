@@ -65,6 +65,9 @@ after(async () => { await browser?.close(); if (server) await new Promise(resolv
 function quote(extra={}){return {ok:true,quoteId:'quote-a',quoteToken:'opaque-token',checkoutFingerprint:'fingerprint-a',customerFeeMinor:3500,checkoutTotalMinor:23500,currency:'DKK',deliveryInterval:{earliest:'2026-10-26T15:00:00Z',latest:'2026-10-26T15:30:00Z'},expiresAtMs:Date.now()+120000,...extra};}
 async function respond(page,result,index=0){await page.evaluate(({result,index})=>window.requests[index].resolve(result),{result,index});}
 async function waitRequests(page,count){await expect.poll(()=>page.evaluate(()=>window.requests?.length||0)).toBe(count);}
+// A request queued behind an obsolete one is armed by the render after that response
+// settles, which can land after a clock advance; advance until it is sent.
+async function runUntilRequests(page,count){await expect.poll(async()=>{await page.clock.runFor(300);return page.evaluate(()=>window.requests?.length||0);}).toBe(count);}
 async function quotePage(t,viewport={width:390,height:844}){const context=await browser.newContext({viewport});t.after(()=>context.close());const page=await context.newPage();await page.goto(origin);return page;}
 test('valid address automatically debounces one quote and payment accepts the visible price without extra controls',async t=>{
  const page=await quotePage(t);await pauseClock(page);const address=page.getByRole('textbox',{name:'Adresse'}),pay=page.getByRole('button',{name:'Test betaling'});
@@ -202,14 +205,14 @@ test('price popup appears before debounce, retains input focus and closes on the
 test('price popup covers an obsolete queued request and closes on latest error without retrying',async t=>{
  const page=await quotePage(t);await pauseClock(page);const address=page.getByRole('textbox',{name:'Adresse'}),popup=page.getByRole('dialog',{name:'Henter leveringsprisen…'});
  await address.fill('first');await page.clock.runFor(300);await waitRequests(page,1);await address.fill('second');await expect(popup).toBeVisible();await page.clock.runFor(1000);assert.equal(await page.evaluate(()=>window.requests.length),1);
- await respond(page,quote({quoteId:'obsolete'}));await expect(popup).toBeVisible();await expect(page.getByRole('button',{name:'Test betaling'})).toBeDisabled();await page.clock.runFor(300);await waitRequests(page,2);
+ await respond(page,quote({quoteId:'obsolete'}));await expect(popup).toBeVisible();await expect(page.getByRole('button',{name:'Test betaling'})).toBeDisabled();await runUntilRequests(page,2);
  await respond(page,{ok:false,code:'outside_area'},1);await expect(popup).toHaveCount(0);await expect(page.getByRole('alert')).toContainText('uden for restaurantens');await page.clock.runFor(5000);assert.equal(await page.evaluate(()=>window.requests.length),2);
 });
 
 test('price popup can be dismissed while work continues and reopens for changed input',async t=>{
  const page=await quotePage(t);await pauseClock(page);const address=page.getByRole('textbox',{name:'Adresse'}),popup=page.getByRole('dialog',{name:'Henter leveringsprisen…'});
  await address.fill('first');await expect(popup).toBeVisible();await address.press('Escape');await expect(popup).toHaveCount(0);await expect(address).toBeFocused();await page.clock.runFor(300);await waitRequests(page,1);
- await address.fill('second');await expect(popup).toBeVisible();await expect(address).toBeFocused();await page.getByRole('button',{name:'Skjul beskeden'}).click();await expect(popup).toHaveCount(0);await respond(page,quote({quoteId:'old'}));await page.clock.runFor(300);await waitRequests(page,2);await respond(page,quote({quoteId:'current'}),1);await expect(page.getByRole('button',{name:'Test betaling'})).toBeEnabled();
+ await address.fill('second');await expect(popup).toBeVisible();await expect(address).toBeFocused();await page.getByRole('button',{name:'Skjul beskeden'}).click();await expect(popup).toHaveCount(0);await respond(page,quote({quoteId:'old'}));await runUntilRequests(page,2);await respond(page,quote({quoteId:'current'}),1);await expect(page.getByRole('button',{name:'Test betaling'})).toBeEnabled();
 });
 
 test('missing required contact or incomplete address never claims a price request is pending',async t=>{
@@ -242,7 +245,7 @@ test('timing logging cannot break a quote when the browser console throws',async
 
 test('obsolete and failed quote completion log durations without exposing results or enabling stale proof',async t=>{
  const page=await quotePage(t);await pauseClock(page);await page.evaluate(()=>{window.timingLogs=[];console.info=(...args)=>window.timingLogs.push(args);});await page.getByRole('textbox',{name:'Adresse'}).fill('first');await page.clock.runFor(300);await waitRequests(page,1);
- await page.getByRole('textbox',{name:'Adresse'}).fill('second');await respond(page,quote({quoteId:'private-obsolete-id',timings:{serverMs:10,stages:{provider:{ms:5,count:1}}}}));await expect(page.getByRole('button',{name:'Test betaling'})).toBeDisabled();await page.clock.runFor(300);await waitRequests(page,2);
+ await page.getByRole('textbox',{name:'Adresse'}).fill('second');await respond(page,quote({quoteId:'private-obsolete-id',timings:{serverMs:10,stages:{provider:{ms:5,count:1}}}}));await expect(page.getByRole('button',{name:'Test betaling'})).toBeDisabled();await runUntilRequests(page,2);
  await page.evaluate(()=>window.requests[1].reject(Error('PRIVATE_PROVIDER_ERROR')));await expect(page.getByRole('alert')).toBeVisible();await expect(page.getByRole('button',{name:'Test betaling'})).toBeDisabled();
  const logs=await page.evaluate(()=>window.timingLogs);assert.equal(logs.length,2);assert.equal(JSON.parse(logs[0][1]).serverMs,10);assert.deepEqual(Object.keys(JSON.parse(logs[1][1])),['clientMs']);assert.doesNotMatch(JSON.stringify(logs),/PRIVATE|private-obsolete-id|first|second/);
 });
