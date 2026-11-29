@@ -155,16 +155,19 @@ export async function persistNativePrintConfirmation(input: unknown) {
   }
 }
 
-/** Integrated CloudPRNT confirmation. The protocol supplies only its delivery
- * token; the independent claim digest comes from the native offered dispatch,
- * never an HTTP parameter. All reads precede the returned transaction plan.
+/** A transport's parsed device result: explicit success, explicit failure or neither. */
+export const printOutcomeSchema = z.enum(['confirmed', 'reported_failure', 'uncertain']);
+
+/** Integrated device confirmation for a transport-parsed explicit success. The
+ * transport supplies only its delivery token; the independent claim digest comes
+ * from the native offered dispatch, never an HTTP parameter. All reads precede
+ * the returned transaction plan.
  */
-export async function prepareCloudPrntPrintConfirmation(context: NativeTransactionContext, input: unknown) {
+export async function preparePrintConfirmation(context: NativeTransactionContext, input: unknown) {
   const parsed = z.object({ ...scope, jobId: digest, authorization: z.string().min(78).max(256),
-    query: z.string().max(2048) }).strict().safeParse(input);
+    token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict().safeParse(input);
   if (!parsed.success) return invalid();
-  const request = parsed.data, confirmation = parseCloudPrntConfirmation(request.query);
-  if (confirmation.outcome !== 'confirmed') return invalid();
+  const request = parsed.data;
   const { db, transaction: tx } = context;
   const identity = await verifyCloudPrntHttpDevice(context, { brandId: request.brandId, locationId: request.locationId,
     printerId: request.printerId, authorization: request.authorization });
@@ -181,7 +184,7 @@ export async function prepareCloudPrntPrintConfirmation(context: NativeTransacti
   const envelope = d.data, offered = o.data;
   const policy = await (await import('./ordinary-output-policy')).requireOrdinaryResultPolicy(context, identity, offered);
   const binding = { brandId: identity.brandId, locationId: identity.locationId, printerId: identity.printerId, jobId: request.jobId };
-  const deliveryDigest = printDeliveryTokenDigest('delivery', confirmation.token, binding);
+  const deliveryDigest = printDeliveryTokenDigest('delivery', request.token, binding);
   if (envelope.job.id !== request.jobId || offered.jobId !== request.jobId || h.data.jobId !== request.jobId
     || envelope.brandId !== identity.brandId || envelope.locationId !== identity.locationId || envelope.printerId !== identity.printerId
     || offered.brandId !== identity.brandId || offered.locationId !== identity.locationId || offered.printerId !== identity.printerId

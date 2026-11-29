@@ -4,7 +4,8 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
-| 1.1.2 | 2026-11-28 | PR #943 follow-up | Checkout shows one consistent delivery time, survives a wrong device clock and never shows an outdated delivery price; long order details reach the courier marked as shortened. |
+| 1.2.1 | 2026-11-29 | PR #943 follow-up | Checkout shows one consistent delivery time, survives a wrong device clock and never shows an outdated delivery price; long order details reach the courier marked as shortened. |
+| 1.2.0 | 2026-11-28 | #944 | Epson TM-m30II and TM-m30III printers (80 mm) can print orders, reprints and test receipts through Epson Server Direct Print. |
 | 1.1.1 | 2026-11-28 | PR #941 | The daily Dully import handles more than 100 orders (several batches) without timing out. |
 | 1.1.0 | 2026-11-28 | PR #942 | Release number shown in the admin portals; new development process for every task. |
 

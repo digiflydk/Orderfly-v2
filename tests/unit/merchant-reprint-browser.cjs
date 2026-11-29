@@ -32,7 +32,7 @@ test('merchant reprint controls: explicit confirmation, scope-only picker, safe 
     const req=route.request(), query=Object.fromEntries(new URL(req.url()).searchParams);
     if(req.method()==='GET'&&!query.requestId){
       assert.deepEqual(Object.keys(query).sort(),['brandId','locationId','orderId']);
-      return route.fulfill({json:{items:[{configuration:{id:'p1',name:'Køkken',brandId:'brand',locationId:'location',state:'active',transport:'cloudprnt-http'},revision:1,connection:{connected:true,endpoint:'live'}}],nextCursor:null}});
+      return route.fulfill({json:{items:[{configuration:{id:'p1',name:'Køkken',brandId:'brand',locationId:'location',state:'active',manufacturer:'star',transport:'cloudprnt-http'},revision:1,connection:{connected:true,endpoint:'live'}}],nextCursor:null}});
     }
     const command=req.method()==='POST'?req.postDataJSON():{...query,printerRevision:Number(query.printerRevision)};
     calls.push({method:req.method(),command});

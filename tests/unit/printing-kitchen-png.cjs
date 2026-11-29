@@ -51,7 +51,7 @@ test('all printable ASCII is available without silently uppercasing or replacing
 });
 
 test('unsupported models/widths, unknown keys, private data and controls reject before a payload exists',()=>{
- for(const input of [null,{},profile(80,'mc-print2'),profile(58,'epson'),{...profile(),columns:80},{...profile(),secret:'no'}])
+ for(const input of [null,{},profile(80,'mc-print2'),profile(58,'epson'),profile(58,'tm-m30iii'),{...profile(),columns:80},{...profile(),secret:'no'}])
   assert.throws(()=>encodeKitchenPng(snapshot(),input),/invalid_profile/);
  for(const input of [null,{...snapshot(),phone:'private'},{...snapshot(),items:[{quantity:1,name:'Pizza',email:'private'}]},
   snapshot({kitchenNote:'\x1b\x40'}),snapshot({orderReference:'A\u202eB'}),snapshot({items:[{quantity:0,name:'Pizza'}]})])

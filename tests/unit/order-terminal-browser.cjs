@@ -122,7 +122,7 @@ async function fixture(t, width = 1024, height = 768, extra = {}) {
         return route.fulfill({json:{...command,jobId:command.requestId,state:'queued',createdAt:Date.now(),expiresAt:Date.now()+600000}});
       }
       if(url.searchParams.has('requestId'))return route.fulfill({json:{...state.printCommand,jobId:state.printCommand.requestId,state:'confirmed',createdAt:Date.now(),expiresAt:Date.now()+600000}});
-      return route.fulfill({json:{items:state.printPrinters ?? [{configuration:{id:'kitchen',name:'Kitchen',brandId:'brand-a',locationId:'loc-a',state:'active',transport:'cloudprnt-http'},revision:1,connection:{connected:true,endpoint:'live'}}],nextCursor:null}});
+      return route.fulfill({json:{items:state.printPrinters ?? [{configuration:{id:'kitchen',name:'Kitchen',brandId:'brand-a',locationId:'loc-a',state:'active',manufacturer:'star',transport:'cloudprnt-http'},revision:1,connection:{connected:true,endpoint:'live'}}],nextCursor:null}});
     }
     if (url.pathname !== '/api/merchant/orders' && url.pathname !== '/api/kds/orders') throw Error('Unexpected fixture endpoint ' + url.pathname);
     if (state.readDelay) await new Promise(resolve=>setTimeout(resolve,state.readDelay));
@@ -883,6 +883,15 @@ test('history reprint is direct kitchen output and missing printers cannot send 
  assert.equal(calls.filter(c=>c.kind==='print'&&c.method==='POST').length,1);
 });
 
+test('kitchen reprint selects an Epson Server Direct Print printer and ignores printers without server-polled output',async t=>{
+ const {page,state,calls}=await fixture(t,1024,768,{kds:true,kitchenMode:true,orders:[order('ORD-DONE',{status:'Completed'})]});
+ const printer=(id,manufacturer,transport)=>({configuration:{id,name:id,brandId:'brand-a',locationId:'loc-a',state:'active',manufacturer,transport},revision:1,connection:{connected:true,endpoint:'live'}});
+ state.printPrinters=[printer('epson','epson','epson-sdp'),printer('mqtt','star','cloudprnt-mqtt')];
+ await page.getByRole('button',{name:'Historik',exact:true}).click();
+ await page.getByRole('button',{name:'Genprint ordre ORD-DONE',exact:true}).click();
+ await expect(page.getByText('Genprint er lagt i kø. Afventer printeren.',{exact:true})).toBeVisible();
+ assert.equal(calls.find(c=>c.kind==='print'&&c.method==='POST').body.printerId,'epson');
+});
 
 test('uncertain kitchen reprint retains its UUID across history tablet rotation',async t=>{
  const {page,state,calls}=await fixture(t,1024,768,{kds:true,kitchenMode:true,printUnavailable:true,orders:[order('ORD-ROTATE',{status:'Completed'})]});

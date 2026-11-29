@@ -11,6 +11,7 @@ import { credentialSchema } from './device-credentials-service';
 import { PilotQualificationError } from './pilot-qualification';
 import { syntheticPilotJobSchema, testPrintSessionSchema } from './synthetic-pilot-job';
 import { readSyntheticTestBonContent } from './job-content';
+import { serverPolledOutput } from './models';
 
 const id = z.string().min(1).max(128).regex(/^[A-Za-z0-9_-]+$/);
 const revision = z.number().int().positive().safe();
@@ -52,7 +53,7 @@ export async function readPrinterPilotStatus(input: unknown) {
       if (!native(brand, c.brandId) || !['active', 'pending', 'trialing'].includes(brand.data()!.status)
         || !native(location, c.locationId) || location.data()!.brandId !== c.brandId
         || !printer.exists || printer.id !== c.printerId || !p.success || p.data.revision !== c.printerRevision
-        || p.data.configuration.id !== c.printerId || p.data.configuration.transport !== 'cloudprnt-http'
+        || p.data.configuration.id !== c.printerId || !serverPolledOutput(p.data.configuration)
         || !validatePrinterConfiguration(p.data.configuration, { brandId: c.brandId, locationId: c.locationId }, { id: location.id, brandId: c.brandId }).ok
         || !credential.exists || !cred.success || cred.data.revokedAt !== null || cred.data.issuedAt > now
         || Object.keys(c).some(key => cred.data[key as keyof typeof c] !== c[key as keyof typeof c])) return fail('qualification_conflict');

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PrinterPilotAddress } from './printer-pilot-address';
 import type { PrinterConfiguration } from '@/lib/printing/domain';
+import { serverPolledOutput } from '@/lib/printing/models';
 type Item = { configuration: PrinterConfiguration; revision: number };
 const positive = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v > 0;
 async function readBody(response: Response): Promise<Record<string, unknown>> {
@@ -78,7 +79,7 @@ export function PrinterActivationPanel({ item, permitted, onPendingChange, onCan
     <h2 className="font-semibold">Aktivér printer: {c.name}</h2>
     <p className="text-sm">Aktivér kun i et aftalt testvindue. Først kontrolleres den eksisterende printkø. En ukendt eller ikke-tom kø kan ikke frigives her.</p>
     <p className="text-sm">Efter aktivering ændres printerens revision. Opdater printeradgangen, erstat adgangskoden, og start et nyt testforløb. Aktivering sender ikke en testbon.</p>
-    {c.transport === 'cloudprnt-http' && <PrinterPilotAddress scope={scope} />}
+    {serverPolledOutput(c) && <PrinterPilotAddress scope={scope} manufacturer={c.manufacturer} />}
     {message && <p role="status">{message}</p>}
     <div className="flex flex-wrap gap-3">
       {review === null ? <Button disabled={!permitted || busy || refreshRequired || complete} onClick={() => void run(false)}>Kontrollér printkø</Button>

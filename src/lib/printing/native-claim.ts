@@ -72,11 +72,13 @@ export function createNativePrintClaimAttempt(input: unknown): NativePrintClaimA
  * request only and may be returned only after the caller's transaction commits.
  */
 export function createCloudPrntClaimAttempt(input: unknown): NativePrintClaimAttempt {
-  const parsed = requestSchema.omit({ secret: true }).extend({ authorization: z.string().min(78).max(256) }).strict().safeParse(input);
+  const parsed = requestSchema.omit({ secret: true }).extend({ authorization: z.string().min(78).max(256),
+    deliveryToken: requestSchema.shape.secret.optional() }).strict().safeParse(input);
   if (!parsed.success) return reject();
-  const handle = Object.freeze({}) as NativePrintClaimAttempt;
-  attempts.set(handle, { request: parsed.data, claimToken: randomBytes(32).toString('base64url'),
-    deliveryToken: randomBytes(32).toString('base64url') });
+  const { deliveryToken, ...request } = parsed.data, handle = Object.freeze({}) as NativePrintClaimAttempt;
+  // A transport that cannot carry the 43-character token (Epson SDP) derives it itself.
+  attempts.set(handle, { request, claimToken: randomBytes(32).toString('base64url'),
+    deliveryToken: deliveryToken ?? randomBytes(32).toString('base64url') });
   return handle;
 }
 export function nativeClaimAttemptTokens(attempt: NativePrintClaimAttempt) {

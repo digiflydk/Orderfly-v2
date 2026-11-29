@@ -12,14 +12,13 @@ import { createCloudPrntClaimAttempt, nativeClaimAttemptTokens, reserveNativePri
   nativePrintClaimSchema, type NativePrintClaimAttempt } from './native-claim';
 import { prepareOrdinaryJobContent } from './ordinary-job-content';
 import { ordinaryDispatchSchema, ordinaryPointerSchema, originalPrintHistorySchema } from './ordinary-print-storage';
-import { deliveredPrintEnvelopeSchema, printDeliveryTokenDigest, prepareCloudPrntPrintConfirmation } from './print-result-native';
+import { deliveredPrintEnvelopeSchema, printDeliveryTokenDigest, preparePrintConfirmation, printOutcomeSchema } from './print-result-native';
 import { storedPrintQueueSchema, storedQueuedPrintJobSchema, PRINT_QUEUE_LIMIT } from './queue-storage';
 import { printJobId, kitchenPrintEligibility, type KitchenOrder } from './domain';
 import { storedPrinterSchema } from './storage';
 import { readStoredPrinterActivity } from './activity-metadata';
 import { prepareUnsentPrintExpiry } from './unsent-print-expiry';
 import { prepareExpiredOfferCleanup } from './expired-offer-cleanup';
-import { parseCloudPrntConfirmation } from './cloudprnt-http';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -88,9 +87,9 @@ async function readDispatch(context: NativeTransactionContext, c: Command, value
  * that original. Downloaded, failed or uncertain output remains blocked.
  */
 export async function pollOrdinaryPrint(input: unknown) {
-  const parsed = commandSchema.extend({ ready: z.boolean() }).strict().safeParse(input);
+  const parsed = commandSchema.extend({ ready: z.boolean(), deliveryToken: token.optional() }).strict().safeParse(input);
   if (!parsed.success) return conflict();
-  const { ready, ...c } = parsed.data, db = getAdminDb();
+  const { ready, deliveryToken, ...c } = parsed.data, db = getAdminDb();
   const attempts = new Map<string, NativePrintClaimAttempt>();
   return db.runTransaction(async transaction => {
     const context = { db, transaction }, { identity, policy, printer } = await authorized(context, c);
@@ -124,7 +123,7 @@ export async function pollOrdinaryPrint(input: unknown) {
       || job.automaticActivationId !== policy.automaticActivationId
       || pending.now - availableAt(job) > 300_000 || (policy.expiresAt !== null && policy.expiresAt - pending.now < 60_000)) return conflict();
     let attempt = attempts.get(job.id);
-    if (!attempt) { attempt = createCloudPrntClaimAttempt({ ...c, jobId: job.id }); attempts.set(job.id, attempt); }
+    if (!attempt) { attempt = createCloudPrntClaimAttempt({ ...c, jobId: job.id, ...(deliveryToken ? { deliveryToken } : {}) }); attempts.set(job.id, attempt); }
     const tokens = nativeClaimAttemptTokens(attempt), indexRef = printer.collection('ordinaryTokens').doc(tokenIndex(c, tokens.deliveryToken));
     const dispatchRef = printer.collection('ordinaryDispatches').doc(job.id);
     const [dispatch, history, index, content] = await Promise.all([
@@ -210,17 +209,16 @@ export async function downloadOrdinaryPrint(input: unknown) {
 }
 
 export async function recordOrdinaryPrintResult(input: unknown) {
-  const parsed = commandSchema.extend({ query: z.string().max(2048) }).strict().safeParse(input);
+  const parsed = commandSchema.extend({ token, outcome: printOutcomeSchema }).strict().safeParse(input);
   if (!parsed.success) return conflict();
-  const { query, ...c } = parsed.data, confirmation = parseCloudPrntConfirmation(query);
-  if (!token.safeParse(confirmation.token).success) return conflict();
+  const { token: deliveryToken, outcome, ...c } = parsed.data;
   const db = getAdminDb();
   return db.runTransaction(async transaction => {
-    const context = { db, transaction }, { printer, ref, record, now } = await readDispatch(context, c, confirmation.token, true);
+    const context = { db, transaction }, { printer, ref, record, now } = await readDispatch(context, c, deliveryToken, true);
     const pointerRef = printer.collection('ordinaryState').doc('current'), pointer = await transaction.get(pointerRef);
     const ptr = ordinaryPointerSchema.safeParse(pointer.data());
-    if (confirmation.outcome === 'confirmed') {
-      const plan = await prepareCloudPrntPrintConfirmation(context, { ...c, jobId: record.jobId, query });
+    if (outcome === 'confirmed') {
+      const plan = await preparePrintConfirmation(context, { ...c, jobId: record.jobId, token: deliveryToken });
       if (plan.duplicate) return { outcome: 'confirmed', duplicate: true };
       if (!ptr.success || ptr.data.jobId !== record.jobId) return conflict();
       plan.apply();
@@ -228,7 +226,7 @@ export async function recordOrdinaryPrintResult(input: unknown) {
       transaction.delete(pointerRef);
       return { outcome: 'confirmed', duplicate: false };
     }
-    const state = confirmation.outcome === 'reported_failure' ? 'failed' : 'unknown';
+    const state = outcome === 'reported_failure' ? 'failed' : 'unknown';
     if (record.state === state) return { outcome: state, duplicate: true };
     if (record.state !== 'download_started' || now >= record.expiresAt || !ptr.success || ptr.data.jobId !== record.jobId) return conflict();
     transaction.set(ref, { ...record, state, completedAt: now });

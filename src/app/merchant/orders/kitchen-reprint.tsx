@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { manualPrintResultSchema, type ManualPrintCommand } from '@/lib/printing/manual-print-schema';
 import { useKdsLanguage } from './kds-language';
+import { serverPolledOutput } from '@/lib/printing/models';
 
 export function createKitchenPrintIdentity() {
   return { command: { current: null as ManualPrintCommand | null }, pending: { current: false },
@@ -60,7 +61,7 @@ export function KitchenReprint({ orderId, brandId, locationId, apiEndpoint = '/a
             const c = item?.configuration;
             if (!c || c.brandId !== brandId || c.locationId !== locationId || (typeof c.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(c.id))
               || !Number.isSafeInteger(item.revision) || item.revision < 1) throw Error('invalid_response');
-            if (c.state === 'active' && c.transport === 'cloudprnt-http') {
+            if (c.state === 'active' && serverPolledOutput(c)) {
               if (found.some(p => p.id === c.id)) throw Error('invalid_response');
               found.push({ id: c.id, revision: item.revision });
             }
