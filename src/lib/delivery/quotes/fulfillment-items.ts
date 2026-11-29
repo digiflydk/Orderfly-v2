@@ -1,9 +1,10 @@
 import { ore } from '@/lib/money';
 import type { MinimalCartItem } from '@/types';
 import type { CheckoutLineOptions, CheckoutOption } from '@/lib/checkout-items';
-import { DELIVERY_ITEM_MAX_OPTIONS, DELIVERY_ITEM_OPTION_MAX_LENGTH, type DeliveryItem } from '../provider-contract';
+import { DELIVERY_ITEM_MAX_OPTIONS, DELIVERY_ITEM_OPTION_MAX_LENGTH, truncateText, type DeliveryItem } from '../provider-contract';
 
-const optionLabel = (value: unknown) => typeof value === 'string' ? value.trim().slice(0, DELIVERY_ITEM_OPTION_MAX_LENGTH).trim() : '';
+// A cut label ends in "…", so a shortened combo line visibly has more modifiers than the courier sees.
+const optionLabel = (value: unknown) => typeof value === 'string' ? truncateText(value.trim(), DELIVERY_ITEM_OPTION_MAX_LENGTH) : '';
 
 const chosen = (options: readonly CheckoutOption[]) => options.filter(option => !option.includedDefault).map(option => optionLabel(option.label)).filter(Boolean);
 

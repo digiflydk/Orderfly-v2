@@ -1,18 +1,19 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {managedFulfillmentSlots,resolveManagedFulfillmentTime,managedDeliverySelectionForSchedule}=loadTs('src/lib/delivery/public-schedule.ts');
+const {managedFulfillmentSlots,resolveManagedFulfillmentTime,managedDeliveryAsap,MANAGED_SCHEDULED_ACCEPT_MARGIN_MINUTES,MANAGED_ASAP_PIN_GUARD_MINUTES}=loadTs('src/lib/delivery/public-schedule.ts');
 const {fulfillmentSlots,resolveFulfillmentTime}=loadTs('src/lib/fulfillment-time.ts');
 const now=new Date('2026-10-30T08:45:00Z'); // Friday 09:45 Copenhagen, kitchen opens 11:00.
 const location={isActive:true,deliveryTypes:['pickup','delivery'],allowPreOrder:true,prep_time:20,delivery_time:20,openingHours:Object.fromEntries(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(day=>[day,{isOpen:true,open:'11:00',close:'22:00'}]))};
 function schedule(days=[3]){return {scheduleMode:'manual',pickupOpeningOffsetMinutes:20,pickupClosingOffsetMinutes:20,enabled:true,paused:false,timezone:'Europe/Copenhagen',preparationMinutes:20,weeklyHours:Array.from({length:7},(_,day)=>({day,intervals:days.includes(day)?[{startMinute:660,endMinute:1260}]:[]})),exceptions:[]};}
+const asap=(at,s,pin=null,place=location)=>managedDeliveryAsap(place,at,s,pin).selection;
 test('Wednesday-only delivery removes Friday choices while preserving pickup and next valid delivery',()=>{
  const s=schedule();
  assert.ok(fulfillmentSlots(location,'delivery','2026-10-30',now).includes('2026-10-30T10:50:00.000Z'));
  assert.deepEqual(managedFulfillmentSlots(location,'delivery','2026-10-30',now,s),[]);
  for(const target of ['2026-10-30T10:50:00.000Z','2026-10-30T11:05:00.000Z'])assert.throws(()=>resolveManagedFulfillmentTime(location,'delivery',target,now,s));
  assert.equal(resolveManagedFulfillmentTime(location,'delivery','asap',now,s),'2026-11-04T10:50:00.000Z');
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',now,s),'2026-11-04T10:50:00.000Z');
+ assert.equal(asap(now,s),'2026-11-04T10:50:00.000Z');
  assert.deepEqual(managedFulfillmentSlots(location,'pickup','2026-10-30',now,s),fulfillmentSlots(location,'pickup','2026-10-30',now));
  assert.equal(resolveManagedFulfillmentTime(location,'pickup','asap',now,s),resolveFulfillmentTime(location,'pickup','asap',now));
 });
@@ -21,9 +22,8 @@ test('valid same-day 11:50 and 12:05 deliveries remain selectable before kitchen
  for(const target of ['2026-10-30T10:50:00.000Z','2026-10-30T11:05:00.000Z']){
   assert.ok(managedFulfillmentSlots(location,'delivery','2026-10-30',now,s).includes(target));
   assert.equal(resolveManagedFulfillmentTime(location,'delivery',target,now,s),target);
-  assert.equal(managedDeliverySelectionForSchedule(location,target,now,s),target);
  }
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',now,s),'2026-10-30T10:50:00.000Z');
+ assert.equal(asap(now,s),'2026-10-30T10:50:00.000Z');
 });
 test('date exceptions replace weekly hours and exact closing is excluded',()=>{
  const s=schedule();s.exceptions=[{date:'2026-10-30',intervals:[{startMinute:720,endMinute:750}]}];
@@ -53,7 +53,7 @@ test('configured preparation floor delays selectable slots and invalidates too-e
  assert.equal(resolveManagedFulfillmentTime(location,'delivery','asap',at,s),'2026-10-30T12:30:00.000Z');
  assert.equal(resolveManagedFulfillmentTime({...location,prep_time:30},'delivery','asap',at,s),'2026-10-30T12:40:00.000Z');
  assert.equal(resolveManagedFulfillmentTime(location,'pickup','asap',at,s),'2026-10-30T12:00:00.000Z');
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',at,s),'asap');
+ assert.equal(asap(at,s),'asap');
  });
 
 test('inherited pickup window yields 11:50–22:10 arrivals and excludes the following slot',()=>{
@@ -63,8 +63,8 @@ test('inherited pickup window yields 11:50–22:10 arrivals and excludes the fol
  assert.equal(slots.at(-1),'2026-10-30T21:10:00.000Z');
  assert.equal(resolveManagedFulfillmentTime(location,'delivery','2026-10-30T21:10:00.000Z',now,s),'2026-10-30T21:10:00.000Z');
  assert.throws(()=>resolveManagedFulfillmentTime(location,'delivery','2026-10-30T21:15:00.000Z',now,s));
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',new Date('2026-10-30T20:20:00Z'),s),'asap');
- assert.notEqual(managedDeliverySelectionForSchedule(location,'asap',new Date('2026-10-30T20:21:00Z'),s),'asap');
+ assert.equal(asap(new Date('2026-10-30T20:20:00Z'),s),'asap');
+ assert.notEqual(asap(new Date('2026-10-30T20:21:00Z'),s),'asap');
  assert.equal(managedFulfillmentSlots({...location,deliveryTypes:['delivery']},'delivery','2026-10-30',now,s)[0],slots[0]);
  assert.deepEqual(managedFulfillmentSlots({...location,deliveryTypes:['pickup']},'delivery','2026-10-30',now,s),[]);
 });
@@ -90,7 +90,7 @@ test('Wolt lead: scheduled slots start at 60 min plus margin, ASAP stays courier
  assert.equal(slots[0],'2026-10-30T12:00:00.000Z'); // 13:00 local: first slot >= 11:43 + 60 + 15
  assert.ok(slots.every(slot=>Date.parse(slot)-at.getTime()>=75*60000));
  assert.ok(managedFulfillmentSlots(location,'delivery','2026-10-30',at,schedule([5])).includes('2026-10-30T11:35:00.000Z'),'without a lead the early slot exists');
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',at,s),'asap');
+ assert.equal(asap(at,s),'asap');
  assert.equal(resolveManagedFulfillmentTime(location,'delivery','asap',at,s),resolveManagedFulfillmentTime(location,'delivery','asap',at,schedule([5])));
  for(const early of ['2026-10-30T11:35:00.000Z','2026-10-30T11:45:00.000Z'])assert.throws(()=>resolveManagedFulfillmentTime(location,'delivery',early,at,s),/unsupported_schedule/);
  // An offered slot stays acceptable for eight minutes (accept margin 7 min, above the 5-min quote freshness), then is refused as too early.
@@ -106,8 +106,8 @@ test('Wolt lead: closed-kitchen ASAP becomes the first slot that satisfies the l
  const s={...schedule([5]),scheduledLead:{minMinutes:60,maxMinutes:10080}};
  // Friday 10:50 Copenhagen, kitchen opens 11:00: raw first arrival 11:50 is exactly 60 min ahead, so a later one is used.
  const closed=new Date('2026-10-30T09:50:00Z');
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',closed,schedule([5])),'2026-10-30T10:50:00.000Z');
- assert.equal(managedDeliverySelectionForSchedule(location,'asap',closed,s),'2026-10-30T11:05:00.000Z');
+ assert.equal(asap(closed,schedule([5])),'2026-10-30T10:50:00.000Z');
+ assert.equal(asap(closed,s),'2026-10-30T11:05:00.000Z');
  // Friday 16:00 Copenhagen: next Friday's arrivals after 15:45 local (7 days minus margin) are not offered.
  const late=new Date('2026-10-30T15:00:00Z');
  const nextFriday=managedFulfillmentSlots(location,'delivery','2026-11-06',late,s);
@@ -115,4 +115,26 @@ test('Wolt lead: closed-kitchen ASAP becomes the first slot that satisfies the l
  assert.equal(nextFriday.at(-1),'2026-11-06T14:45:00.000Z');
  assert.ok(managedFulfillmentSlots(location,'delivery','2026-11-06',late,schedule([5])).includes('2026-11-06T15:05:00.000Z'));
  assert.throws(()=>resolveManagedFulfillmentTime(location,'delivery','2026-11-06T15:05:00.000Z',late,s),/unsupported_schedule/);
+});
+test('Wolt lead: a scheduled ASAP keeps its pinned instant while accepted a guard minute ahead, per location',()=>{
+ const s={...schedule([5]),scheduledLead:{minMinutes:60,maxMinutes:10080}},here={...location,id:'l1'};
+ const at=iso=>new Date(iso);
+ const first=managedDeliveryAsap(here,at('2026-10-30T09:50:00Z'),s,null);
+ assert.deepEqual(first,{selection:'2026-10-30T11:05:00.000Z',at:'2026-10-30T11:05:00.000Z'});
+ const pin={locationId:'l1',at:first.selection};
+ // Five minutes later the fresh ASAP is 11:10, but the pinned 11:05 is still accepted: shown and submitted unchanged.
+ assert.equal(asap(at('2026-10-30T09:55:00Z'),s,null,here),'2026-10-30T11:10:00.000Z');
+ assert.deepEqual(managedDeliveryAsap(here,at('2026-10-30T09:55:00Z'),s,pin),first);
+ // Kept down to accept margin + guard (60 + 7 + 1 min ahead); a minute before the server would refuse it, it rotates.
+ assert.equal(MANAGED_SCHEDULED_ACCEPT_MARGIN_MINUTES+MANAGED_ASAP_PIN_GUARD_MINUTES,8);
+ assert.equal(asap(at('2026-10-30T09:57:00Z'),s,pin,here),'2026-10-30T11:05:00.000Z');
+ assert.equal(resolveManagedFulfillmentTime(here,'delivery',pin.at,at('2026-10-30T09:58:00Z'),s),pin.at);
+ assert.equal(asap(at('2026-10-30T09:58:00Z'),s,pin,here),'2026-10-30T11:15:00.000Z');
+ // A pin from another location, or one later than the fresh ASAP, is never used.
+ assert.equal(asap(at('2026-10-30T09:55:00Z'),s,{...pin,locationId:'l2'},here),'2026-10-30T11:10:00.000Z');
+ assert.equal(asap(at('2026-10-30T09:50:00Z'),s,{locationId:'l1',at:'2026-10-30T11:30:00.000Z'},here),'2026-10-30T11:05:00.000Z');
+ // Courier-now ASAP is never pinned.
+ const open=at('2026-10-30T10:43:00Z');
+ assert.deepEqual(managedDeliveryAsap(here,open,s,pin),{selection:'asap',at:resolveManagedFulfillmentTime(here,'delivery','asap',open,s)});
+ assert.throws(()=>managedDeliveryAsap(here,now,{...s,paused:true},pin));
 });

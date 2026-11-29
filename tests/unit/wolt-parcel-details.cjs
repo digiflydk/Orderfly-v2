@@ -112,7 +112,11 @@ test('fulfillment mapping keeps per-unit price, option bounds and requires the p
   ]);
   const many = deliveryFulfillmentItems([{ name: 'Big', quantity: 1, unitPrice: 1, totalPrice: 1 }],
     [{ components: [{ name: 'C'.repeat(140), modifiers: [{ label: 'm'.repeat(40), includedDefault: false }] }], toppings: Array.from({ length: 150 }, (_, i) => ({ label: `${'t'.repeat(200)}${i}`, includedDefault: false })) }]);
-  assert.equal(many[0].options.length, 100); assert.ok(many[0].options.every(o => o.length <= 150));
+  assert.equal(many[0].options.length, 100); assert.ok(many[0].options.every(o => o.length <= 150 && o.endsWith('…')));
+  const combo = deliveryFulfillmentItems([{ name: 'Menu', quantity: 1, unitPrice: 1, totalPrice: 1 }],
+    [{ components: [{ name: 'Pizza', modifiers: Array.from({ length: 20 }, (_, i) => ({ label: `Tilvalg ${i}`, includedDefault: false })) }], toppings: [] }]);
+  assert.equal(combo[0].options.length, 1); assert.ok(combo[0].options[0].length <= 150);
+  assert.ok(combo[0].options[0].startsWith('Pizza: Tilvalg 0 + Tilvalg 1 + ')); assert.ok(combo[0].options[0].endsWith('…'), 'a cut combo line is visibly marked');
   assert.equal(contract.deliveryQuoteRequestSchema.safeParse(request(many)).success, true);
   assert.throws(() => deliveryFulfillmentItems([{ name: 'A', quantity: 1, unitPrice: 1, totalPrice: 1 }], []), /delivery_items_options_mismatch/);
 });
@@ -162,11 +166,18 @@ test('long option lists are capped to the Wolt description limit and still book'
   assert.equal(f.bodies.create[0].parcels[0].description, description);
 });
 
-test('a long description is cut on code points and never splits an emoji', () => {
+test('a long description is cut on graphemes and never splits an emoji', () => {
   const name = `${'P'.repeat(498)}🍕🍕`;
   const description = woltParcelDescription({ name, quantity: 1 });
   assert.ok(description.length <= 500); assert.ok(description.endsWith('…'));
   assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(description), 'no lone surrogate');
+  // A multi-part emoji (ZWJ family, flag) at the cut is dropped whole, never left half.
+  for (const emoji of ['👨‍👩‍👧', '🇩🇰']) {
+    const cut = woltParcelDescription({ name: `${'P'.repeat(497)}${emoji}x`, quantity: 1 });
+    assert.equal(cut, `${'P'.repeat(497)}…`, emoji);
+  }
+  const fits = `${'P'.repeat(491)}👨‍👩‍👧`;
+  assert.equal(woltParcelDescription({ name: `${fits}xy`, quantity: 1 }), `${fits}…`);
 });
 
 test('checkout Etage/dør reaches the Wolt drop-off comment apart from the message and is bound by the fingerprint', async () => {

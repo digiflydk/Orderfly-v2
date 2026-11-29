@@ -1,7 +1,7 @@
 import { addDays, addMinutes, format } from 'date-fns';
 import { toZonedTime } from 'date-fns-tz';
 import type { Location } from '@/types';
-import { deliveryKitchenOpenAt, deliveryPreparationMinutes, fulfillmentSlots, managedDeliverySelection, resolveFulfillmentTime, unavailableTime } from '@/lib/fulfillment-time';
+import { deliveryKitchenOpenAt, deliveryPreparationMinutes, fulfillmentSlots, resolveFulfillmentTime, unavailableTime } from '@/lib/fulfillment-time';
 import { defaultDeliverySettings, type DeliverySettings } from './settings/schema';
 import { deliveryScheduleAt } from './settings/schedule';
 import { resolveRestaurantDeliverySchedule } from './settings/restaurant-schedule';
@@ -100,12 +100,23 @@ export function resolveManagedFulfillmentTime(location: Location, mode: 'pickup'
   throw new Error(unavailableTime);
 }
 
-/** Courier ASAP means now; a later delivery opening must be submitted explicitly. */
-export function managedDeliverySelectionForSchedule(location: Location, selection: string, now = new Date(), schedule?: ManagedDeliverySchedule | null): string {
-  if (!schedule) return managedDeliverySelection(location, selection, now);
-  const next = resolveManagedFulfillmentTime(location, 'delivery', selection, now, schedule);
-  if (selection !== 'asap') return next;
-  return courierAsap(location, now, schedule) ? 'asap' : next;
+/** A pinned ASAP must still be accepted this many minutes from now, so a request sent before the checkout's next
+ * re-check (every 30 s) is not refused with `unsupported_schedule`. */
+export const MANAGED_ASAP_PIN_GUARD_MINUTES = 1;
+/** The scheduled ASAP instant first shown, with the location it was resolved for. */
+export type ManagedAsapPin = { locationId: string; at: string };
+/** The managed ASAP as checkout submits it (`selection`) and shows it (`at`). Courier-now ASAP means now and is
+ * submitted as 'asap'; a later opening is submitted explicitly. A scheduled ASAP keeps `pin` while it belongs to this
+ * location, is not later than the fresh ASAP and the server still accepts it a guard minute from now; otherwise it is
+ * the freshly offered slot. Throws when no delivery time is available. */
+export function managedDeliveryAsap(location: Location, now: Date, schedule: ManagedDeliverySchedule, pin: ManagedAsapPin | null): { selection: string; at: string } {
+  const at = resolveManagedFulfillmentTime(location, 'delivery', 'asap', now, schedule);
+  if (courierAsap(location, now, schedule)) return { selection: 'asap', at };
+  if (pin && pin.locationId === location.id && pin.at <= at) {
+    try { resolveManagedFulfillmentTime(location, 'delivery', pin.at, addMinutes(now, MANAGED_ASAP_PIN_GUARD_MINUTES), schedule); return { selection: pin.at, at: pin.at }; }
+    catch { /* no longer accepted */ }
+  }
+  return { selection: at, at };
 }
 
 export function unavailableManagedDeliverySchedule(): ManagedDeliverySchedule {

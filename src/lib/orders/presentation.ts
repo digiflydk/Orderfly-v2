@@ -23,6 +23,11 @@ export function terminalPaymentLabel(order: { paymentStatus?: unknown; totalAmou
   const status = projectedPaymentStatus(order);
   return status === 'Refunded' ? 'Refunderet' : status === 'Paid' ? 'Betalt' : status === 'Failed' && failed ? failed : unpaid;
 }
+/** Terminal colour for the same projected status as `terminalPaymentLabel`. */
+export function terminalPaymentTone(order: { paymentStatus?: unknown; totalAmount?: unknown; refundedAmountOre?: unknown }): string {
+  const status = projectedPaymentStatus(order);
+  return status === 'Refunded' ? 'text-slate-700' : status === 'Paid' ? 'text-emerald-800' : 'font-semibold text-amber-900';
+}
 
 export function canceledPickupPaymentLabel(order: { status?: unknown; paymentMethod?: unknown; paymentStatus?: unknown }): string | null {
   if (order.status !== 'Canceled' || order.paymentMethod !== 'PayAtPickup') return null;

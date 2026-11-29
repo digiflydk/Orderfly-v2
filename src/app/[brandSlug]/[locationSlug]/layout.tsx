@@ -16,8 +16,9 @@ export default async function LocationLayout({ children, params }: {
 
   const managed = await managedDeliveryRequired({ brandId: brand.id, locationId: location.id });
   const schedule = managed ? await readPublicManagedDeliverySchedule({ brandId: brand.id, locationId: location.id }) : null;
-  return <DeliveryPriceProvider managed={managed} schedule={schedule}>
-    <MenuHeader brand={brand} initialLocation={location} initialNow={Date.now()} />
+  const now = Date.now();
+  return <DeliveryPriceProvider managed={managed} schedule={schedule} serverNow={now}>
+    <MenuHeader brand={brand} initialLocation={location} initialNow={now} />
     <main>{children}</main>
   </DeliveryPriceProvider>;
 }

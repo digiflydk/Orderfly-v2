@@ -30,18 +30,22 @@ test('Etage/dør: explicit field wins, comma suffix is the fallback, and both ar
  const both=normalizeDanishDeliveryAddress({...base,street:'Store Kongensgade 50, 4. tv.',unit:'2. th.'});assert.equal(both.unit,'2. th.');assert.equal(both.street,'Store Kongensgade');assert.equal(both.building,'50');
  for(const empty of ['',' \t ',null,undefined])assert.equal(normalizeDanishDeliveryAddress({...base,street:'Store Kongensgade 50, 4. tv.',unit:empty}).unit,'4. tv.');
  assert.equal(normalizeDanishDeliveryAddress({...base,unit:'u'.repeat(60)}).unit,'u'.repeat(60));
- for(const bad of ['u'.repeat(61),'2.\u0000th','2.​th','2.\ud800th'])assert.throws(()=>normalizeDanishDeliveryAddress({...base,unit:bad}),/ambiguous_delivery_address/);
+ for(const bad of ['\uFDFA'.repeat(2_000_000),'u'.repeat(61),'2.\u0000th','2.​th','2.\ud800th'])assert.throws(()=>normalizeDanishDeliveryAddress({...base,unit:bad}),/ambiguous_delivery_address/);
  assert.equal(normalizeDeliveryUnit('２. ｔｈ.'),'2. th.');
+ assert.equal(normalizeDeliveryUnit('½'.repeat(20)),'1⁄2'.repeat(20));
+ // A huge raw value is refused before NFKC, so untrusted input cannot make the server normalise megabytes (U+FDFA expands 18×).
+ assert.throws(()=>normalizeDeliveryUnit('\uFDFA'.repeat(2_000_000)),/ambiguous_delivery_address/);assert.throws(()=>normalizeDeliveryUnit('½'.repeat(21)),/ambiguous_delivery_address/);
  assert.equal(deliveryAddressLine({street:'Store Kongensgade 50',zipCode:'1264',city:'København K'}),'Store Kongensgade 50, 1264 København K');
  assert.equal(deliveryAddressLine({street:'Store Kongensgade 50, 2. th.',zipCode:'1264',city:'København K',unit:null}),'Store Kongensgade 50, 2. th., 1264 København K');
  assert.equal(deliveryAddressLine({street:'Store Kongensgade 50, 4. tv.',zipCode:'1264',city:'København K',unit:' 2. th. '}),'Store Kongensgade 50, 2. th., 1264 København K');
 });
-test('checkout schemas trim the Etage/dør field and reject overlong or control-character values',()=>{
+test('checkout schemas trim the Etage/dør field and reject overlong (after NFKC) or control-character values',()=>{
  const schema=loadTs('src/lib/checkout-schema.ts');
  const args=unit=>[[{id:'p',name:'P',quantity:1,unitPrice:10,totalPrice:10}],{name:'Test',email:'test@example.test',phone:'12345678',street:'Test 1',zipCode:'2300',city:'City',deliveryUnit:unit,subscribeToNewsletter:false,acceptTerms:false},'delivery','b','l',{subtotal:10,deliveryFee:0,discountTotal:0,tips:0,taxes:0},null,'brand','location','asap',undefined];
  const parsed=schema.deliveryQuoteRequestSchema.safeParse(args('  2. th. '));assert.equal(parsed.success,true);assert.equal(parsed.data[1].deliveryUnit,'2. th.');
  assert.equal(schema.deliveryQuoteRequestSchema.safeParse(args(undefined)).success,true);
  assert.equal(schema.deliveryQuoteRequestSchema.safeParse(args('u'.repeat(60))).success,true);
- for(const bad of ['u'.repeat(61),'2.\nth','2.\tth','2.\u0000th','2.​th','2.\ud800th',42])assert.equal(schema.deliveryQuoteRequestSchema.safeParse(args(bad)).success,false,JSON.stringify(bad));
+ assert.equal(schema.deliveryQuoteRequestSchema.safeParse(args('½'.repeat(20))).success,true);
+ for(const bad of ['u'.repeat(61),'½'.repeat(21),'½'.repeat(60),'2.\nth','2.\tth','2.\u0000th','2.​th','2.\ud800th',42])assert.equal(schema.deliveryQuoteRequestSchema.safeParse(args(bad)).success,false,JSON.stringify(bad));
  const final=args(' 3. tv ');final[1].acceptTerms=true;const accepted=schema.checkoutRequestSchema.safeParse(final);assert.equal(accepted.success,true);assert.equal(accepted.data[1].deliveryUnit,'3. tv');
 });

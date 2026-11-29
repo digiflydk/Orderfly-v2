@@ -2,12 +2,19 @@
 export const DELIVERY_UNIT_MAX = 60;
 const STREET_PATTERN = /^(.+?)\s+(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)(?:,\s*(.{1,60}))?$/;
 const tidy = (value: string) => value.normalize('NFKC').trim().replace(/\s+/g, ' ');
+/** Raw cap before NFKC: bounds normalisation work on untrusted input (NFKC can expand a character up to 18×). */
+export const DELIVERY_UNIT_RAW_MAX = DELIVERY_UNIT_MAX * 4;
+/** The normalised unit, or null when it is too long; length is checked after the quote's own normalisation ("½" becomes "1⁄2"). */
+const fittedUnit = (input: string) => { if (input.length > DELIVERY_UNIT_RAW_MAX) return null; const unit = tidy(input); return unit.length <= DELIVERY_UNIT_MAX ? unit : null; };
+/** Shared by the client and server checkout schemas. */
+export const deliveryUnitFits = (input: string) => fittedUnit(input) !== null;
 /** Explicit checkout floor/door value, normalised; null when empty. Rejects control/format characters and overlong text. */
 export function normalizeDeliveryUnit(input: string | null | undefined): string | null {
  if (input == null) return null;
+ if (input.length > DELIVERY_UNIT_RAW_MAX) throw Error('ambiguous_delivery_address');
  if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(input.replace(/[\t\n\r]/g, ' '))) throw Error('ambiguous_delivery_address');
- const unit = tidy(input);
- if (unit.length > DELIVERY_UNIT_MAX) throw Error('ambiguous_delivery_address');
+ const unit = fittedUnit(input);
+ if (unit === null) throw Error('ambiguous_delivery_address');
  return unit || null;
 }
 /**

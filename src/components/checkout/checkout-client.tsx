@@ -4,20 +4,20 @@ import { useStorefrontV2 } from '@/context/storefront-v2-context';
 import {NEWSLETTER_CONSENT_VERSION,newsletterConsentText} from '@/lib/marketing/consent';
 import {formatPrice,itemCountLabel,localizeTime} from '@/lib/storefront-format';
 import { Textarea } from '@/components/ui/textarea';
-import { ManagedDeliveryQuote, type ManagedDeliveryQuoteView } from './managed-delivery-quote';
+import { ManagedDeliveryQuote, managedQuoteExpired, type ManagedDeliveryQuoteView } from './managed-delivery-quote';
 import { ManagedDeliveryLoading } from './managed-delivery-loading';
 import { customerDeliveryEstimate } from '@/lib/delivery/customer-eta';
 import {useDeliveryPricePreview} from './use-delivery-price-preview';
-import { useManagedDeliveryQuote, managedQuotePaymentWindowMs } from './use-managed-delivery-quote';
+import { useManagedDeliveryQuote } from './use-managed-delivery-quote';
 import { normalizeDeliveryPhone } from '@/lib/delivery/quotes/phone';
-import { normalizeDanishDeliveryAddress, DELIVERY_UNIT_MAX } from '@/lib/delivery/quotes/address';
+import { normalizeDanishDeliveryAddress, deliveryUnitFits, DELIVERY_UNIT_MAX } from '@/lib/delivery/quotes/address';
 import { requestManagedDeliveryQuoteAction } from '@/app/checkout/actions';
 import { useCheckoutKeyboard } from '@/hooks/use-checkout-keyboard';
 import { statisticsAllowed } from '@/lib/analytics';
 
-import { displayFulfillmentTime } from '@/lib/fulfillment-time';
-import { managedDeliverySelectionForSchedule, resolveManagedFulfillmentTime } from '@/lib/delivery/public-schedule';
-import { useManagedDeliverySchedule } from '@/context/delivery-price-context';
+import { displayFulfillmentTime, managedDeliverySelection } from '@/lib/fulfillment-time';
+import { managedDeliveryAsap, resolveManagedFulfillmentTime, type ManagedAsapPin } from '@/lib/delivery/public-schedule';
+import { useManagedDeliverySchedule, useServerNow } from '@/context/delivery-price-context';
 import { checkoutItems } from '@/lib/checkout-items';
 import { requestHostedCheckout } from '@/lib/checkout-request';
 import { optionalCheckoutValue } from '@/lib/optional-checkout';
@@ -102,7 +102,7 @@ const checkoutSchema = z.object({
   zipCode: z.string().optional(),
   city: z.string().optional(),
   deliveryInstructions: z.string().max(400, 'Leveringsinstruktioner må højst være 400 tegn.').optional(),
-  deliveryUnit: z.string().regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u, 'Etage/dør må kun indeholde almindelige tegn (ingen skjulte tegn eller styretegn).').max(DELIVERY_UNIT_MAX, `Etage/dør må højst være ${DELIVERY_UNIT_MAX} tegn.`).optional(),
+  deliveryUnit: z.string().regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u, 'Etage/dør må kun indeholde almindelige tegn (ingen skjulte tegn eller styretegn).').refine(deliveryUnitFits, `Etage/dør må højst være ${DELIVERY_UNIT_MAX} tegn.`).optional(),
   subscribeToNewsletter: z.boolean().default(false),
   clubTermsAccepted: z.boolean().default(false),
   useClubDiscount: z.boolean().default(false),
@@ -426,6 +426,7 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
 
   const managedActive=managedDeliveryEnabled&&deliveryType==='delivery';
   const publicDeliverySchedule = useManagedDeliverySchedule();
+  const serverNow = useServerNow();
   const deliverySchedule = managedActive ? publicDeliverySchedule : null;
   const minOrderAmount = location?.minOrder ?? 0;
   const isDeliveryBelowMinOrder = !managedActive && deliveryType === 'delivery' && subtotal < minOrderAmount;
@@ -670,39 +671,37 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
     return () => subscription.unsubscribe();
   }, [form, trackEvent, location?.id]);
 
+  // A scheduled ASAP (kitchen not yet open) stays on the instant first shown at this location while the server still
+  // accepts it, so the time and price do not step on every schedule refresh. The summary, the time dialog and the
+  // quote all use this one value.
+  const pinnedAsap = useRef<ManagedAsapPin | null>(null);
+  const managedAsap = useMemo(() => {
+    try {
+      const asap = deliverySchedule ? managedDeliveryAsap(location, serverNow(), deliverySchedule, pinnedAsap.current) : null;
+      pinnedAsap.current = asap && asap.selection !== 'asap' ? { locationId: location.id, at: asap.selection } : null;
+      return asap;
+    } catch { pinnedAsap.current = null; return null; }
+  }, [location, deliverySchedule, timeSlots, serverNow]);
+
   const asapText = useMemo(() => {
     if (!timeSlots) return "Indlæser…";
-    if (deliverySchedule) {
-      try { return displayFulfillmentTime(resolveManagedFulfillmentTime(location, 'delivery', 'asap', new Date(), deliverySchedule)); }
-      catch { return 'Ingen ledige leveringstider'; }
-    }
+    if (deliverySchedule) return managedAsap ? displayFulfillmentTime(managedAsap.at) : 'Ingen ledige leveringstider';
     const text = deliveryType === 'delivery' ? timeSlots.asap_delivery : timeSlots.asap_pickup;
     return text || "Currently unavailable";
-  }, [timeSlots, deliveryType, deliverySchedule, location]);
+  }, [timeSlots, deliveryType, deliverySchedule, managedAsap]);
 
-  // A scheduled ASAP (kitchen not yet open) stays on the instant first shown while the server would still
-  // accept it, so the time and price do not step to a later slot on every schedule refresh.
-  const pinnedAsap = useRef<string | null>(null);
   const effectiveTime = useMemo(() => {
-    if (!managedActive) { pinnedAsap.current = null; return selectedTime; }
-    try {
-      const next = managedDeliverySelectionForSchedule(location,selectedTime,new Date(),deliverySchedule);
-      if (selectedTime !== 'asap' || next === 'asap') { pinnedAsap.current = null; return next; }
-      const pinned = pinnedAsap.current;
-      if (pinned && pinned <= next) {
-        try { resolveManagedFulfillmentTime(location,'delivery',pinned,new Date(),deliverySchedule); return pinned; } catch { /* no longer accepted */ }
-      }
-      pinnedAsap.current = next;
-      return next;
-    }
-    catch { pinnedAsap.current = null; return selectedTime; }
-  }, [managedActive,location,selectedTime,timeSlots,deliverySchedule]);
+    if (!managedActive) return selectedTime;
+    if (deliverySchedule) return selectedTime === 'asap' && managedAsap ? managedAsap.selection : selectedTime;
+    try { return managedDeliverySelection(location, selectedTime, serverNow()); }
+    catch { return selectedTime; }
+  }, [managedActive, location, selectedTime, timeSlots, deliverySchedule, managedAsap, serverNow]);
   const displayTime = effectiveTime === 'asap' ? asapText : displayFulfillmentTime(effectiveTime);
 
   const isOrderTimeValid = useMemo(() => {
-    try { if (!deliveryType) return false; resolveManagedFulfillmentTime(location, deliveryType, selectedTime, new Date(), deliverySchedule); return true; }
+    try { if (!deliveryType) return false; resolveManagedFulfillmentTime(location, deliveryType, selectedTime, serverNow(), deliverySchedule); return true; }
     catch { return false; }
-  }, [location, selectedTime, deliveryType, timeSlots, deliverySchedule]);
+  }, [location, selectedTime, deliveryType, timeSlots, deliverySchedule, serverNow]);
 
   const quoteForm=form.watch();
   const quoteJoiningClub=clubSignupShown&&!!quoteForm.subscribeToNewsletter&&!!quoteForm.clubTermsAccepted;
@@ -731,8 +730,9 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
   const preview=pricePreview.preview;
   const previewFee=preview?(freeDeliveryDiscountApplied||preview.freeMinimumMinor!==null&&Math.round((subtotal-(itemDiscount||0)-((voucherDiscount??cartDiscount)?.amount||0))*100)>=preview.freeMinimumMinor?0:preview.baseFeeMinor):null;
   const previewDisplay=preview&&previewFee!==null?{customerFeeMinor:previewFee,checkoutTotalMinor:Math.round((checkoutTotal-(freeDeliveryDiscountApplied?0:deliveryFee))*100)+previewFee,currency:preview.currency}:null;
-  // A failed confirmation invalidates the preview: never show its price or "calculated" text next to the failure.
-  const managedFailed=managed.state.kind==='unavailable';
+  // A failed or expired confirmation invalidates the preview: never show its price or "calculated" text next to the
+  // failure; the customer requests the price again.
+  const managedFailed=managed.failed;
   const displayManagedPrice=managedQuote??(managedFailed?null:previewDisplay);
   const managedDeliveryTimeLabel = customerDeliveryEstimate(managedQuote?.deliveryInterval) ?? `ca. ${localizeTime(displayTime)}`;
   const managedConsent=managed.paymentProof&&managed.checkoutKey?{...managed.paymentProof,checkoutKey:managed.checkoutKey}:null;
@@ -776,10 +776,10 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
         taxes: 0
       };
 
-      if(managedActive){if(!deliveryConsent||!managedQuote||quoteIdentityRef.current!==quoteIdentity||managedQuote.expiresAtMs<=Date.now()+managedQuotePaymentWindowMs){setCheckoutError('Vent på en opdateret leveringspris, og kontrollér beløbet før betaling.');return;}paymentDetails.deliveryFee=deliveryConsent.customerFeeMinor/100;}
+      if(managedActive){if(!deliveryConsent||!managedQuote||quoteIdentityRef.current!==quoteIdentity||managedQuoteExpired(managedQuote)){setCheckoutError('Vent på en opdateret leveringspris, og kontrollér beløbet før betaling.');return;}paymentDetails.deliveryFee=deliveryConsent.customerFeeMinor/100;}
 
       // Recheck even if the page or an upsell dialog has been open for a while.
-      try { resolveManagedFulfillmentTime(location, deliveryType!, selectedTime, new Date(), deliverySchedule); }
+      try { resolveManagedFulfillmentTime(location, deliveryType!, selectedTime, serverNow(), deliverySchedule); }
       catch { setCheckoutError('Vælg et nyt ledigt tidspunkt.'); setIsTimeDialogOpen(true); return; }
       const finalDeliveryTime = effectiveTime;
       // The server resolves consent ownership from its HttpOnly cookie.
@@ -1330,6 +1330,7 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
           isOpen={isTimeDialogOpen}
           setIsOpen={setIsTimeDialogOpen}
           locationId={location.id}
+          asapInstant={deliverySchedule ? managedAsap?.at ?? null : undefined}
         />
       )}
 
