@@ -9,6 +9,7 @@ import { isSuperuser, policySchema } from '@/lib/access/policy';
 import { storedPrinterSchema } from './storage';
 import { credentialSchema } from './device-credential-schema';
 import { prepareReceiptPrintContent } from './receipt-print-content';
+import { serverPolledOutput } from './models';
 import { MANUAL_PRINT_TTL_MS, MANUAL_PRINT_MAX_BYTES, ManualPrintError, manualPrintCommandSchema,
   manualPrintPointerSchema, storedManualPrintJobSchema, projectManualPrint, type ManualPrintCommand, type ManualPrintJob } from './manual-print-schema';
 
@@ -48,7 +49,7 @@ async function scope(tx: FirebaseFirestore.Transaction, identity: VerifiedIdenti
     || !order.exists || !o || o.brandId !== a.brandId || o.locationId !== a.locationId
     || !p.success || p.data.revision !== a.printerRevision || p.data.configuration.id !== a.printerId
     || p.data.configuration.brandId !== a.brandId || p.data.configuration.locationId !== a.locationId
-    || p.data.configuration.state !== 'active' || p.data.configuration.transport !== 'cloudprnt-http'
+    || p.data.configuration.state !== 'active' || !serverPolledOutput(p.data.configuration)
     || !c.success || c.data.brandId !== a.brandId || c.data.locationId !== a.locationId || c.data.printerId !== a.printerId
     || c.data.printerRevision !== a.printerRevision || c.data.revokedAt !== null || c.data.issuedAt > Date.now()) return conflict();
   // Merchant copies require an actual accepted order, never an unpaid online attempt.

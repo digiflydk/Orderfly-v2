@@ -12,8 +12,10 @@ Editing an active printer requires deactivation first; deletion preserves histor
 through the existing soft-delete operation. Connection information remains available.
 Choose **Opret ny printerforbindelse**, then brand, location, printer name, optional
 description, printer manufacturer, model and receipt width. Star Micronics
-mC-Print2 (58 mm) and mC-Print3 (58/80 mm) are the supported choices. Click **Opret**.
-HTTP CloudPRNT and a random technical ID are selected by the server.
+mC-Print2 (58 mm) and mC-Print3 (58/80 mm), and Epson TM-m30II/TM-m30III (80 mm),
+are the supported choices. Click **Opret**. The transport (HTTP CloudPRNT for Star,
+Server Direct Print for Epson, see [printing-epson-sdp.md](printing-epson-sdp.md)) and a
+random technical ID are selected by the server.
 
 One transaction creates the new printer in active configuration state, a verified
 empty queue, activation metadata, a private credential digest and both audits.

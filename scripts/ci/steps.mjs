@@ -188,6 +188,12 @@ export const STEPS = [
   "needs": []
  },
  {
+  "name": "Epson Server Direct Print protocol and route regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/printing-epson-sdp.cjs tests/unit/printing-epson-sdp-http.cjs",
+  "needs": []
+ },
+ {
   "name": "Kitchen receipt preview regression",
   "source": "ui-tests",
   "run": "node --test tests/unit/printing-receipts.cjs",

@@ -2,13 +2,14 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { encodeKitchenPng, KITCHEN_PNG_LIMITS } from './kitchen-png';
+import { PRINTER_MODELS, printerModelSupportsWidth } from './models';
 
 const identifier = z.string().max(128).regex(/^[A-Za-z0-9_-]{1,128}$/);
 const bindingSchema = z.object({
   brandId: identifier, locationId: identifier, printerId: identifier,
   printerRevision: z.number().int().positive().safe(),
-  model: z.enum(['mc-print2', 'mc-print3']), paperWidthMm: z.union([z.literal(58), z.literal(80)]),
-}).strict().refine(value => value.model !== 'mc-print2' || value.paperWidthMm === 58);
+  model: z.enum(PRINTER_MODELS), paperWidthMm: z.union([z.literal(58), z.literal(80)]),
+}).strict().refine(value => printerModelSupportsWidth(value.model, value.paperWidthMm));
 const maxBase64 = 4 * Math.ceil(KITCHEN_PNG_LIMITS.payloadBytes / 3);
 const envelopeSchema = z.object({
   schemaVersion: z.literal(1), purpose: z.literal('synthetic-testbon'),

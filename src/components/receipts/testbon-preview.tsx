@@ -2,11 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { PRINTER_MODELS, PRINTER_MODEL_LABELS, printerModelSupportsWidth, type PrinterModel } from '@/lib/printing/models';
+
+const profiles = PRINTER_MODELS.flatMap(model => ([58, 80] as const).filter(width => printerModelSupportsWidth(model, width))
+  .map(width => ({ value: `${model}:${width}`, label: `${PRINTER_MODEL_LABELS[model]} · ${width} mm` })));
 
 export function TestBonPreview({ model = 'mc-print3', paperWidthMm = 80 }: {
-  model?: 'mc-print2' | 'mc-print3'; paperWidthMm?: 58 | 80;
+  model?: PrinterModel; paperWidthMm?: 58 | 80;
 }) {
-  const initial = `${model}:${model === 'mc-print2' ? 58 : paperWidthMm}`;
+  const initial = `${model}:${printerModelSupportsWidth(model, paperWidthMm) ? paperWidthMm : paperWidthMm === 80 ? 58 : 80}`;
   const [profile, setProfile] = useState(initial);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ url?: string; error?: boolean }>({});
@@ -32,9 +36,7 @@ export function TestBonPreview({ model = 'mc-print3', paperWidthMm = 80 }: {
     <p className="text-sm text-muted-foreground">Samme billede som i printertesten. Visningen sender intet til printeren. Kvitteringsindstillingerne ændrer ikke denne testbon; papirfremføring og fysisk kvalitet kontrolleres ved et rigtigt testprint.</p>
     <label className="flex flex-col gap-2 text-sm">Printer og papirbredde
       <select aria-label="Printer og papirbredde" className="rounded-md border bg-background p-2" value={profile} onChange={event => setProfile(event.target.value)}>
-        <option value="mc-print2:58">Star mC-Print2 · 58 mm</option>
-        <option value="mc-print3:58">Star mC-Print3 · 58 mm</option>
-        <option value="mc-print3:80">Star mC-Print3 · 80 mm</option>
+        {profiles.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
       </select>
     </label>
     {!result.url && !result.error && <p role="status">Henter testbon…</p>}

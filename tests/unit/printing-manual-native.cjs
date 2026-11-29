@@ -54,8 +54,12 @@ function fixture() {
   const command = { ...scope, authorization: `Basic ${Buffer.from(`orderfly:${draft.secret}`).toString('base64')}` };
   const poll = (ready = true) => api.pollManualPrint({ ...command, ready });
   const download = token => api.downloadManualPrint({ ...command, token });
-  const confirm = (token, code = '200 OK') => api.recordManualPrintResult({ ...command,
-    query: new URLSearchParams({ token, mac: '00:11:22:33:44:55', code }).toString() });
+  // The CloudPRNT adapter parses the device code; the native lane receives only its outcome.
+  const confirm = (token, code = '200 OK') => {
+    const parsed = load('src/lib/printing/cloudprnt-http.ts').parseCloudPrntConfirmation(
+      new URLSearchParams({ token, mac: '00:11:22:33:44:55', code }).toString());
+    return api.recordManualPrintResult({ ...command, token: parsed.token, outcome: parsed.outcome });
+  };
   const httpApi = load('src/lib/printing/ordinary-print-http.ts');
   const http = (method, suffix = '', body = { statusCode: '200 OK' }) => httpApi.handleOrdinaryPrintHttp(
     new Request(`https://orderfly.test/api/cloudprnt/b1/l1/p1${suffix}`, { method,

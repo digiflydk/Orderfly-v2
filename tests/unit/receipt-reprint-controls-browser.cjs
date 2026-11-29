@@ -29,10 +29,12 @@ test('receipt reprint browser: scoped device selection, explicit writes, idempot
   let listStatus = 200, foreignList = false, twoPrinters = false, noPrinters = false, lostWrite = false, conflictWrite = false, state = 'queued', held, delay = false, foreignResult = false;
   await page.route('**/api/merchant/printers?*', async route => {
     const params = Object.fromEntries(new URL(route.request().url()).searchParams);
-    const row = id => ({ configuration: { id, name: id === 'p1' ? 'Køkken' : 'Disk', brandId: foreignList ? 'foreign' : params.brandId,
-      locationId: params.locationId, state: 'active', transport: 'cloudprnt-http' }, revision: 2,
+    // p2 is an Epson Server Direct Print printer; p3 (Star MQTT) has no server-polled output and stays hidden.
+    const device = { p1: ['star', 'cloudprnt-http'], p2: ['epson', 'epson-sdp'], p3: ['star', 'cloudprnt-mqtt'] };
+    const row = id => ({ configuration: { id, name: { p1: 'Køkken', p2: 'Disk', p3: 'MQTT' }[id], brandId: foreignList ? 'foreign' : params.brandId,
+      locationId: params.locationId, state: 'active', manufacturer: device[id][0], transport: device[id][1] }, revision: 2,
       connection: { connected: true, endpoint: 'live' } });
-    await route.fulfill({ status: listStatus, json: listStatus === 200 ? { items: noPrinters ? [] : [row('p1'), ...(twoPrinters ? [row('p2')] : [])], nextCursor: null } : { error: 'forbidden' } });
+    await route.fulfill({ status: listStatus, json: listStatus === 200 ? { items: noPrinters ? [] : [row('p1'), ...(twoPrinters ? [row('p2'), row('p3')] : [])], nextCursor: null } : { error: 'forbidden' } });
   });
   await page.route('**/api/superadmin/printers/reprint*', async route => {
     const req = route.request(), command = req.method() === 'POST' ? req.postDataJSON() : { ...Object.fromEntries(new URL(req.url()).searchParams) };
@@ -113,6 +115,7 @@ test('receipt reprint browser: scoped device selection, explicit writes, idempot
   await expect(page.getByRole('alert')).toContainText('kunne ikke indlæses'); await expect(print).toBeDisabled();
   foreignList = false; twoPrinters = true; await page.evaluate(value => window.changeScope({ ...value, orderId: 'ORD-6' }), scope);
   await expect(page.getByRole('combobox')).toBeEnabled(); await expect(print).toBeDisabled();
+  await expect(page.getByRole('option', { name: /MQTT/ })).toHaveCount(0);
   await page.getByRole('combobox').selectOption('p2'); await expect(print).toBeEnabled();
   state = 'unknown'; await print.click(); await expect(page.getByRole('status')).toContainText('Kontrollér papiret');
   await expect(print).toBeDisabled(); assert.equal(calls.at(-1).command.printerId, 'p2');

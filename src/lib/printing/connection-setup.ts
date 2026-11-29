@@ -8,13 +8,14 @@ import { requirePlatformSuperuser } from '@/lib/access/orderfly-session';
 import { authorizeTransaction } from '@/lib/access/scoped-data';
 import { isSuperuser, policySchema } from '@/lib/access/policy';
 import { printerConfigurationSchema } from './configuration';
+import { PRINTER_MANUFACTURERS, PRINTER_MODELS, defaultPrinterTransport } from './models';
 import { createPrinterDeviceCredentialDraft } from './device-auth';
 import { initialPrinterActivity } from './activity-metadata';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const connectionSetupSchema = z.object({ brandId: id, locationId: id,
   name: z.string().min(1).max(80), description: z.string().max(160).optional(),
-  manufacturer: z.literal('star'), model: z.enum(['mc-print2', 'mc-print3']),
+  manufacturer: z.enum(PRINTER_MANUFACTURERS), model: z.enum(PRINTER_MODELS),
   paperWidthMm: z.union([z.literal(58), z.literal(80)]),
 }).strict();
 export class ConnectionSetupError extends Error {
@@ -36,7 +37,7 @@ export async function createPrinterConnection(input: unknown) {
   if (process.env.ORDERFLY_PRINTER_CONFIG_WRITES_ENABLED !== 'true') return fail('writes_unavailable', 503);
   try {
     const printerId = 'prn_' + randomUUID();
-    const checked = printerConfigurationSchema.safeParse({ ...parsed.data, id: printerId, transport: 'cloudprnt-http', state: 'active' });
+    const checked = printerConfigurationSchema.safeParse({ ...parsed.data, id: printerId, transport: defaultPrinterTransport(parsed.data.model), state: 'active' });
     if (!checked.success) return fail('invalid_request', 400);
     const config = checked.data, scope = { brandId: config.brandId, locationId: config.locationId, printerId };
     const draft = createPrinterDeviceCredentialDraft({ ...scope, printerRevision: 1, credentialRevision: 1 });

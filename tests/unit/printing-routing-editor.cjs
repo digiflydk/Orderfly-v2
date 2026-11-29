@@ -147,7 +147,7 @@ test('actual client saved parser recanonicalizes server rule keys and still dist
   const source = fs.readFileSync('src/app/superadmin/printers/routing/routing-editor.tsx', 'utf8') + '\nexport { validatedSaved };';
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const mod = { exports: {} };
-  new Function('require', 'module', 'exports', compiled)(name => name.startsWith('@/components/') ? {} : require(name), mod, mod.exports);
+  new Function('require', 'module', 'exports', compiled)(name => name.startsWith('@/components/') ? {} : name === '@/lib/printing/models' ? loadTs('src/lib/printing/models.ts') : require(name), mod, mod.exports);
   const { printerRoutingRuleSchema } = loadTs('src/lib/printing/routing-preview.ts', { 'server-only': {} });
   const submitted = { id: 'rule1', ...scope, printerId: 'p1', effect: 'include', match: { type: 'category', id: 'food' } };
   const server = printerRoutingRuleSchema.parse(submitted);

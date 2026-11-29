@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import type { PrinterConfiguration } from '@/lib/printing/domain';
+import { PRINTER_MANUFACTURERS, PRINTER_MANUFACTURER_LABELS, PRINTER_MODEL_LABELS, PRINTER_TRANSPORTS, PRINTER_TRANSPORT_LABELS,
+  fitPrinterProfile, manufacturerModels, printerManufacturerOf, printerModelSupportsWidth, supportedPrinterProfile, type PrinterManufacturer, type PrinterModel, type PrinterProfile } from '@/lib/printing/models';
 
 type Item = { configuration: PrinterConfiguration; revision: number };
 type Props = { brandId: string; locationId: string; item?: Item; onSaved: () => void; onCancel: () => void; onSessionLost: () => void; permitted: boolean; onPendingChange: (pending: boolean) => void; onFeedback: (message: string, requiresRefresh: boolean) => void };
@@ -14,9 +16,11 @@ export function PrinterConfigurationForm({ brandId, locationId, item, onSaved, o
   const [printerId, setPrinterId] = useState(item?.configuration.id || '');
   const [name, setName] = useState(item?.configuration.name || '');
   const [description, setDescription] = useState(item?.configuration.description || '');
-  const [model, setModel] = useState<PrinterConfiguration['model']>(item?.configuration.model || 'mc-print2');
-  const [transport, setTransport] = useState<PrinterConfiguration['transport']>(item?.configuration.transport || 'cloudprnt-http');
-  const [paperWidthMm, setPaperWidth] = useState<58 | 80>(item?.configuration.paperWidthMm || 58);
+  const [profile, setProfile] = useState<PrinterProfile>(() => {
+    const c = item?.configuration; return c ? { model: c.model, transport: c.transport, paperWidthMm: c.paperWidthMm } : { model: 'mc-print2', transport: 'cloudprnt-http', paperWidthMm: 58 };
+  });
+  const { model, transport, paperWidthMm } = profile, manufacturer = printerManufacturerOf(model);
+  const update = (next: Partial<PrinterProfile>) => setProfile(current => fitPrinterProfile({ ...current, ...next }));
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState('');
   const [refreshRequired, setRefreshRequired] = useState(false);
@@ -34,10 +38,10 @@ export function PrinterConfigurationForm({ brandId, locationId, item, onSaved, o
     if (request.current || refreshRequired || !permitted) return;
     if (!identifier.test(printerId) || !name.trim() || name.trim().length > 80 || name.length > 160
       || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)
-      || (model === 'mc-print2' && (transport !== 'cloudprnt-http' || paperWidthMm !== 58))) {
+      || !supportedPrinterProfile({ manufacturer, model, transport, paperWidthMm })) {
       setMessage('Kontrollér printer-ID, navn, model, transport og papirbredde.'); return;
     }
-    const configuration: PrinterConfiguration = { id: printerId, brandId, locationId, name: name.trim(), description: description.trim(), manufacturer: 'star', model, transport, state: 'disabled', paperWidthMm };
+    const configuration: PrinterConfiguration = { id: printerId, brandId, locationId, name: name.trim(), description: description.trim(), manufacturer, model, transport, state: 'disabled', paperWidthMm };
     const controller = new AbortController(); request.current = controller; onPendingChange(true); setPending(true); setMessage('');
     try {
       const response = await fetch('/api/merchant/printers', { method: item ? 'PATCH' : 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -84,15 +88,18 @@ export function PrinterConfigurationForm({ brandId, locationId, item, onSaved, o
       <label className="grid gap-1.5 text-sm font-medium">Printer-ID<Input required maxLength={128} value={printerId} disabled={!!item} onChange={event => setPrinterId(event.target.value)} autoComplete="off" /></label>
       <label className="grid gap-1.5 text-sm font-medium">Printernavn<Input required maxLength={80} value={name} onChange={event => setName(event.target.value)} autoComplete="off" /></label>
       <label className="grid gap-1.5 text-sm font-medium">Beskrivelse<Input maxLength={160} value={description} onChange={event => setDescription(event.target.value)} /></label>
-      <AdminSelectField className="w-full max-w-full" label="Printermodel" value={model} onChange={event => {
-        const next = event.target.value as PrinterConfiguration['model']; setModel(next);
-        if (next === 'mc-print2') { setTransport('cloudprnt-http'); setPaperWidth(58); }
-      }}><option value="mc-print2">Star mC-Print2</option><option value="mc-print3">Star mC-Print3</option></AdminSelectField>
-      <AdminSelectField className="w-full max-w-full" label="Printtransport" value={transport} onChange={event => setTransport(event.target.value as PrinterConfiguration['transport'])}>
-        <option value="cloudprnt-http">CloudPRNT HTTP</option><option value="cloudprnt-mqtt" disabled={model === 'mc-print2'}>CloudPRNT MQTT (kræver model- og firmwarekontrol)</option>
+      <AdminSelectField className="w-full max-w-full" label="Printermærke" value={manufacturer} onChange={event => update({ model: manufacturerModels(event.target.value as PrinterManufacturer)[0] })}>
+        {PRINTER_MANUFACTURERS.map(m => <option key={m} value={m}>{PRINTER_MANUFACTURER_LABELS[m]}</option>)}
       </AdminSelectField>
-      <AdminSelectField className="w-full max-w-full" label="Papirbredde" value={paperWidthMm} onChange={event => setPaperWidth(Number(event.target.value) as 58 | 80)}>
-        <option value="58">58 mm</option><option value="80" disabled={model === 'mc-print2'}>80 mm</option>
+      <AdminSelectField className="w-full max-w-full" label="Printermodel" value={model} onChange={event => update({ model: event.target.value as PrinterModel })}>
+        {manufacturerModels(manufacturer).map(m => <option key={m} value={m}>{PRINTER_MODEL_LABELS[m]}</option>)}
+      </AdminSelectField>
+      <AdminSelectField className="w-full max-w-full" label="Printtransport" value={transport} onChange={event => update({ transport: event.target.value as PrinterConfiguration['transport'] })}>
+        {PRINTER_TRANSPORTS.map(t => <option key={t} value={t} disabled={!supportedPrinterProfile({ manufacturer, model, transport: t, paperWidthMm })}>
+          {PRINTER_TRANSPORT_LABELS[t]}{t === 'cloudprnt-mqtt' ? ' (kræver model- og firmwarekontrol)' : ''}</option>)}
+      </AdminSelectField>
+      <AdminSelectField className="w-full max-w-full" label="Papirbredde" value={paperWidthMm} onChange={event => update({ paperWidthMm: Number(event.target.value) as 58 | 80 })}>
+        {([58, 80] as const).map(w => <option key={w} value={w} disabled={!printerModelSupportsWidth(model, w)}>{w} mm</option>)}
       </AdminSelectField>
       <p className="text-sm self-end pb-2">Driftsstatus: Deaktiveret</p>
     </fieldset>

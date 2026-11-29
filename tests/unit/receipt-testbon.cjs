@@ -31,7 +31,7 @@ test('testbon preview authenticates before reading even malformed requests and h
 });
 
 test('all supported profiles return exact canonical synthetic PNG without order or printer authority', async () => {
-  for (const [model, paperWidthMm] of [['mc-print2', 58], ['mc-print3', 58], ['mc-print3', 80]]) {
+  for (const [model, paperWidthMm] of [['mc-print2', 58], ['mc-print3', 58], ['mc-print3', 80], ['tm-m30ii', 80], ['tm-m30iii', 80]]) {
     const { get, calls } = fixture();
     const response = await get(new Request(`${base}?model=${model}&paperWidthMm=${paperWidthMm}`));
     assert.equal(response.status, 200); privateResponse(response);
@@ -44,7 +44,8 @@ test('all supported profiles return exact canonical synthetic PNG without order 
 
 test('strict query and method rejection cannot render or enqueue any payload', async () => {
   const queries = ['', '?model=mc-print3', '?paperWidthMm=80', '?model=mc-print2&paperWidthMm=80',
-    '?model=mc-print3&paperWidthMm=080', '?model=mc-print3&paperWidthMm=59', '?model=epson&paperWidthMm=80',
+    '?model=mc-print3&paperWidthMm=080', '?model=mc-print3&paperWidthMm=59', '?model=unknown-model&paperWidthMm=80',
+    '?model=tm-m30iii&paperWidthMm=58', '?model=tm-m30ii&paperWidthMm=58',
     '?model=mc-print3&model=mc-print3&paperWidthMm=80', '?model=mc-print3&paperWidthMm=80&paperWidthMm=80',
     '?model=mc-print3&paperWidthMm=80&orderId=secret', '?model=mc-print3&paperWidthMm=80&brandId=another',
     '?model=mc-print3&paperWidthMm=80&payloadBase64=AAAA'];

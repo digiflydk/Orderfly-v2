@@ -62,7 +62,8 @@ function fixtureRoutes(page, controls = {}) {
     const brandId = body?.brandId || url.searchParams.get('brandId'), locationId = body?.locationId || url.searchParams.get('locationId'), scope = { brandId, locationId };
     const printer = item('p1', brandId, locationId, { state: 'active' });
     if (controls.intercept && await controls.intercept({ route, request, url, body, scope, printer })) return;
-    if (request.method() === 'GET' && url.pathname === '/api/merchant/printers') return route.fulfill({ json: { items: [printer], nextCursor: null } });
+    const epson = item('p2', brandId, locationId, { state: 'active', manufacturer: 'epson', model: 'tm-m30iii', transport: 'epson-sdp', paperWidthMm: 80 });
+    if (request.method() === 'GET' && url.pathname === '/api/merchant/printers') return route.fulfill({ json: { items: [printer, epson], nextCursor: null } });
     if (request.method() === 'GET' && url.pathname.endsWith('/catalog')) {
       const kind = url.searchParams.get('kind');
       return route.fulfill({ json: { scope, kind, items: kind === 'product' ? [{ id: 'pizza', name: 'Pizza Margherita', categoryId: 'food' }] : [{ id: 'food', name: 'Pizzaer' }], nextCursor: null } });
@@ -83,6 +84,7 @@ function fixtureRoutes(page, controls = {}) {
   return { requests, writes };
 }
 async function addCategoryRule(page) {
+  await expect(page.getByRole('option', { name: 'Køkken p2', exact: true })).toHaveCount(1);
   await page.getByRole('combobox', { name: 'Printer', exact: true }).selectOption('p1');
   await page.getByRole('combobox', { name: 'Regeltype', exact: true }).selectOption('category');
   await page.getByRole('combobox', { name: 'Kategori', exact: true }).selectOption('food');

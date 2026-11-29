@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_RECEIPT_SETTINGS, receiptSettingsSchema, type ReceiptSettings } from '@/lib/receipts/settings';
 import { ReceiptPreview, SAMPLE_RECEIPT } from '@/components/receipts/receipt-preview';
 import { TestBonPreview } from '@/components/receipts/testbon-preview';
+import type { PrinterModel } from '@/lib/printing/models';
 
 type Snapshot = { brandId: string; revision: number; settings: ReceiptSettings; brandIdentity?: ReceiptBrandIdentity };
 const inputClass = 'mt-1 w-full rounded-md border border-input bg-background px-3 py-2';
@@ -26,7 +27,7 @@ function snapshot(value: unknown, brandId: string): Snapshot {
 
 export function ReceiptEditor({ brands, initialBrandId, testModel, testPaperWidthMm }: {
   brands: { id: string; name: string }[]; initialBrandId?: string;
-  testModel?: 'mc-print2' | 'mc-print3'; testPaperWidthMm?: 58 | 80;
+  testModel?: PrinterModel; testPaperWidthMm?: 58 | 80;
 }) {
   const [brandId, setBrandId] = useState(brands.some(brand => brand.id === initialBrandId) ? initialBrandId! : brands[0]?.id ?? '');
   const [saved, setSaved] = useState<Snapshot | null>(null);

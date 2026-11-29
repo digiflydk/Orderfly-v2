@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { CredentialScope } from './printer-credentials-client';
 import { PrinterOrderTestControls } from './order-test-controls';
+import { PRINTER_MODEL_LABELS, type PaperWidthMm, type PrinterModel } from '@/lib/printing/models';
 
 type Scope = CredentialScope & { credentialRevision: number };
 
@@ -34,7 +35,7 @@ async function responseBody(response: Response) {
 
 /** One explicit fixed test print; status polling never queues or retries a print. */
 export function PrinterPilotControls({ scope, model, paperWidthMm, active, permitted, onSessionLost }: {
-  scope: Scope; model: 'mc-print2' | 'mc-print3'; paperWidthMm: 58 | 80; active: boolean; permitted: boolean; onSessionLost: () => void;
+  scope: Scope; model: PrinterModel; paperWidthMm: PaperWidthMm; active: boolean; permitted: boolean; onSessionLost: () => void;
 }) {
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
   const [pilotState, setPilotState] = useState<PilotState | null>(null), [statusMessage, setStatusMessage] = useState('');
@@ -121,7 +122,7 @@ export function PrinterPilotControls({ scope, model, paperWidthMm, active, permi
   }
   return <section aria-label="Testprint" className="border-t pt-4 space-y-3">
     <h3 className="font-semibold">Testprint</h3>
-    <p className="text-sm">Udskriv en dummy-køkkenbon på {model === 'mc-print2' ? 'Star mC-Print2' : 'Star mC-Print3'} · {paperWidthMm} mm. Printeren skal have papir og bruge Test URL.</p>
+    <p className="text-sm">Udskriv en dummy-køkkenbon på {PRINTER_MODEL_LABELS[model]} · {paperWidthMm} mm. Printeren skal have papir og bruge Test URL.</p>
     {!active && <p role="status">Printeren er deaktiveret.</p>}
     <Button disabled={!permitted || !active || busy || uncertain || !['none', 'confirmed', 'expired'].includes(pilotState || '')} onClick={() => void print()}>Print testbon</Button>
     {expiredUnknownCreatedAt !== null && <div className="space-y-2">

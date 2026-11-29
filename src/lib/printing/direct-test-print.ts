@@ -12,6 +12,7 @@ import { validatePrinterConfiguration } from './configuration';
 import { credentialSchema } from './device-credentials-service';
 import { PilotQualificationError } from './pilot-qualification';
 import { createSyntheticPilotJobRecord, syntheticPilotJobSchema, testPrintSessionSchema } from './synthetic-pilot-job';
+import { serverPolledOutput } from './models';
 
 const fail = (code: PilotQualificationError['code']): never => { throw new PilotQualificationError(code); };
 const bindingKeys = ['brandId', 'locationId', 'printerId', 'printerRevision', 'credentialRevision'] as const;
@@ -52,9 +53,8 @@ export async function requestDirectTestPrint(input: unknown) {
       if (!Number.isSafeInteger(now) || now <= 0 || now > 8.64e15 - 600_000) return fail('qualification_unavailable');
       if (!printer.exists || printer.id !== a.printerId || !p.success || p.data.revision !== a.printerRevision
         || !validatePrinterConfiguration(p.data.configuration, { brandId: a.brandId, locationId: a.locationId }, { id: location.id, brandId: a.brandId }).ok
-        || p.data.configuration.id !== a.printerId || p.data.configuration.transport !== 'cloudprnt-http'
+        || p.data.configuration.id !== a.printerId || !serverPolledOutput(p.data.configuration)
         || p.data.configuration.state !== 'active'
-        || p.data.configuration.manufacturer !== 'star'
         || !credential.exists || !c.success || bindingKeys.some(key => c.data[key] !== a[key])
         || c.data.revokedAt !== null || c.data.issuedAt > now) return fail('qualification_conflict');
       const result = (jobId: string) => directTestResultSchema.parse({ ...a, jobId, physicalCompatibilityVerified: false });

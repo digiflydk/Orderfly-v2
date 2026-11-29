@@ -10,6 +10,7 @@ import { credentialSchema } from './device-credentials-service';
 import { readBrandAutomaticPrintPolicy } from './brand-automatic-print';
 import { prepareAutomaticOutputTargets } from './automatic-output-policy';
 import { projectNativePrintCatalog, PrintCatalogProjectionError } from './catalog-line-projection';
+import { serverPolledOutput } from './models';
 
 const identifier = z.string().max(128).regex(/^[A-Za-z0-9_-]{1,128}$/);
 const scopeSchema = z.object({ brandId: identifier, locationId: identifier, orderId: identifier.optional() }).strict();
@@ -181,7 +182,7 @@ export async function preparePrintIntentTargetPolicy(context: NativeTransactionC
           || !p.success || p.data.revision !== target.printerRevision || p.data.configuration.state !== 'active'
           || p.data.configuration.brandId !== brandId || p.data.configuration.locationId !== locationId
           || p.data.configuration.id !== target.printerId || p.data.configuration.model !== window.data.model
-          || p.data.configuration.paperWidthMm !== window.data.paperWidthMm || p.data.configuration.transport !== 'cloudprnt-http') return result(policy.revision, [], 'test_window_unavailable');
+          || p.data.configuration.paperWidthMm !== window.data.paperWidthMm || !serverPolledOutput(p.data.configuration)) return result(policy.revision, [], 'test_window_unavailable');
       }
     }
     const targets = await Promise.all(policy.targets.map(async target => {

@@ -15,7 +15,8 @@ change checkout, connect to a broker or print. No browser/iPad is needed by the
 planned server-to-printer architecture. Physical QA belongs to the final pilot.
 
 Initial printers are Star mC-Print2 and mC-Print3. HTTP CloudPRNT is the compatibility
-path. MQTT requires checking the exact mC-Print3 variant and firmware against
+path. Epson TM-m30II/TM-m30III (80 mm) print through Epson Server Direct Print; see
+[printing-epson-sdp.md](printing-epson-sdp.md). MQTT requires checking the exact mC-Print3 variant and firmware against
 [Star's compatibility table](https://star-m.jp/products/s_print/sdk/StarCloudPRNT/manual/en/index.html).
 Do not infer MQTT support from the mC-Print3 family name or overwrite Wolt settings.
 

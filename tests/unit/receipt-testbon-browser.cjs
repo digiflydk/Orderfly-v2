@@ -45,6 +45,11 @@ test('testbon browser: loading, profile changes, stale responses and explicit er
   mode = 'ok'; await fulfill(pending);
   const image = page.getByRole('img', { name: 'Fast syntetisk Orderfly-testbon med danske bogstaver' });
   await expect(image).toBeVisible(); await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBe(576);
+  assert.deepEqual(await page.getByLabel('Printer og papirbredde').locator('option').evaluateAll(options => options.map(o => o.value)),
+    ['mc-print2:58', 'mc-print3:58', 'mc-print3:80', 'tm-m30ii:80', 'tm-m30iii:80']);
+  await page.getByLabel('Printer og papirbredde').selectOption('tm-m30iii:80');
+  await expect.poll(() => calls.at(-1).url).toContain('model=tm-m30iii&paperWidthMm=80');
+  await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBe(576);
   await page.getByLabel('Printer og papirbredde').selectOption('mc-print2:58');
   await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBe(384);
   assert.ok(calls.at(-1).url.includes('model=mc-print2&paperWidthMm=58'));

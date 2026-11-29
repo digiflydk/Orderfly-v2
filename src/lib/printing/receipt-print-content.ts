@@ -19,6 +19,7 @@ import { managedDeliveryBindingSchema, deliveryIntervalSchema, deliveryCreateRes
 import { storedDeliveryQuoteSchema } from '@/lib/delivery/quotes/schema';
 import { projectCustomerDeliveryTracking } from '@/lib/delivery/tracking';
 import { bookingIntentSchema } from '@/lib/delivery/booking/state';
+import { serverPolledOutput } from './models';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const scopeSchema = z.object({ orderId: id, brandId: id, locationId: id, printerId: id }).strict();
@@ -143,7 +144,7 @@ async function nativeSnapshot(context: NativeTransactionContext, input: Scope) {
     || location.brandId !== s.brandId || !printerRow.exists || !printer.success
     || printer.data.configuration.id !== s.printerId || printer.data.configuration.brandId !== s.brandId
     || printer.data.configuration.locationId !== s.locationId || printer.data.configuration.state !== 'active'
-    || printer.data.configuration.manufacturer !== 'star' || printer.data.configuration.transport !== 'cloudprnt-http') return fail();
+    || !serverPolledOutput(printer.data.configuration)) return fail();
   const delivery = await managedDeliveryDetails(context, s, raw!);
   const width = printer.data.configuration.paperWidthMm;
   if (width !== 58 && width !== 80) return fail();

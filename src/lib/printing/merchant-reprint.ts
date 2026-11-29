@@ -9,6 +9,7 @@ import { storedPrinterSchema } from './storage';
 import { credentialSchema } from './device-credential-schema';
 import { projectPrinterConnection } from './connection-status';
 import { ManualPrintError } from './manual-print-schema';
+import { serverPolledOutput } from './models';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const merchantPrinterListSchema = z.object({ orderId: id, brandId: id, locationId: id, after: id.optional() }).strict();
@@ -36,7 +37,7 @@ export async function listMerchantReprintPrinters(input: unknown, terminal = fal
       if (!parsedPrinter.success) continue;
       const p = parsedPrinter.data, c = p.configuration;
       if (c.id !== row.id || c.brandId !== s.brandId || c.locationId !== s.locationId || c.state !== 'active'
-        || c.transport !== 'cloudprnt-http' || c.manufacturer !== 'star' || ![58, 80].includes(c.paperWidthMm)) continue;
+        || !serverPolledOutput(c) || ![58, 80].includes(c.paperWidthMm)) continue;
       const [credentialRow, contact] = await Promise.all([
         tx.get(row.ref.collection('deviceCredentials').doc('current')), tx.get(row.ref.collection('connection').doc('current')),
       ]);
@@ -44,7 +45,7 @@ export async function listMerchantReprintPrinters(input: unknown, terminal = fal
       if (!credential.success || credential.data.brandId !== s.brandId || credential.data.locationId !== s.locationId
         || credential.data.printerId !== row.id || credential.data.printerRevision !== p.revision
         || credential.data.revokedAt !== null || credential.data.issuedAt > Date.now()) continue;
-      items.push({ configuration: { id: c.id, name: c.name, brandId: c.brandId, locationId: c.locationId, state: c.state, transport: c.transport },
+      items.push({ configuration: { id: c.id, name: c.name, brandId: c.brandId, locationId: c.locationId, state: c.state, manufacturer: c.manufacturer, transport: c.transport },
         revision: p.revision, connection: projectPrinterConnection(contact.data(), credential.data, { ...s, printerId: row.id }, p.revision) });
     }
     return { items, nextCursor: page.docs.length > 50 ? rows.at(-1)!.id : null };
