@@ -78,3 +78,19 @@ PO decision: GTM owns Google Ads. The website CSP therefore allows the Google Ad
 | frame-src | `https://bid.g.doubleclick.net`, `https://td.doubleclick.net` |
 
 Google's guide could not be fetched from the build environment on this date, so the host list follows the guide's published Ads entries; `www.google.dk` stands in for the visitor's country domain. If the browser console reports a refused Google host after release, add only that host. `tagmanager.google.com` and Tag Assistant stay blocked. Consent gating is described in [website consent](website-consent.md).
+
+## Follow-up: GA4-destinationer og Omnisend, 2026-12-03
+
+Issue #947. Admatic reported on 2026-12-03 that the website CSP blocked part of GA4 and Omnisend, and the live CSP header confirmed it: `connect-src` and `img-src` allowed only the paths `https://www.google-analytics.com/g/collect` and `https://region1.google-analytics.com/g/collect`, while GA4 also sends to `region1.analytics.google.com` and `stats.g.doubleclick.net`. GA4 data was partly lost and Google Tag Manager showed a warning, which hampers reconciling ad purchases with orders.
+
+PO decision: fix GA4 measurement now with **exact hosts**, not the wildcards Admatic suggested (`https://*.google-analytics.com`, `https://*.analytics.google.com`, `https://*.googletagmanager.com`). Those match Google's CSP guide, but this policy and its tests forbid `*`. If the browser console still reports a refused GA4 host after release, add only that host.
+
+| Directive | Sources added |
+| --- | --- |
+| connect-src and img-src | `https://www.google-analytics.com`, `https://region1.google-analytics.com`, `https://region1.analytics.google.com`, `https://www.analytics.google.com`, `https://stats.g.doubleclick.net` (`GA4_REQUESTS`; they replace the two `/g/collect` paths) |
+| connect-src | `https://wt.omnisendlink.com/REST/webTracking/v1/event` (Omnisend web tracking) |
+| script-src | `https://omnisnippet1.com/monitoring/monitoring.js` (Omnisend monitoring script) |
+
+Omnisend consent: both Omnisend paths are requested by Omnisend's launcher, and `preview/esmeralda/adapters/website-consent.js` loads that launcher only when marketing (`ad_storage`) is granted, on the exact public origins, once per document; revoking marketing reloads the page without it (see [website consent](website-consent.md)). The eager Omnisend snippets were removed from the captured pages (`tests/unit/website-consent-payload.cjs`), and `tests/unit/website-consent.cjs` / `website-consent-browser.cjs` prove no Omnisend script before marketing consent. The CSP permission itself loads nothing.
+
+`tests/unit/website-tracking-policy.cjs` pins the exact GA4 host set, the DoubleClick host set (now including `stats.g.doubleclick.net`), the two exact `wt.omnisendlink.com` paths and the absence of `/g/collect` paths and wildcards. Live check after release (read-only): the CSP header on www.esmeraldapizza.dk contains the new hosts and no `*`; after accepting cookies, the console shows no CSP block of GA4, and GA4 realtime shows page views.

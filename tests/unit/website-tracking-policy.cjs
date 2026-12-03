@@ -6,9 +6,11 @@ const preview=loadTs('src/lib/web-design-preview.ts');
 function directives(path){return Object.fromEntries(policy.esmeraldaPublicHeaders(path)['Content-Security-Policy'].split(';').map(x=>x.trim().split(/\s+/)).filter(x=>x[0]).map(([k,...v])=>[k,v]));}
 test('website loader/config/beacon destinations are narrowly evidenced',()=>{
  const d=directives('/');
- assert.deepEqual(d['script-src'],["'self'","'unsafe-inline'","'unsafe-eval'",'https://omnisnippet1.com/inshop/launcher-v2.js','https://omnisnippet1.com/forms/main.js','https://connect.facebook.net','https://www.facebook.com','https://www.googletagmanager.com','https://www.googleadservices.com','https://googleads.g.doubleclick.net']);
- assert.deepEqual(d['connect-src'],["'self'",'https://www.facebook.com','https://graph.facebook.com','https://connect.facebook.net','https://www.googletagmanager.com','https://www.google.com','https://www.google-analytics.com/g/collect','https://region1.google-analytics.com/g/collect','https://www.googleadservices.com','https://googleads.g.doubleclick.net','https://ad.doubleclick.net','https://pagead2.googlesyndication.com','https://google.com','https://www.google.dk','https://wt.omnisendlink.com/REST/inShop/v1/getSettings','https://forms.soundestlink.com/REST/forms/v1/renderedForms','https://forms.soundestlink.com/REST/forms/v1/renderedForms/','https://forms.soundestlink.com/REST/forms/v2/subscribe']);
- for(const endpoint of ['https://www.facebook.com','https://static.xx.fbcdn.net','https://www.googletagmanager.com','https://www.google-analytics.com/g/collect','https://region1.google-analytics.com/g/collect'])assert.ok(d['img-src'].includes(endpoint));
+ assert.deepEqual(d['script-src'],["'self'","'unsafe-inline'","'unsafe-eval'",'https://omnisnippet1.com/inshop/launcher-v2.js','https://omnisnippet1.com/forms/main.js','https://omnisnippet1.com/monitoring/monitoring.js','https://connect.facebook.net','https://www.facebook.com','https://www.googletagmanager.com','https://www.googleadservices.com','https://googleads.g.doubleclick.net']);
+ assert.deepEqual(d['connect-src'],["'self'",'https://www.facebook.com','https://graph.facebook.com','https://connect.facebook.net','https://www.googletagmanager.com','https://www.google.com','https://www.google-analytics.com','https://region1.google-analytics.com','https://region1.analytics.google.com','https://www.analytics.google.com','https://stats.g.doubleclick.net','https://www.googleadservices.com','https://googleads.g.doubleclick.net','https://ad.doubleclick.net','https://pagead2.googlesyndication.com','https://google.com','https://www.google.dk','https://wt.omnisendlink.com/REST/inShop/v1/getSettings','https://wt.omnisendlink.com/REST/webTracking/v1/event','https://forms.soundestlink.com/REST/forms/v1/renderedForms','https://forms.soundestlink.com/REST/forms/v1/renderedForms/','https://forms.soundestlink.com/REST/forms/v2/subscribe']);
+ for(const endpoint of ['https://www.facebook.com','https://static.xx.fbcdn.net','https://www.googletagmanager.com','https://www.google-analytics.com','https://region1.google-analytics.com','https://region1.analytics.google.com','https://www.analytics.google.com','https://stats.g.doubleclick.net'])assert.ok(d['img-src'].includes(endpoint));
+ // GA4 destinations (#947) are whole exact hosts; the earlier /g/collect paths are gone.
+ assert.ok(!policy.esmeraldaPublicHeaders('/')['Content-Security-Policy'].includes('/g/collect'));
  assert.deepEqual(d['form-action'],["'none'"]);
  // Meta's Event Setup Tool (PO decision 2026-11-10): its overlay iframe and stylesheet hosts, on every public page.
  for(const path of ['/','/menu','/kontakt'])assert.ok(directives(path)['frame-src'].includes('https://www.facebook.com'),path);
@@ -17,14 +19,17 @@ test('website loader/config/beacon destinations are narrowly evidenced',()=>{
 test('no wildcard, debug, unrelated Google/Meta host or unrelated Omni API permission',()=>{
  const csp=policy.esmeraldaPublicHeaders('/')['Content-Security-Policy'];
  for(const forbidden of ['*','tagmanager.google.com','tagassistant.google.com','instagram.com','conversionsapigateway.com','fbcdn.net/'])assert.ok(!csp.includes(forbidden),forbidden);
- // Google Ads through GTM (PO decision 2026-11-10) is allowed by exact host only.
- assert.deepEqual([...new Set(csp.match(/https:\/\/[a-z0-9.-]*(?:doubleclick\.net|googleadservices\.com|googlesyndication\.com)/g))].sort(),['https://ad.doubleclick.net','https://bid.g.doubleclick.net','https://googleads.g.doubleclick.net','https://pagead2.googlesyndication.com','https://td.doubleclick.net','https://www.googleadservices.com']);
+ // Google Ads through GTM (PO decision 2026-11-10) and GA4's stats.g.doubleclick.net (#947) by exact host only.
+ assert.deepEqual([...new Set(csp.match(/https:\/\/[a-z0-9.-]*(?:doubleclick\.net|googleadservices\.com|googlesyndication\.com)/g))].sort(),['https://ad.doubleclick.net','https://bid.g.doubleclick.net','https://googleads.g.doubleclick.net','https://pagead2.googlesyndication.com','https://stats.g.doubleclick.net','https://td.doubleclick.net','https://www.googleadservices.com']);
+ // GA4 collection hosts (#947) by exact host only.
+ assert.deepEqual([...new Set(csp.match(/https:\/\/[a-z0-9.-]*(?:google-analytics\.com|analytics\.google\.com)/g))].sort(),['https://region1.analytics.google.com','https://region1.google-analytics.com','https://www.analytics.google.com','https://www.google-analytics.com']);
  assert.deepEqual(directives('/')['frame-src'].filter(x=>x.includes('doubleclick')),['https://bid.g.doubleclick.net','https://td.doubleclick.net']);
  // Meta is allowed by exact origin only; no other Facebook/Meta subdomain is opened.
  assert.deepEqual([...new Set(csp.match(/https:\/\/[a-z0-9.-]*(?:facebook\.(?:com|net)|fbcdn\.net)/g))].sort(),['https://connect.facebook.net','https://graph.facebook.com','https://static.xx.fbcdn.net','https://www.facebook.com']);
  assert.ok(!csp.includes('https://api.omnisend.com'));
  assert.ok(!csp.includes('https://pn.soundestlink.com'));
- assert.ok(!csp.includes('REST/webTracking'));
+ // Omnisend web tracking (#947) only at its exact event path; the launcher is marketing-consent gated.
+ assert.deepEqual(csp.match(/https:\/\/wt\.omnisendlink\.com\/\S*/g),['https://wt.omnisendlink.com/REST/inShop/v1/getSettings','https://wt.omnisendlink.com/REST/webTracking/v1/event']);
  assert.ok(directives('/')['font-src'].includes('https://fonts.soundestlink.com/fonts/static/'));
  assert.ok(directives('/')['style-src'].includes('https://fonts.soundestlink.com/fonts/css/'));
 });

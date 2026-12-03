@@ -119,7 +119,8 @@ snippet, which would bypass the cookie banner from #47).
   reads the same start event and page views are not doubled.
 * Revoking statistics after either container loaded persists denial and reloads.
 * The CSP already allows `https://www.googletagmanager.com` and GA4 `/g/collect`;
-  no new origin is added.
+  no new origin is added. (Since #947, 2026-12-03, GA4 collection is allowed by exact
+  host instead of `/g/collect` path; see [tracking policy](website-tracking-policy.md).)
 
 Payload change: `scripts/preview-gtm-orderfly.cjs` (apply once per version; records
 `manifest.gtm_orderfly`, now version 2) replaces `/_assets/website-consent.js` and the inline copy
