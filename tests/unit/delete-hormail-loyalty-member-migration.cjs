@@ -59,8 +59,10 @@ test('plans nothing without a matching hotmail.com membership, with two typos or
  ]){const {m,data,db,writes}=await fixture();mutate(data,m);await assert.rejects(m.plan(db));assert.equal(writes.length,0)}
 });
 
-test('apply stops when the member changed after the preview',async()=>{
- const {m,data,db,writes}=await fixture();const [item]=await m.plan(db);
- data.get('loyaltyMembers/typo').normalizedEmail='kunde@hotmail.dk';
- await assert.rejects(m.applyItem(db,item));assert.equal(writes.length,0);assert.equal(data.get('loyaltyMembers/typo').status,'active');
+test('apply stops when the member changed or got a discount card after the preview',async()=>{
+ for(const mutate of [
+  d=>d.get('loyaltyMembers/typo').normalizedEmail='kunde@hotmail.dk',
+  d=>d.set('discountCardAssignments/a1',{memberId:'typo'}),
+ ]){const {m,data,db,writes}=await fixture();const [item]=await m.plan(db);mutate(data);
+  await assert.rejects(m.applyItem(db,item));assert.equal(writes.length,0);assert.equal(data.get('loyaltyMembers/typo').status,'active')}
 });

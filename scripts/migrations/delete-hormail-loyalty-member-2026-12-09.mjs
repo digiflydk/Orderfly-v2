@@ -8,6 +8,8 @@ const TYPO = '@hormail.com', CORRECT = '@hotmail.com';
 // Same keys as src/lib/loyalty/stamp-card/model.ts.
 const hashKey = (...parts) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 const memberIdentityKey = email => hashKey('loyalty-member', BRAND_ID, email);
+// A member with a discount card is left alone; apply repeats the check inside its transaction.
+const discountCards = (db, memberId) => db.collection('discountCardAssignments').where('memberId', '==', memberId).limit(1);
 const isTypoMember = member => member?.brandId === BRAND_ID && member.status === 'active' && typeof member.normalizedEmail === 'string' && member.normalizedEmail.endsWith(TYPO);
 
 // Only one mistyped member, and only while the same person's correct membership exists. The plan holds ids only.
@@ -19,7 +21,7 @@ export async function plan(db) {
   const typo = typos[0], email = typo.data().normalizedEmail, correct = email.slice(0, -TYPO.length) + CORRECT;
   const keep = members.find(doc => doc.data().brandId === BRAND_ID && doc.data().normalizedEmail === correct && doc.data().name === typo.data().name);
   if (!keep) throw new Error(`${typo.id} has no matching hotmail.com membership; nothing is planned.`);
-  if (!(await db.collection('discountCardAssignments').where('memberId', '==', typo.id).limit(1).get()).empty) throw new Error(`${typo.id} has a discount card; nothing is planned.`);
+  if (!(await discountCards(db, typo.id).get()).empty) throw new Error(`${typo.id} has a discount card; nothing is planned.`);
   return [{ memberId: typo.id, keepMemberId: keep.id }];
 }
 
@@ -31,6 +33,7 @@ export async function applyItem(db, item) {
     const member = snap.data();
     if (!isTypoMember(member)) throw new Error(`${item.memberId} changed since the preview.`);
     if (keep.data()?.status !== 'active' || keep.data()?.brandId !== BRAND_ID) throw new Error(`${item.keepMemberId} is no longer an active Esmeralda member.`);
+    if (!(await tx.get(discountCards(db, item.memberId))).empty) throw new Error(`${item.memberId} has a discount card; nothing is applied.`);
     const rewards = await tx.get(db.collection('loyaltyRewards').where('memberId', '==', item.memberId).where('status', '==', 'available'));
     const mails = await tx.get(db.collection('loyaltyMailOutbox').where('memberId', '==', item.memberId));
     const cardRef = member.currentCardId ? db.collection('loyaltyCards').doc(member.currentCardId) : null;
