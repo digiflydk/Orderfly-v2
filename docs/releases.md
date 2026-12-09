@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.2.3 | 2026-12-09 | Data fix | The duplicate Esmeralda Club member signed up with a mistyped e-mail address (hormail.com) is removed, so the customer has one membership. |
 | 1.2.2 | 2026-12-03 | #947 | The website lets Google Analytics 4 send all its measurements and lets Omnisend web tracking run after marketing consent, so website visits and ad results can be measured fully. |
 | 1.2.1 | 2026-11-29 | PR #943 follow-up | Checkout shows one consistent delivery time, survives a wrong device clock and never shows an outdated delivery price; long order details reach the courier marked as shortened. |
 | 1.2.0 | 2026-11-28 | #944 | Epson TM-m30II and TM-m30III printers (80 mm) can print orders, reprints and test receipts through Epson Server Direct Print. |
