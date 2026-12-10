@@ -10,7 +10,7 @@ export const STEPS = [
  {
   "name": "Public website booking recovery regression",
   "source": "ui-tests",
-  "run": "node --test tests/unit/website-booking-flow.cjs tests/unit/website-booking-routes.cjs tests/unit/esmeralda-public-host.cjs tests/unit/website-booking-browser.cjs",
+  "run": "node --test tests/unit/website-booking-flow.cjs tests/unit/website-booking-routes.cjs tests/unit/esmeralda-public-host.cjs tests/unit/website-campaign-banner.cjs tests/unit/website-booking-browser.cjs",
   "needs": []
  },
  {

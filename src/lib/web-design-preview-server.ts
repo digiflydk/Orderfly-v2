@@ -1,6 +1,7 @@
 import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-routes';
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
 import { insertWebsiteReviews } from '@/lib/website-reviews-section';
+import { insertCampaignBanner, CAMPAIGN_IMAGES } from '@/lib/website-campaign-banner';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -100,6 +101,12 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     const script=await readFile(join(process.cwd(),'preview/esmeralda/adapters/website-reviews.js'));
     return new Response(request.method==='HEAD'?null:script,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=300'}});
   }
+  if (Object.hasOwn(CAMPAIGN_IMAGES, path)) {
+    const bytes = await readFile(join(process.cwd(), 'preview/esmeralda/campaign', CAMPAIGN_IMAGES[path]));
+    headers.set('Content-Type', 'image/webp');
+    headers.set('Content-Length', String(bytes.length));
+    return new Response(request.method === 'HEAD' ? null : new Uint8Array(bytes), {headers});
+  }
   // Smaller dish-image variants beside the pinned payload (scripts/preview-image-variants.cjs).
   // Exact keys only, each file checked against its recorded hash before it is served.
   if (Object.hasOwn(variantRoutes, path)) {
@@ -128,7 +135,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     let bytes = Buffer.from(entry.data,'base64');
     if (bytes.length !== expected.size || sha(bytes) !== expected.sha256) throw new Error('Preview entry integrity mismatch');
     if(path==='/bordbooking') bytes=Buffer.from(insertWebsiteBooking(bytes.toString('utf8')));
-    if(path==='/') bytes=Buffer.from(insertWebsiteReviews(bytes.toString('utf8')));
+    if(path==='/') bytes=Buffer.from(insertWebsiteReviews(insertCampaignBanner(bytes.toString('utf8'))));
     headers.set('Content-Type', mime[expected.file.split('.').pop()!] ?? 'application/octet-stream');
     headers.set('Content-Length', String(bytes.length));
     const encoded = encodeWebsiteResponse(bytes, headers, request);
