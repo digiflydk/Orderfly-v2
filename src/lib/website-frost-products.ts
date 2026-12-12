@@ -23,7 +23,9 @@ export const FROST_PAGES: Readonly<Record<string, Pizza>> = Object.fromEntries(P
 // The pinned Pepperoni and Kylling photos, replaced by pack photos matching Sucuk and Kebab.
 const OLD_IMAGES: [string, string][] = [['/_assets/1d619fe8e9187d8e424d8748.webp', 'halal-pepperoni-frostpizza'], ['/_assets/ee644668d34abc0a9ca173c9.webp', 'halal-kylling-frostpizza']];
 const SLUGS = [...OLD_IMAGES.map(([, slug]) => slug), ...PIZZAS.map(p => p.slug)];
-export const FROST_IMAGES: Readonly<Record<string, string>> = Object.fromEntries(SLUGS.map(slug => [`/_frost/${slug}.webp`, `${slug}.webp`]));
+// The /produkter hero: the four pack photos composed into one image (replaces the pinned Pepperoni + Kylling hero).
+const HERO = 'produkter-hero';
+export const FROST_IMAGES: Readonly<Record<string, string>> = Object.fromEntries([...SLUGS, HERO].map(name => [`/_frost/${name}.webp`, `${name}.webp`]));
 export const FROST_URLS = Object.keys(FROST_PAGES).map(path => ORIGIN + path);
 /** Routes whose served HTML frostPage changes: the overview and all four product pages. */
 export const FROST_ROUTES: ReadonlySet<string> = new Set(['/produkter', ...SLUGS.map(slug => `/produkter/${slug}`)]);
@@ -63,8 +65,9 @@ function frostProductPage(path: string, pepperoni: string) {
   return html;
 }
 
-/** /produkter: names all four varieties and lists the Sucuk and Kebab cards after Pepperoni. */
+/** /produkter: shows all four pizzas in the hero, names the four varieties and lists the Sucuk and Kebab cards after Pepperoni. */
 function insertFrostProducts(html: string) {
+  html = swap(html, '<img src="/_assets/d52e8d371c3dc2422e85a6c0.webp" loading="lazy" alt="Esmeralda produkter"', `<img src="/_frost/${HERO}.webp" loading="lazy" alt="Esmeralda halal frostpizza: Kylling, Pepperoni, Sucuk og Kebab"`);
   html = swap(html, '</strong> i Pepperoni og Kylling samt', '</strong> i fire varianter – Kylling, Pepperoni, Sucuk og Kebab – samt');
   html = swap(html, 'halal frostpizza med pepperoni og kylling samt tiramisu', 'halal frostpizza med kylling, pepperoni, sucuk og kebab samt tiramisu');
   const cards = PIZZAS.map(p => `<div role="listitem" class="w-dyn-item"><a href="/produkter/${p.slug}" data-wf-mark="product-card-link" class="fmcg-product-card w-inline-block"><div data-wf-mark="product-card-image-slot" class="fmcg-product-card-image"><img src="/_frost/${p.slug}.webp" loading="lazy" alt="Esmeralda ${title(p)}" class="fmcg-product-image"/></div><div class="fmcg-product-card-content"><h3 data-wf-mark="product-card-title" class="heading-style-h3 fmcg-product-card-title">${title(p)}</h3><p data-wf-mark="product-card-excerpt" class="text-size-regular fmcg-product-card-excerpt">${p.excerpt}</p><span class="contact-sunset-kicker fmcg-product-card-action">SE PRODUKT →</span></div></a></div>`).join('');
