@@ -26,6 +26,8 @@ test('Sucuk and Kebab product pages are served with their own name, toppings, im
 
 test('/produkter names all four varieties and lists the Sucuk and Kebab cards after Pepperoni',async()=>{
  const html=await(await get('/produkter')).text();
+ assert.ok(html.includes('<img src="/_frost/produkter-hero.webp" loading="lazy" alt="Esmeralda halal frostpizza: Kylling, Pepperoni, Sucuk og Kebab"'),'hero shows all four pizzas');
+ assert.ok(!html.includes('d52e8d371c3dc2422e85a6c0'),'old Pepperoni + Kylling hero is gone');
  assert.ok(html.includes('i fire varianter – Kylling, Pepperoni, Sucuk og Kebab – samt'));
  assert.ok(html.includes('halal frostpizza med kylling, pepperoni, sucuk og kebab samt tiramisu'),'meta description');
  const at=href=>html.indexOf(`<a href="${href}" data-wf-mark="product-card-link"`);
@@ -34,7 +36,7 @@ test('/produkter names all four varieties and lists the Sucuk and Kebab cards af
 
 test('all four frost pizzas show the matching pack photos instead of the old pinned ones',async()=>{
  const slugs=['halal-kylling-frostpizza','halal-pepperoni-frostpizza','halal-sucuk-frostpizza','halal-kebab-frostpizza'];
- assert.deepEqual(Object.values(FROST_IMAGES).sort(),slugs.map(s=>s+'.webp').sort());
+ assert.deepEqual(Object.values(FROST_IMAGES).sort(),[...slugs,'produkter-hero'].map(s=>s+'.webp').sort());
  const overview=await(await get('/produkter')).text();
  for(const slug of slugs){
   assert.ok(overview.includes(`<img src="/_frost/${slug}.webp"`),slug);
