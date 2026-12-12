@@ -2,7 +2,7 @@ import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-ro
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
 import { insertWebsiteReviews } from '@/lib/website-reviews-section';
 import { insertCampaignBanner, CAMPAIGN_IMAGES } from '@/lib/website-campaign-banner';
-import { FROST_SOURCE, FROST_PAGES, FROST_IMAGES, FROST_URLS, frostProductPage, insertFrostProducts } from '@/lib/website-frost-products';
+import { FROST_SOURCE, FROST_PAGES, FROST_ROUTES, FROST_IMAGES, FROST_URLS, frostPage } from '@/lib/website-frost-products';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -125,7 +125,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
   }
   // Exact route keys only: no decoding, path joining, extension fallback or SPA fallback.
   // Unknown paths get a branded, noindex page with ways back into the site.
-  const frost = Object.hasOwn(FROST_PAGES, path), source = frost ? FROST_SOURCE : path;
+  const source = Object.hasOwn(FROST_PAGES, path) ? FROST_SOURCE : path;
   if (!Object.hasOwn(routes,source)) {
     headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     headers.set('Content-Type', 'text/html; charset=utf-8');
@@ -138,8 +138,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     let bytes = Buffer.from(entry.data,'base64');
     if (bytes.length !== expected.size || sha(bytes) !== expected.sha256) throw new Error('Preview entry integrity mismatch');
     if(path==='/bordbooking') bytes=Buffer.from(insertWebsiteBooking(bytes.toString('utf8')));
-    if(frost) bytes=Buffer.from(frostProductPage(path,bytes.toString('utf8')));
-    if(path==='/produkter') bytes=Buffer.from(insertFrostProducts(bytes.toString('utf8')));
+    if(FROST_ROUTES.has(path)) bytes=Buffer.from(frostPage(path,bytes.toString('utf8')));
     if(path==='/') bytes=Buffer.from(insertWebsiteReviews(insertCampaignBanner(bytes.toString('utf8'))));
     headers.set('Content-Type', mime[expected.file.split('.').pop()!] ?? 'application/octet-stream');
     headers.set('Content-Length', String(bytes.length));
