@@ -44,7 +44,7 @@ export function frostProductPage(path: string, pepperoni: string) {
   html = swap(html, 'Pizzaen toppes med tomatsauce, mozzarella og halal pepperoni lavet med kylling og oksekød.', `Pizzaen toppes med tomatsauce, mozzarella og ${p.topping}.`);
   html = swap(html, '<li>Halal pepperoni med kylling og oksekød</li>', p.toppings.map(t => `<li>${t}</li>`).join(''));
   html = swap(html, '<li><strong>Dybfrost</strong></li></ul>', `<li><strong>Dybfrost</strong></li><li><strong>26 cm · ${p.weight}</strong></li></ul>`);
-  html = swap(html, '<p><strong>Almindelig ovn:</strong><br>220 °C i ca. 10-12 minutter.</p><p><strong>Varmluft:</strong><br>200 °C i ca. 9-11 minutter.</p>', '<p><strong>Forvarmet ovn:</strong><br>220 °C i ca. 9-11 minutter.</p><p><strong>Ved 200 °C:</strong><br>ca. 8-10 minutter.</p>');
+  html = swap(html, '<p><strong>Almindelig ovn:</strong><br>220 °C i ca. 10-12 minutter.</p><p><strong>Varmluft:</strong><br>200 °C i ca. 9-11 minutter.</p>', '<p><strong>Forvarmet ovn, 220 °C:</strong><br>ca. 9-11 minutter.</p><p><strong>Forvarmet ovn, 200 °C:</strong><br>ca. 8-10 minutter.</p>');
   html = swap(html, '<h2>Derfor Esmeralda Pepperoni</h2>', `<h2>Derfor Esmeralda ${p.name}</h2><p>${p.why}</p>`);
   html = swap(html, 'Find vores Pepperoni Frostpizza', `Find vores ${p.name} Frostpizza`);
   html = swap(html, '<a data-fmcg-bind="related-link" href="/produkter/halal-kylling-frostpizza" class="fmcg-related-link">Prøv også vores Halal Kylling Frostpizza</a>', `<a data-fmcg-bind="related-link" href="/produkter/${related.slug}" class="fmcg-related-link">Prøv også vores ${title(related)}</a>`);
@@ -54,7 +54,8 @@ export function frostProductPage(path: string, pepperoni: string) {
 /** /produkter: names all four varieties and lists the Sucuk and Kebab cards after Pepperoni. */
 export function insertFrostProducts(html: string) {
   if (html.includes('href="/produkter/halal-sucuk-frostpizza"')) return html;
-  html = swap(html, '</strong> i Pepperoni og Kylling samt', '</strong> i fire varianter – Pepperoni, Sucuk, Kebab og Kylling – samt');
+  html = swap(html, '</strong> i Pepperoni og Kylling samt', '</strong> i fire varianter – Kylling, Pepperoni, Sucuk og Kebab – samt');
+  html = swap(html, 'halal frostpizza med pepperoni og kylling samt tiramisu', 'halal frostpizza med kylling, pepperoni, sucuk og kebab samt tiramisu');
   const cards = PIZZAS.map(p => `<div role="listitem" class="w-dyn-item"><a href="/produkter/${p.slug}" data-wf-mark="product-card-link" class="fmcg-product-card w-inline-block"><div data-wf-mark="product-card-image-slot" class="fmcg-product-card-image"><img src="/_frost/${p.slug}.webp" loading="lazy" alt="Esmeralda ${title(p)}" class="fmcg-product-image"/></div><div class="fmcg-product-card-content"><h3 data-wf-mark="product-card-title" class="heading-style-h3 fmcg-product-card-title">${title(p)}</h3><p data-wf-mark="product-card-excerpt" class="text-size-regular fmcg-product-card-excerpt">${p.excerpt}</p><span class="contact-sunset-kicker fmcg-product-card-action">SE PRODUKT →</span></div></a></div>`).join('');
   const end = '</div></div><div class="fmcg-product-auto-grid-helper">';
   return swap(html, end, cards + end);

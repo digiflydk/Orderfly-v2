@@ -26,7 +26,8 @@ test('Sucuk and Kebab product pages are served with their own name, toppings, im
 
 test('/produkter names all four varieties and lists the Sucuk and Kebab cards after Pepperoni',async()=>{
  const html=await(await get('/produkter')).text();
- assert.ok(html.includes('i fire varianter – Pepperoni, Sucuk, Kebab og Kylling – samt'));
+ assert.ok(html.includes('i fire varianter – Kylling, Pepperoni, Sucuk og Kebab – samt'));
+ assert.ok(html.includes('halal frostpizza med kylling, pepperoni, sucuk og kebab samt tiramisu'),'meta description');
  const at=href=>html.indexOf(`<a href="${href}" data-wf-mark="product-card-link"`);
  assert.ok(at('/produkter/halal-pepperoni-frostpizza')>0&&at('/produkter/halal-pepperoni-frostpizza')<at('/produkter/halal-sucuk-frostpizza')&&at('/produkter/halal-sucuk-frostpizza')<at('/produkter/halal-kebab-frostpizza'));
  assert.equal(insertFrostProducts(html),html,'insertion is idempotent');
