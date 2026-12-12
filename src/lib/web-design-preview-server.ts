@@ -2,6 +2,7 @@ import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-ro
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
 import { insertWebsiteReviews } from '@/lib/website-reviews-section';
 import { insertCampaignBanner, CAMPAIGN_IMAGES } from '@/lib/website-campaign-banner';
+import { FROST_SOURCE, FROST_PAGES, FROST_IMAGES, FROST_URLS, frostProductPage, insertFrostProducts } from '@/lib/website-frost-products';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -64,7 +65,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
       }
       const body = path === '/robots.txt'
         ? 'User-agent: *\nAllow: /\n' + ['mpanel','hr','finance-admin','kunder-admin','produktion-admin','admin-v2','bordbooking-admin','bordbooking-iframe'].map(route => `Disallow: /${route}\n`).join('') + 'Sitemap: https://www.esmeraldapizza.dk/sitemap.xml\n'
-        : '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + discovery.public_urls.filter(value => !Object.hasOwn(WEBSITE_REDIRECTS, new URL(value).pathname)).map(value => `<url><loc>${value}</loc></url>`).join('') + '</urlset>\n';
+        : '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + discovery.public_urls.filter(value => !Object.hasOwn(WEBSITE_REDIRECTS, new URL(value).pathname)).concat(FROST_URLS).map(value => `<url><loc>${value}</loc></url>`).join('') + '</urlset>\n';
       headers.set('Content-Type', path === '/robots.txt' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8');
       headers.set('Content-Length', String(Buffer.byteLength(body)));
       return new Response(request.method === 'HEAD' ? null : body, {headers});
@@ -101,8 +102,9 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     const script=await readFile(join(process.cwd(),'preview/esmeralda/adapters/website-reviews.js'));
     return new Response(request.method==='HEAD'?null:script,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=300'}});
   }
-  if (Object.hasOwn(CAMPAIGN_IMAGES, path)) {
-    const bytes = await readFile(join(process.cwd(), 'preview/esmeralda/campaign', CAMPAIGN_IMAGES[path]));
+  const image = Object.hasOwn(CAMPAIGN_IMAGES, path) ? 'campaign/' + CAMPAIGN_IMAGES[path] : Object.hasOwn(FROST_IMAGES, path) ? 'frost/' + FROST_IMAGES[path] : '';
+  if (image) {
+    const bytes = await readFile(join(process.cwd(), 'preview/esmeralda', image));
     headers.set('Content-Type', 'image/webp');
     headers.set('Content-Length', String(bytes.length));
     return new Response(request.method === 'HEAD' ? null : new Uint8Array(bytes), {headers});
@@ -123,18 +125,21 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
   }
   // Exact route keys only: no decoding, path joining, extension fallback or SPA fallback.
   // Unknown paths get a branded, noindex page with ways back into the site.
-  if (!Object.hasOwn(routes,path)) {
+  const frost = Object.hasOwn(FROST_PAGES, path), source = frost ? FROST_SOURCE : path;
+  if (!Object.hasOwn(routes,source)) {
     headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     headers.set('Content-Type', 'text/html; charset=utf-8');
     headers.set('Cache-Control', 'no-store');
     return new Response(request.method === 'HEAD' ? null : WEBSITE_NOT_FOUND_HTML, {status:404,headers});
   }
   try {
-    const entry = (await loadPayload())[path];
-    const expected = routes[path];
+    const entry = (await loadPayload())[source];
+    const expected = routes[source];
     let bytes = Buffer.from(entry.data,'base64');
     if (bytes.length !== expected.size || sha(bytes) !== expected.sha256) throw new Error('Preview entry integrity mismatch');
     if(path==='/bordbooking') bytes=Buffer.from(insertWebsiteBooking(bytes.toString('utf8')));
+    if(frost) bytes=Buffer.from(frostProductPage(path,bytes.toString('utf8')));
+    if(path==='/produkter') bytes=Buffer.from(insertFrostProducts(bytes.toString('utf8')));
     if(path==='/') bytes=Buffer.from(insertWebsiteReviews(insertCampaignBanner(bytes.toString('utf8'))));
     headers.set('Content-Type', mime[expected.file.split('.').pop()!] ?? 'application/octet-stream');
     headers.set('Content-Length', String(bytes.length));

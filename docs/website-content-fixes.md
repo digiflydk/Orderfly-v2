@@ -11,7 +11,7 @@ The website has no CMS: its pages are pinned in `preview/esmeralda/payload.json.
 - `scripts/preview-content-fixes.cjs`: applies the fixes once, checks the payload hash, that exactly four pages change, and that each change reverses exactly.
 - `src/lib/website-redirects.ts`: retired routes and their targets; used by the server for the redirect and the sitemap.
 - Older pinned baselines reverse the fixes first through `tests/helpers/website-landing-baseline.cjs`.
-- `tests/unit/website-content-fixes.cjs` (in Orderfly CI) checks the text on all 104 pages, the single tiramisu card, the redirect and the sitemap.
+- `tests/unit/website-content-fixes.cjs` (in Orderfly CI) checks the text on all 104 pages, the single tiramisu card, the redirect and the sitemap (105 URLs with the Sucuk and Kebab pages, see `website-frost-products.md`).
 
 ## Next text fix
 Add a new entry (and bump the version in a new patch script); never edit the payload by hand.
