@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.4.0 | 2026-12-12 | Frost pizza | The product page shows all four halal frost pizzas: Sucuk and Kebab now have their own cards and product pages beside Pepperoni and Kylling, and all four are shown with the same kind of pack photo. |
 | 1.3.1 | 2026-12-11 | Campaign | The "3 retter · 149 kr." campaign is now the first slide of the homepage's top banner instead of a separate section below it. |
 | 1.3.0 | 2026-12-10 | Campaign | The Esmeralda homepage shows the "3 retter · 149 kr." weekend menu right after the top banner, with a "Book bord" button to table booking. |
 | 1.2.3 | 2026-12-09 | Data fix | The duplicate Esmeralda Club member signed up with a mistyped e-mail address (hormail.com) is removed, so the customer has one membership. |

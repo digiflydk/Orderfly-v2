@@ -43,7 +43,7 @@ test('retired duplicate dessert page redirects permanently and is left out of th
    assert.equal((await server.webDesignPreviewResponse(req('/dishes/hjemmelavet-tiramisu-2-stk',host))).status,200,host);
   }
   const locs=[...((await(await server.webDesignPreviewResponse(req('/sitemap.xml'))).text()).matchAll(/<loc>([^<]+)<\/loc>/g))].map(x=>x[1]);
-  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,103);
+  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,105);
   assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')));
  }finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}
 });
