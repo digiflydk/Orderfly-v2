@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.5.0 | 2026-12-13 | Campaign | The first slide of the Esmeralda homepage's top banner now shows the lunch offer "Frokost fra 70 kr." (every day until 15:00) with a "Bestil frokost" button to online ordering; the ended "3 retter · 149 kr." slide is removed. |
 | 1.4.1 | 2026-12-12 | Frost pizza | The top banner on the product page shows the new photos of all four halal frost pizzas: Kylling, Pepperoni, Sucuk and Kebab. |
 | 1.4.0 | 2026-12-12 | Frost pizza | The product page shows all four halal frost pizzas: Sucuk and Kebab now have their own cards and product pages beside Pepperoni and Kylling, and all four are shown with the same kind of pack photo. |
 | 1.3.1 | 2026-12-11 | Campaign | The "3 retter · 149 kr." campaign is now the first slide of the homepage's top banner instead of a separate section below it. |
