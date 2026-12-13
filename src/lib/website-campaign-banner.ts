@@ -11,7 +11,7 @@ const slides: Slide[] = [
     items: [['70 kr.', 'Pizza nr. 1–5 + dåsesodavand'], ['90 kr.', 'Burgermenu med pommes og sodavand'], ['90 kr.', 'Pasta + dåsesodavand']],
     note: 'I restauranten, take away og bestilling til afhentning · Alt er halal',
     cta: ['https://esmeralda.dully.io/?utm_source=website&utm_medium=hero&utm_campaign=frokost-2026-12', 'Bestil frokost'],
-    art: 'frokost-70', alt: 'Pepperonipizza med Pepsi, cheeseburger med pommes og pasta bolognese med Faxe Kondi',
+    art: 'frokost-70', alt: 'Pepperonipizza og pasta bolognese med Faxe Kondi, og cheeseburger med pommes',
   },
 ];
 const css = `<style>
