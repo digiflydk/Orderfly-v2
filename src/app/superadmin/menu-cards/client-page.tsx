@@ -70,8 +70,15 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    // Client-side links (the admin sidebar) never fire beforeunload, so same-tab link clicks ask first.
+    const leave = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.('a[href]');
+      if (!(link instanceof HTMLAnchorElement) || link.target === '_blank' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!window.confirm('Du har ændringer, der ikke er gemt. Vil du forlade siden og kassere dem?')) { event.preventDefault(); event.stopPropagation(); }
+    };
     window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
+    document.addEventListener('click', leave, true);
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', leave, true); };
   }, [dirty]);
 
   const load = async (nextBrand: string, nextLocation: string) => {

@@ -69,6 +69,11 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   await page.getByRole('switch',{name:'Publicér menukortet'}).click();
   await page.getByLabel('Ret på forsiden').selectOption('p1');
   assert.equal((await calls(page,'save')).length,0,'nothing is saved before the user presses save');
+  await page.evaluate(()=>{const a=document.createElement('a');a.href='/superadmin/products';a.textContent='Produkter';document.body.append(a);});
+  const asked=[];page.once('dialog',dialog=>{asked.push(dialog.message());void dialog.dismiss();});
+  const before=page.url();await page.getByRole('link',{name:'Produkter'}).click();
+  assert.equal(asked.length,1,'an in-app link asks before unsaved changes are discarded');
+  assert.equal(page.url(),before,'cancelling keeps the editor and its changes');
   assert.equal(await page.getByRole('link',{name:'Åbn forhåndsvisning'}).getAttribute('href'),'/esmeralda/menukort/amager?preview=1');
   const qr=new URL(await page.getByRole('link',{name:'Lav QR-kode'}).getAttribute('href'),origin);
   assert.equal(qr.pathname,'/superadmin/qr-codes');
