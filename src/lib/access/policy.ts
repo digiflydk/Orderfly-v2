@@ -36,6 +36,7 @@ export const FEATURES = [
   ['opsfly.inventory_count', ['view', 'create', 'edit', 'approve']],
   ['opsfly.procurement', ['view', 'create', 'edit', 'delete', 'approve']],
   ['opsfly.finance', ['view', 'create', 'edit']],
+  ['opsfly.marketing', ['view', 'create', 'edit', 'delete', 'approve']],
   ['platform.members', ['view', 'create', 'edit', 'delete']],
   ['platform.roles', ['view', 'create', 'edit', 'delete']],
   ['platform.companies', ['view', 'create', 'edit']],

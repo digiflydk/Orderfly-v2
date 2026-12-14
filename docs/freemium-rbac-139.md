@@ -148,6 +148,10 @@ The native session response accepts explicit ISO timezone offsets returned by Po
 
 The catalogue includes independent `opsfly.finance:view`, `:create` and `:edit` rights. A company-scoped role must receive these rights explicitly; existing roles are unchanged. Finance reads and writes are additionally checked by the Opsfly `finance-admin` operation map against the verified employee and organization. Supplier creation also requires `opsfly.procurement:create`. mPanel only reveals the Finance launcher after a successful scoped view check. Release the catalogue before enabling Finance and verify a granted and a denied native employee in the correct organization.
 
+## Opsfly Marketing permissions (2026-12-13, Esmeralda #536)
+
+The catalogue includes independent `opsfly.marketing:view`, `:create`, `:edit`, `:delete` and `:approve` rights. A company-scoped role must receive them explicitly; existing roles are unchanged. Every Marketing read and write is additionally checked by the Opsfly `marketing-admin` operation map against the verified employee and organization (view: reads and dashboards; create: new records, manual metrics and sales import; edit: changes, archive, channels and agent keys; approve: campaign and asset approval; delete: draft records without results). mPanel only reveals the Marketing launcher after a successful scoped view check. Release the catalogue before enabling Marketing.
+
 ## Loyalty permissions and the customer-score rename (stempelkort phase 1)
 
 The catalogue adds `orderfly.stamp_cards` with the actions `overview`, `counter`, `redeem`, `correct`, `settings`, `members` and `log`, one per right in `docs/stempelkort/fase-1-stempelkort-backend.md` §9. The rights are assigned to no role on release. Administrators add them to existing or new roles in mPanel.

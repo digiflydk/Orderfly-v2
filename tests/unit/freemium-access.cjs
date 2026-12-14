@@ -108,3 +108,12 @@ test('Finance rights are explicit and scoped to the assigned company',()=>{
  s.memberships[2].active=false;
  assert.equal(authorize(s,query({permission:'opsfly.finance:view'})).allowed,false);
 });
+
+test('Marketing rights are explicit per action and scoped to the assigned company',()=>{
+ const s=fixture();
+ assert.equal(authorize(s,query({permission:'opsfly.marketing:view'})).allowed,false);
+ s.roles[2].permissions=['opsfly.marketing:view','opsfly.marketing:create'];
+ for(const action of ['view','create'])assert.equal(authorize(s,query({permission:`opsfly.marketing:${action}`})).allowed,true);
+ for(const action of ['edit','delete','approve'])assert.equal(authorize(s,query({permission:`opsfly.marketing:${action}`})).allowed,false);
+ assert.equal(authorize(s,query({permission:'opsfly.marketing:view',locationIds:['a2']})).allowed,false);
+});

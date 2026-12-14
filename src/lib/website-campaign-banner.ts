@@ -10,7 +10,7 @@ const slides: Slide[] = [
     id: 'frokost-70', when: 'Hver dag kun til kl. 15', heading: ['Frokost', 'fra 70 kr.'],
     items: [['70 kr.', 'Pizza nr. 1–5 + dåsesodavand'], ['90 kr.', 'Burgermenu med pommes og sodavand'], ['90 kr.', 'Pasta + dåsesodavand']],
     note: 'I restauranten, take away og bestilling til afhentning · Alt er halal',
-    cta: ['https://esmeralda.dully.io/?utm_source=website&utm_medium=hero&utm_campaign=frokost-2026-12', 'Bestil frokost'],
+    cta: ['https://esmeralda.dully.io/?utm_source=website&utm_medium=hero&utm_campaign=frokost-2026-12#category-273282', 'Bestil frokost'],
     art: 'frokost-70', alt: 'Pepperonipizza og pasta bolognese med Faxe Kondi, og cheeseburger med pommes',
   },
 ];
