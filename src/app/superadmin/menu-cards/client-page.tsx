@@ -69,12 +69,14 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
   const cardDirty = JSON.stringify(draft) !== JSON.stringify(saved), dirty = cardDirty || suggestions !== null;
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
-    // Client-side links (the admin sidebar) never fire beforeunload, so same-tab link clicks ask first.
+    let confirmed = false;
+    const warn = (event: BeforeUnloadEvent) => { if (confirmed) return; event.preventDefault(); event.returnValue = ''; };
+    // Client-side links (the admin sidebar) never fire beforeunload, so same-tab link clicks ask first, once.
     const leave = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.('a[href]');
-      if (!(link instanceof HTMLAnchorElement) || link.target === '_blank' || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      if (!window.confirm('Du har ændringer, der ikke er gemt. Vil du forlade siden og kassere dem?')) { event.preventDefault(); event.stopPropagation(); }
+      if (!(link instanceof HTMLAnchorElement) || link.target === '_blank' || link.hasAttribute('download') || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (window.confirm('Du har ændringer, der ikke er gemt. Vil du forlade siden og kassere dem?')) confirmed = true;
+      else { event.preventDefault(); event.stopPropagation(); }
     };
     window.addEventListener('beforeunload', warn);
     document.addEventListener('click', leave, true);
