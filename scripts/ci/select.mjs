@@ -30,6 +30,12 @@ export const FULL_RUN = [
   ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'], // except a steps.mjs change that only adds steps or changes commands (stepsChangedOnly)
 ];
 
+// Security by content, so a new file or a file in an unexpected place is caught too (changedSince):
+// a changed src file that, before or after the change, issues or checks sessions, compares secrets or signs
+// requests runs everything; so does any changed line (added or removed) that calls an authorization check.
+export const SECURITY_CONTENT = /timingSafeEqual|createHmac|randomBytes|cookies\(\)|[Ss]ecret\b|SECRET|Bearer |canAccess|verifyIdToken|createSessionCookie|setSession|isValidMachineSecret|redirect\(['"]\/(admin-)?login/;
+export const AUTHORIZATION_LINE = /requireOrderflyAccess|orderflySession|verifiedOrderflyIdentity|authorizeTransaction|executeAuthority|AuthorityError|nativeCatalog|[Pp]ermission/;
+
 // Files whose steps are those that run or load them.
 export const TEST_FILES = '{tests/unit/**,tests/fixtures/**,tests/helpers/**}';
 
@@ -67,7 +73,7 @@ export const RULES = [
   ['src/lib/server/settle-checkout.ts', ['payments', 'checkout']],
   ['{src/app/superadmin/payments/**,src/app/api/{payments,stripe}/**,src/app/merchant/payments/**,src/api/{payments,stripe}/**,src/lib/payments/**,src/lib/{merchant-payment-methods,payment-gateway-secrets,stripe-checkout-failure,paid-order}.ts,src/lib/server/{merchant-payment-settings,payment-settings}.ts,src/components/superadmin/{worldline-*,order-payment-actions}.tsx}', ['payments']],
   ['src/lib/server/{accept-pickup-checkout,pickup-orders}.ts', ['orders', 'checkout']],
-  ['{src/app/{kasse,kds,terminal,merchant}/**,src/app/api/{kds,terminal,orders,merchant}/**,src/api/orders/**,src/lib/orders/**,src/lib/{order-id,order-invoice}.ts}', ['orders']],
+  ['{src/app/{kasse,kds,terminal,merchant}/**,src/app/api/{kds,terminal,orders,merchant}/**,src/lib/orders/**,src/lib/{order-id,order-invoice}.ts}', ['orders']],
   ['{src/components/cart/**,src/app/cart-actions.ts,src/context/cart-context.tsx,src/styles/storefront-v2-checkout.css}', ['storefront', 'checkout']],
   ['{src/app/[[]brandSlug]/checkout/**,src/app/checkout/**,src/app/api/{checkout,delivery}/**,src/app/api/internal/delivery/**,src/app/superadmin/{delivery,discounts,standard-discounts,discount-validation,offers-combos-validation}/**,src/components/{checkout,delivery,modals}/**,src/components/superadmin/{discount-form-page,standard-discount-form-page}.tsx,src/context/delivery-price-context.tsx,src/hooks/{use-checkout-keyboard,use-menu-checkout}.ts,src/lib/delivery/**,src/lib/{checkout-*,cart-*,basket-totals,commerce-*,countries,delivery-*,discount-*,promotion-*,automatic-discounts,standard-discount-schema,legacy-promotion-form,optional-checkout,time-slots,fulfillment-time}.ts,src/lib/server/{checkout-discounts,discount-capacity,stale-discount-holds,promotion-timestamp,record-commerce-metric}.ts}', ['checkout']],
   ['{src/app/[[]brandSlug]/**,src/app/m3/**,src/app/storefront-actions.ts,src/app/{robots.txt,sitemap.xml}/**,src/app/icon.png}', ['storefront']],
@@ -78,7 +84,7 @@ export const RULES = [
   ['src/lib/{storefront-*,menu-*,product-*,catalog-display,combo-*,topping-*,option-presentation,upsell-*,relevant-upsell-products,handled-upsells,images,esmeralda-menu-images,esmeralda-v2-host,synthetic-product,brand-*,brands.server,locations.server,location-header,resolve-active-location,m3pizza-order-flow}.ts', ['storefront']],
   ['src/ai/**', ['storefront', 'admin']],
   ['{src/app/api/health/**,src/components/common/release-version.tsx}', ['release', 'admin']],
-  ['{src/app/{admin-login,mapp}/**,src/components/superadmin/access-denied-page.tsx}', ['access', 'admin']],
+  ['{src/app/mapp/**,src/components/superadmin/access-denied-page.tsx}', ['access', 'admin']],
   ['{src/app/superadmin/**,src/app/admin/**,src/app/{brand-safe,superadmin-safe,(diag),(smoke),env-debug,verify}/**,src/app/openapi.json/**,src/app/api/{superadmin,debug,diag,env,docs,redoc,ok,ping,home-probe}/**}', ['admin']],
   ['{src/components/{admin,superadmin,common,qa}/**,src/lib/{superadmin,Admin,cms-admin,debug,openapi}/**,src/lib/{kpis.server,code-review-mock-data,order-mock-data,mpanel-admin-cutover}.ts,src/lib/integrations/mpanel-platform-admin.ts,src/config/**,src/diag/**,src/hooks/use-sa-filters.ts,src/styles/admin-ui.css}', ['admin']],
 ];
@@ -121,7 +127,7 @@ export function stepDependencies(steps, tracked, root) {
   };
   const resolve = (from, spec) => {
     // A bare script name (path.join(__dirname, 'child.cjs')) is a sibling of the file that names it.
-    const sibling = !spec.includes('/') && /\.(c|m)?[jt]s$/.test(spec);
+    const sibling = !spec.includes('/') && /\.(c|m)?[jt]sx?$/.test(spec);
     const base = spec.startsWith('@/') ? `src/${spec.slice(2)}` : spec.startsWith('.') || sibling ? path.posix.join(path.posix.dirname(from), spec) : spec;
     // Tests also build source paths from a src-relative string, e.g. src('app/[brandSlug]/club/portal-frame').
     const roots = (/^[.@]/.test(spec) ? [base] : [base, `src/${base}`]).map(r => path.posix.normalize(r).replace(/\/$/, ''));
@@ -139,7 +145,7 @@ export function stepDependencies(steps, tracked, root) {
     const specs = [...source.matchAll(/['"`]([^'"`\s${}]+)['"`]/g)].map(m => m[1])
       .concat([...source.matchAll(/`([^`\s$]*\/)[^`\s/]*\$\{/g)].map(m => m[1]));
     for (const spec of specs) {
-      if (!/^(@\/|\.\.?\/|[\w-]+\/)|^[\w.-]+\.(c|m)?[jt]s$/.test(spec)) continue;
+      if (!/^(@\/|\.\.?\/|[\w-]+\/)|^[\w.-]+\.(c|m)?[jt]sx?$/.test(spec)) continue;
       for (const hit of resolve(file, spec)) out.add(hit);
     }
     return out;
@@ -158,7 +164,8 @@ export function plan(steps, changed, deps) {
   const full = [], unknown = [], domains = new Set(), unrun = [], edited = new Set();
   let stepsEdited = false;
   const loaders = file => steps.map((s, i) => deps[i].has(file) ? i : -1).filter(i => i >= 0);
-  for (const { file, versionOnly, stepsChanged } of changed) {
+  for (const { file, versionOnly, stepsChanged, security } of changed) {
+    if (security) { full.push(`${file}: ${security}`); continue; }
     if (versionOnly) { domains.add('release'); continue; }
     if (stepsChanged) { stepsEdited = true; stepsChanged.forEach(name => edited.add(name)); continue; }
     const c = classify(file);
@@ -230,9 +237,18 @@ export function changedSince(base, root) {
   const show = (rev, file) => { try { return git('show', `${rev}:${file}`); } catch { return ''; } };
   const readNow = file => { try { return readFileSync(path.join(root, file), 'utf8'); } catch { return null; } };
   const tracked = [...new Set([...git('ls-files', '--cached', '--others', '--exclude-standard').split('\n'), ...deleted])].filter(Boolean);
+  const security = file => {
+    if (!/^src\/.*\.(c|m)?[jt]sx?$/.test(file)) return null;
+    const hit = [show(mergeBase, file), readNow(file) ?? ''].map(text => text.match(SECURITY_CONTENT)?.[0]).find(Boolean);
+    if (hit) return `security-sensitive code (${hit.trim()})`;
+    const line = git('diff', mergeBase, '--', file).split('\n').find(l => /^[+-](?![+-])/.test(l) && AUTHORIZATION_LINE.test(l));
+    return line ? `authorization check changed (${line.match(AUTHORIZATION_LINE)[0]})` : null;
+  };
   return {
     mergeBase, tracked,
     changed: files.map(file => {
+      const sensitive = security(file);
+      if (sensitive) return { file, security: sensitive };
       if (file === STEPS_FILE) { const names = stepsChangedOnly(show(mergeBase, file), readNow(file)); return names ? { file, stepsChanged: names } : { file }; }
       if (!['package.json', 'package-lock.json'].includes(file)) return { file };
       let now; try { now = readFileSync(path.join(root, file), 'utf8'); } catch { return { file }; }

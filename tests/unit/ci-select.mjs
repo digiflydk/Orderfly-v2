@@ -128,6 +128,32 @@ test('package.json with only the version changed is a release-number change, not
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }
 });
 
+test('security by content: secret, session or signature code and changed authorization checks run everything, wherever the file is', () => {
+  const repo = tempRepo();
+  try {
+    execFileSync('mkdir', ['-p', 'src/lib/menu-card', 'src/app/api/internal/x'], { cwd: repo.dir });
+    const write = (file, text) => writeFileSync(path.join(repo.dir, file), text);
+    write('src/app/api/internal/x/route.ts', "if (!timingSafeEqual(a, b)) return deny();\n");
+    write('src/lib/menu-card/admin.ts', "export async function save() {\n  await requireOrderflyAccess(b, [l], 'edit');\n  return 1;\n}\n");
+    write('src/lib/menu-card/pages.ts', 'export const a = 1;\n');
+    repo.git('add', '.'); repo.git('commit', '-qm', 'add');
+    const base = repo.git('rev-parse', 'HEAD');
+    write('src/app/api/internal/x/route.ts', "if (!timingSafeEqual(a, b)) return deny();\nlog();\n");
+    write('src/lib/menu-card/pages.ts', 'export const a = 2;\n');
+    write('src/lib/menu-card/admin.ts', "export async function save() {\n  await requireOrderflyAccess(b, [l], 'edit');\n  return 2;\n}\n");
+    repo.git('commit', '-qam', 'edit');
+    const byFile = Object.fromEntries(changedSince(base, repo.dir).changed.map(c => [c.file, c.security]));
+    assert.match(byFile['src/app/api/internal/x/route.ts'], /security-sensitive code \(timingSafeEqual\)/);
+    assert.equal(byFile['src/lib/menu-card/admin.ts'], undefined, 'a file with an authorization check is not full-run when the check itself is untouched');
+    assert.equal(byFile['src/lib/menu-card/pages.ts'], undefined);
+    write('src/lib/menu-card/admin.ts', "export async function save() {\n  return 2;\n}\n");
+    repo.git('commit', '-qam', 'drop check');
+    const removed = changedSince(base, repo.dir).changed.find(c => c.file === 'src/lib/menu-card/admin.ts');
+    assert.match(removed.security, /authorization check changed \(requireOrderflyAccess\)/);
+    assert.equal(run([removed]).full, true);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
+
 test('a dependency change in package.json forces a full run', () => {
   const repo = tempRepo();
   try {
