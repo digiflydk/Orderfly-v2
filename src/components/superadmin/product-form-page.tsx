@@ -1129,7 +1129,7 @@ export function ProductFormPage({
               <Card>
                 <CardHeader>
                   <CardTitle>Engelsk (menukort)</CardTitle>
-                  <CardDescription>Menukortet oversættes automatisk til engelsk. Skriv kun her, hvis du vil rette oversættelsen; teksten her bruges i stedet for den automatiske.</CardDescription>
+                  <CardDescription>Vises når gæsten vælger engelsk på QR-menukortet. Tomt felt = den engelske tekst, Orderfly har lagt på menukortet, ellers den danske tekst.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField

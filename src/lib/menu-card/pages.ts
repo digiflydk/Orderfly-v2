@@ -71,10 +71,10 @@ function image(product: MenuCardProduct, isV2: boolean): MenuCardImage | null {
   return product.imageUrl ? { thumb: product.imageUrl, full: product.imageUrl, cutout: false } : null;
 }
 
-/** Danish → English texts translated automatically for one card (src/lib/menu-card/translations.ts). */
+/** Danish → English texts Work stored for one card in a release (src/lib/menu-card/translations.ts). */
 export type MenuCardAutoTranslations = Record<string, string>;
 
-/** English text: the person-written translation, else the automatic one, else the Danish text. */
+/** English text: the person-written translation, else the stored one, else the Danish text. */
 const english = (manual: string | undefined, danish: string, auto: MenuCardAutoTranslations) => manual?.trim() || (Object.hasOwn(auto, danish) ? auto[danish] : danish);
 
 function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: Map<string, Allergen>, isV2: boolean, auto: MenuCardAutoTranslations): MenuCardDish {
@@ -94,7 +94,7 @@ function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: M
   };
 }
 
-/** Menus have no person-written English: their texts use the automatic translation, else Danish. */
+/** Menus have no person-written English: their texts use the stored translation, else Danish. */
 function comboDish(combo: MenuCardCombo, language: MenuCardLanguage, components: Map<string, MenuCardProduct>, auto: MenuCardAutoTranslations, openingHours?: Location['openingHours']): MenuCardDish {
   const text = (danish: string) => language === 'en' ? english(undefined, danish, auto) : danish;
   const productName = (product: MenuCardProduct) => language === 'en' ? english(product.translations?.en?.productName, product.productName, auto) : product.productName;
@@ -139,37 +139,4 @@ export function buildMenuCardView(
   });
   const cover = card.coverProductId ? productDish(card.coverProductId) : card.coverComboId ? menuDish(card.coverComboId) : [];
   return { language, cover: cover[0] ?? null, sections };
-}
-
-/**
- * The Danish texts a guest sees on the card that have no person-written English text: category titles,
- * dish, menu, menu group and allergen names (`names`) and dish and menu descriptions (`descriptions`), without repeats.
- */
-export function menuCardUntranslated(card: MenuCard, products: MenuCardProduct[], allergenList: Allergen[], combos: MenuCardCombo[] = []) {
-  const view = buildMenuCardView(card, products, allergenList, 'da', { isV2: false, combos });
-  const byId = new Map(products.map(p => [p.id, p])), allergens = new Map(allergenList.map(a => [a.id, a]));
-  const combosById = new Map(combos.map(c => [MENU_CARD_COMBO_PREFIX + c.id, c])), components = new Map(products.filter(p => offered(p, card)).map(p => [p.id, p]));
-  const names = new Set<string>(), descriptions = new Set<string>();
-  const titles = new Map(card.sections.map(section => [section.id, section.title]));
-  for (const section of view.sections) if (!titles.get(section.id)?.en?.trim()) names.add(section.title);
-  for (const shown of [...view.sections.flatMap(section => section.dishes), ...(view.cover ? [view.cover] : [])]) {
-    const combo = combosById.get(shown.id);
-    if (combo) {
-      names.add(shown.name);
-      if (shown.description) descriptions.add(shown.description);
-      for (const group of comboGroups(combo, components)) {
-        names.add(group.name);
-        for (const product of group.products) if (!product.translations?.en?.productName?.trim()) names.add(product.productName);
-      }
-      continue;
-    }
-    const product = byId.get(shown.id)!, en = product.translations?.en;
-    if (!en?.productName?.trim()) names.add(shown.name);
-    if (shown.description && !en?.description?.trim()) descriptions.add(shown.description);
-    for (const id of product.allergenIds ?? []) {
-      const allergen = allergens.get(id);
-      if (allergen?.isActive && !allergen.translations?.en?.allergenName?.trim()) names.add(allergen.allergenName);
-    }
-  }
-  return { names: [...names], descriptions: [...descriptions] };
 }

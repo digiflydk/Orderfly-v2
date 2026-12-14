@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {menuCardInputSchema,productTranslationSchema,menuCardProductIds,menuCardComboIds}=loadTs('src/lib/menu-card/schema.ts');
-const {buildMenuCardView,menuCardUntranslated,menuCardPrice,menuCardProductVisible,menuCardComboVisible}=loadTs('src/lib/menu-card/pages.ts');
+const {buildMenuCardView,menuCardPrice,menuCardProductVisible,menuCardComboVisible}=loadTs('src/lib/menu-card/pages.ts');
 const {RESERVED_LOCATION_SLUGS,locationSlugError}=loadTs('src/lib/brand-subdomain.ts');
 
 const brand='b1', loc='l1';
@@ -63,7 +63,7 @@ test('English uses approved translations and falls back to Danish per field',()=
  assert.equal(da.sections[0].title,'Sandwich');assert.equal(da.sections[0].dishes[0].name,'Husets sandwich (V)');
 });
 
-test('English: person-written text first, then the automatic translation, then Danish; untranslated texts are listed',()=>{
+test('English: person-written text first, then the stored translation, then Danish',()=>{
  const p1=product('p1',{productName:'Husets sandwich (V)',allergenIds:['g','m'],translations:{en:{productName:'House sandwich (V)'}}});
  const p2=product('p2',{productName:'Kylling'});
  const allergens=[{id:'g',allergenName:'Gluten',isActive:true,translations:{en:{allergenName:'Gluten (wheat)'}}},{id:'m',allergenName:'Mælk',isActive:true}];
@@ -71,7 +71,7 @@ test('English: person-written text first, then the automatic translation, then D
  const auto={'Beskrivelse p1':'Description p1',Kylling:'Chicken','Mælk':'Milk','Sandwich':'NOT USED'};
  const en=buildMenuCardView(c,[p1,p2],allergens,'en',{isV2:false,auto});
  const [s1,s2]=en.sections;
- assert.equal(s1.title,'Sandwiches','a person-written title wins over the automatic one');
+ assert.equal(s1.title,'Sandwiches','a person-written title wins over the stored one');
  assert.equal(s1.dishes[0].name,'House sandwich (V)');
  assert.equal(s1.dishes[0].description,'Description p1');
  assert.deepEqual(s1.dishes[0].allergens,['Gluten (wheat)','Milk']);
@@ -81,9 +81,6 @@ test('English: person-written text first, then the automatic translation, then D
  assert.equal(buildMenuCardView(c,[p1,onlyEnglish],allergens,'en',{isV2:false,auto}).sections[1].dishes[0].description,'Grilled chicken','person-written English is shown even without a Danish description');
  const da=buildMenuCardView(c,[p1,p2],allergens,'da',{isV2:false,auto});
  assert.equal(da.sections[1].title,'Kylling');assert.equal(da.sections[0].dishes[0].description,'Beskrivelse p1','Danish never uses translations');
- const todo=menuCardUntranslated(c,[p1,p2],allergens);
- assert.deepEqual(todo.names.sort(),['Kylling','Mælk'],'empty sections and person-written English are skipped; a repeated text is listed once');
- assert.deepEqual(todo.descriptions.sort(),['Beskrivelse p1','Beskrivelse p2']);
 });
 
 test('dishes without a photo are shown without an image; cover must be visible',()=>{

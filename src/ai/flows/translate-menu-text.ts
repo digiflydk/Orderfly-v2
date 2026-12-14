@@ -5,7 +5,7 @@ import { MENU_CARD_LIMITS } from '@/lib/menu-card/schema';
 
 /**
  * Danish → English translations of customer-facing menu text. Nothing is saved here: the product sheet shows
- * them as a suggestion, and the QR menu card stores them automatically (src/lib/menu-card/translations.ts).
+ * them as a suggestion. The QR menu card never calls this (owner decision 2026-12-14, src/lib/menu-card/translations.ts).
  * Callers must authorize the brand first; this module performs no access checks.
  */
 export const MAX_TRANSLATION_BATCH = 40;
