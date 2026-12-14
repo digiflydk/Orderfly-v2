@@ -1,0 +1,195 @@
+// Risk-based step selection for `npm run ci -- --base <sha>` (PO decision 2026-12-14).
+// Every changed file is classified by the fail-closed matrix below:
+//   FULL_RUN   shared runtime, release and test infrastructure, database rules/indexes/migrations: run every step;
+//   RULES      path -> product domains (first match wins);
+//   TEST_FILES the steps that run or load the file (its dependency graph decides);
+//   no match   run every step.
+// Selected = `always` steps (on any non-docs change) + steps whose domains were touched + steps whose
+// test files, or any source those tests load, changed. Every other step is reported with its reason.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+export const DOMAINS = ['core', 'build', 'docs', 'release', 'storefront', 'checkout', 'orders', 'payments', 'printing',
+  'receipts', 'qr', 'menu-card', 'loyalty', 'games', 'website', 'landing', 'admin', 'access', 'customers', 'feedback',
+  'mail', 'marketing', 'tracking', 'firestore', 'local-qa'];
+
+export const FULL_RUN = [
+  ['{package.json,package-lock.json}', 'dependency or script change in package.json/package-lock.json'],
+  ['{next.config.*,tsconfig.json,tailwind.config.*,postcss.config.*,apphosting.yaml,.nvmrc,.firebaserc}', 'build or hosting configuration'],
+  ['{middleware.ts,src/middleware.ts}', 'request middleware'],
+  ['src/app/{layout.tsx,error.tsx,global-error.tsx,globals.css,fonts/**}', 'app shell or global styles'],
+  ['{public/fonts/**,src/components/ui/**,src/components/{icons,logo}.tsx,src/hooks/{use-toast,use-mobile}.*}', 'shared UI primitive'],
+  ['src/lib/{firebase*.ts,firestore-*.ts,local-qa-*.ts,server/firestore-compat.ts}', 'shared data runtime (Firebase, emulator guard)'],
+  ['src/lib/{env,runtime,log,logger,utils,url,money,query-utils,server-action-error,public-read,public-native-records,optional-image-url,optional-storage,after-first-paint}.ts', 'shared runtime library'],
+  ['src/{types.ts,types/**,lib/utils/**,lib/http/**,lib/next/**}', 'shared runtime library'],
+  ['src/lib/{access/**,auth/**,terminal-auth/**,permissions.ts,integrations/platform-access.ts,loyalty/stamp-card/portal-http.ts}', 'authentication, access or session'],
+  ['{firestore.access.rules,firebase.json,firebase.access.json,docs/*-firestore-indexes.json,scripts/migrations/**,scripts/firestore-*.mjs,scripts/prepare-platform-firestore-rules.mjs,supabase/**}', 'database rules, indexes or migrations'],
+  ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'],
+];
+
+// Files whose steps are those that run or load them.
+export const TEST_FILES = '{tests/unit/**,tests/fixtures/**,tests/helpers/**}';
+
+export const RULES = [
+  // Documentation and process (a docs-only change runs only the steps with domain `docs`).
+  ['docs/releases.md', ['docs', 'release']],
+  ['{docs/**,developer/**,developer-specs/**,.claude/**,**/*.md}', ['docs']],
+  // Tests and test tooling outside the dependency graph.
+  ['tests/firestore/**', ['firestore']],
+  ['{tests/local-qa/**,scripts/local-qa/**}', ['local-qa']],
+  ['tests/visual-baselines/**', ['admin']],
+  ['{tests/*.spec.ts,tests/{payments,payments-admin,integration}/**,playwright.config.ts}', []], // Playwright/integration suites: not run by `npm run ci`
+  // Scripts and static content.
+  ['{scripts/{preview,website}-*,scripts/package-*.py,scripts/test-mpanel-host.cjs,preview/**,mpanel/**,design/**,attached_assets/**}', ['website']],
+  ['{scripts/{esmeralda-menu-thumbnails,lighthouse-*}.cjs,scripts/data/**,scripts/ashiqs-product-options.mjs,public/**}', ['storefront']],
+  ['scripts/qr-retention-readiness.mjs', ['qr']],
+  ['{scripts/delivery/**,scripts/commerce-metrics-report.cjs}', ['checkout']],
+  ['scripts/ops/dully/**', ['customers', 'feedback']],
+  ['scripts/backfill-global-cookie-index.cjs', ['tracking']],
+  // Product areas in src (specific before catch-all).
+  ['{src/app/superadmin/menu-cards/**,src/app/[[]brandSlug]/menukort/**,src/lib/menu-card/**,src/components/menu-card/**}', ['menu-card']],
+  ['{src/app/superadmin/receipts/**,src/app/api/superadmin/receipts/**,src/lib/receipts/**,src/lib/server/guest-receipt.ts}', ['receipts']],
+  ['src/components/receipts/**', ['receipts', 'printing']],
+  ['{src/app/superadmin/{printers,print-log}/**,src/app/api/{cloudprnt,cloudprnt-pilot,epson-sdp,epson-sdp-pilot}/**,src/app/api/superadmin/{printers,print-log}/**,src/app/{api/,}merchant/printers/**,src/lib/printing/**,src/components/superadmin/automatic-print-settings.tsx}', ['printing']],
+  ['{src/app/superadmin/qr-codes/**,src/app/api/qr/**,src/app/q/**,src/app/R/**,src/lib/qr/**}', ['qr']],
+  ['src/app/club-session-actions.ts', ['loyalty', 'access']],
+  ['{src/app/superadmin/loyalty/**,src/app/[[]brandSlug]/club/**,src/app/api/loyalty/**,src/app/{api/,}merchant/{loyalty,stamp-card,redeem}/**,src/hooks/use-club-session.ts,src/components/superadmin/loyalty/**,src/lib/loyalty/**}', ['loyalty']],
+  ['{src/app/superadmin/games/**,src/app/games/**,src/app/api/{public,integrations}/games/**,src/app/merchant/merchant-games.tsx,src/components/games/**,src/lib/games/**}', ['games']],
+  ['{src/app/superadmin/feedback/**,src/app/{feedback,feedback-admin}/**,src/app/api/{feedback-admin,reviews}/**,src/app/api/internal/feedback/**,src/app/api/integrations/esmeralda/{feedback,notifications}/**,src/components/feedback/**,src/components/superadmin/{feedback-*,pending-feedback}.tsx,src/lib/feedback/**,src/lib/schemas/feedback.ts,src/lib/integrations/esmeralda-feedback-*.ts}', ['feedback']],
+  ['{src/lib/notifications/**,src/lib/templates/**,src/lib/integrations/order-mail-diagnostics.ts}', ['mail']],
+  ['{src/app/superadmin/marketing/**,src/app/api/{superadmin,internal}/marketing/**,src/lib/marketing/**}', ['marketing']],
+  ['{src/app/superadmin/customers/**,src/app/api/superadmin/customers/**,src/app/api/integrations/esmeralda/customers/**,src/components/superadmin/customer-form.tsx,src/lib/customers/**,src/lib/customer-*.ts,src/lib/integrations/esmeralda-*customer*.ts}', ['customers']],
+  ['{src/app/superadmin/website/**,src/app/{esmeralda,brand-site,internal-mpanel-host,internal-web-preview}/**,src/app/api/public/brand-website/**,src/app/api/developer/**,src/lib/{website-*,esmeralda-public-host,web-design-preview*,mpanel-host*}.ts}', ['website']],
+  ['{src/app/(public)/**,src/app/page.tsx,src/components/orderfly-landing/**}', ['landing']],
+  ['{src/app/superadmin/analytics/**,src/app/api/{analytics,consent}/**,src/app/api/public/cookie-texts/**,src/app/tracking/**,src/api/{analytics,consent}/**,src/lib/analytics/**,src/lib/Admin/analytics/**,src/lib/{analytics*,gtm,cookie-*,consent-sync,brand-tracking-frame}.ts,src/lib/server/{consent-identity,public-cookie-texts}.ts,src/components/{brand-tracking,cookie-consent,cookie-preferences-dialog,storefront-vitals}.tsx,src/components/providers/**,src/components/superadmin/analytics-dashboard-client.tsx,src/context/analytics-context.tsx,src/hooks/use-cookie-texts.ts}', ['tracking']],
+  ['src/lib/server/settle-checkout.ts', ['payments', 'checkout']],
+  ['{src/app/superadmin/payments/**,src/app/api/{payments,stripe}/**,src/app/merchant/payments/**,src/api/{payments,stripe}/**,src/lib/payments/**,src/lib/{merchant-payment-methods,payment-gateway-secrets,stripe-checkout-failure,paid-order}.ts,src/lib/server/{merchant-payment-settings,payment-settings}.ts,src/components/superadmin/{worldline-*,order-payment-actions}.tsx}', ['payments']],
+  ['src/lib/server/{accept-pickup-checkout,pickup-orders}.ts', ['orders', 'checkout']],
+  ['{src/app/{kasse,kds,terminal,merchant}/**,src/app/api/{kds,terminal,orders,merchant}/**,src/api/orders/**,src/lib/orders/**,src/lib/{order-id,order-invoice}.ts,src/components/superadmin/location-terminal-login.tsx}', ['orders']],
+  ['{src/components/cart/**,src/app/cart-actions.ts,src/context/cart-context.tsx,src/styles/storefront-v2-checkout.css}', ['storefront', 'checkout']],
+  ['{src/app/[[]brandSlug]/checkout/**,src/app/checkout/**,src/app/api/{checkout,delivery}/**,src/app/api/internal/delivery/**,src/app/superadmin/{delivery,discounts,standard-discounts,discount-validation,offers-combos-validation}/**,src/components/{checkout,delivery,modals}/**,src/components/superadmin/{discount-form-page,standard-discount-form-page}.tsx,src/context/delivery-price-context.tsx,src/hooks/{use-checkout-keyboard,use-menu-checkout}.ts,src/lib/delivery/**,src/lib/{checkout-*,cart-*,basket-totals,commerce-*,countries,delivery-*,discount-*,promotion-*,automatic-discounts,standard-discount-schema,legacy-promotion-form,optional-checkout,time-slots,fulfillment-time}.ts,src/lib/server/{checkout-discounts,discount-capacity,stale-discount-holds,promotion-timestamp,record-commerce-metric}.ts}', ['checkout']],
+  ['{src/app/[[]brandSlug]/**,src/app/m3/**,src/app/storefront-actions.ts,src/app/{robots.txt,sitemap.xml,icon.png}}', ['storefront']],
+  ['{src/app/api/{storefront,storefront-image,ops,public}/**,src/app/superadmin/{allergens,categories,combos,food-categories,products,toppings,upsells}/**}', ['storefront']],
+  ['{src/components/{catalog,layout,product,storefront,superadmin/products,superadmin/upsells}/**,src/components/{location-card,sticky-cta}.tsx}', ['storefront']],
+  ['src/components/superadmin/{product-*,category-form-page,combo-form-page,food-category-form,topping-*,upsell-*,storefront-overview,brand-appearance*}.tsx', ['storefront', 'admin']],
+  ['{src/context/**,src/hooks/use-storefront-path.ts,src/styles/{commerce-ui,storefront-v2}.css,src/lib/server/**,src/lib/data/**,src/lib/superadmin/{product-*,topping-*,storefront-overview}.ts}', ['storefront']],
+  ['src/lib/{storefront-*,menu-*,product-*,catalog-display,combo-*,topping-*,option-presentation,upsell-*,relevant-upsell-products,handled-upsells,images,esmeralda-menu-images,esmeralda-v2-host,synthetic-product,brand-*,brands.server,locations.server,location-header,resolve-active-location,m3pizza-order-flow}.ts', ['storefront']],
+  ['src/ai/**', ['storefront', 'admin']],
+  ['{src/app/api/health/**,src/components/common/release-version.tsx}', ['release', 'admin']],
+  ['{src/app/superadmin/{roles,users}/**,src/app/{login,admin-login,mapp}/**,src/app/api/admin/**,src/app/api/integrations/mpanel/**,src/components/superadmin/{role-form-page,user-form,access-denied-page,logout-button}.tsx}', ['access', 'admin']],
+  ['{src/app/superadmin/**,src/app/admin/**,src/app/{brand-safe,superadmin-safe,(diag),(smoke),env-debug,verify}/**,src/app/openapi.json,src/app/api/{superadmin,debug,diag,env,docs,redoc,ok,ping,home-probe}/**}', ['admin']],
+  ['{src/components/{admin,superadmin,common,qa}/**,src/lib/{superadmin,Admin,cms-admin,debug,openapi}/**,src/lib/{kpis.server,code-review-mock-data,order-mock-data,mpanel-admin-cutover}.ts,src/lib/integrations/mpanel-platform-admin.ts,src/config/**,src/diag/**,src/hooks/use-sa-filters.ts,src/styles/admin-ui.css}', ['admin']],
+];
+
+// Globs: ** any path, * within a segment, {a,b} alternatives (nestable), [[] a literal bracket.
+export function globToRegExp(glob) {
+  let re = '', depth = 0;
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === '*' && glob[i + 1] === '*') { re += glob[i + 2] === '/' ? '(?:.*/)?' : '.*'; i += glob[i + 2] === '/' ? 2 : 1; }
+    else if (c === '*') re += '[^/]*';
+    else if (c === '{') { re += '(?:'; depth++; }
+    else if (c === '}') { re += ')'; depth--; }
+    else if (c === ',' && depth) re += '|';
+    else if (c === '[') { const end = glob.indexOf(']', i); re += glob.slice(i, end + 1).replace(/[\\^]/g, '\\$&'); i = end; }
+    else re += /[.+?^$()|\\]/.test(c) ? `\\${c}` : c;
+  }
+  return new RegExp(`^${re}$`);
+}
+const compile = table => table.map(([glob, value]) => [globToRegExp(glob), value, glob]);
+const FULL_RE = compile(FULL_RUN), RULES_RE = compile(RULES), TEST_RE = globToRegExp(TEST_FILES);
+
+// { full: reason } | { domains } | { test: true } | { unknown: true }
+export function classify(file) {
+  for (const [re, reason] of FULL_RE) if (re.test(file)) return { full: reason };
+  if (TEST_RE.test(file)) return { test: true };
+  for (const [re, domains] of RULES_RE) if (re.test(file)) return { domains };
+  return { unknown: true };
+}
+
+// The files each step's command names (plus its `inputs`) and every repository file they load,
+// transitively: imports/requires (with the @/ alias) and repository paths written as string literals.
+export function stepDependencies(steps, tracked, root) {
+  const files = new Set(tracked), cache = new Map();
+  const resolve = (from, spec) => {
+    const base = spec.startsWith('@/') ? `src/${spec.slice(2)}` : spec.startsWith('.') ? path.posix.join(path.posix.dirname(from), spec) : spec;
+    for (const ext of ['', '.ts', '.tsx', '.js', '.cjs', '.mjs', '.json', '/index.ts', '/index.tsx', '/index.js'])
+      if (files.has(path.posix.normalize(base + ext))) return path.posix.normalize(base + ext);
+  };
+  const direct = file => {
+    if (cache.has(file)) return cache.get(file);
+    const out = new Set(); cache.set(file, out);
+    if (!/\.(c|m)?[jt]sx?$|\.(css|json|py|html)$/.test(file)) return out;
+    let source; try { source = readFileSync(path.join(root, file), 'utf8'); } catch { return out; }
+    for (const [, spec] of source.matchAll(/['"`]([^'"`\s${}]+)['"`]/g)) {
+      if (!/^(@\/|\.\.?\/|[\w-]+\/)/.test(spec)) continue;
+      const hit = resolve(file, spec); if (hit) out.add(hit);
+    }
+    return out;
+  };
+  return steps.map(step => {
+    const roots = [...(step.run.match(/(?:tests|scripts)\/[\w./*-]+/g) || []), ...(step.inputs || [])]
+      .flatMap(glob => { if (files.has(glob)) return [glob]; const re = globToRegExp(glob); return tracked.filter(f => re.test(f)); });
+    const seen = new Set(), queue = [...roots];
+    while (queue.length) { const f = queue.pop(); if (!seen.has(f)) { seen.add(f); queue.push(...direct(f)); } }
+    return seen;
+  });
+}
+
+// changed: [{ file, versionOnly? }]. Returns the plan run.mjs executes and reports.
+export function plan(steps, changed, deps) {
+  const full = [], unknown = [], domains = new Set(), unrun = [];
+  const loaders = file => steps.map((s, i) => deps[i].has(file) ? i : -1).filter(i => i >= 0);
+  for (const { file, versionOnly } of changed) {
+    if (versionOnly) { domains.add('release'); continue; }
+    const c = classify(file);
+    if (c.full) full.push(`${file}: ${c.full}`);
+    else if (c.unknown) unknown.push(file);
+    else if (c.domains) c.domains.forEach(d => domains.add(d));
+    else {
+      const owners = loaders(file);
+      if (!owners.length) unrun.push(file);
+      for (const i of owners) if (!steps[i].always) steps[i].domains.forEach(d => domains.add(d));
+    }
+  }
+  for (const file of unknown) full.push(`${file}: matches no rule in scripts/ci/select.mjs (fail closed)`);
+  if (!changed.length) full.push('no changed files against the base');
+  const codeChanged = [...domains].some(d => d !== 'docs') || changed.some(c => classify(c.file).test);
+  const result = steps.map((step, i) => {
+    if (full.length) return { selected: true, why: 'full run' };
+    if (step.always && codeChanged) return { selected: true, why: 'always' };
+    const hit = step.domains.filter(d => domains.has(d));
+    if (hit.length) return { selected: true, why: `domains ${hit.join(', ')} changed` };
+    const loaded = changed.map(c => c.file).filter(f => deps[i].has(f));
+    if (loaded.length) return { selected: true, why: `runs or loads changed ${loaded.slice(0, 2).join(', ')}${loaded.length > 2 ? ` (+${loaded.length - 2})` : ''}` };
+    return { selected: false, why: step.always ? 'always step, but only documentation changed' : `domains ${step.domains.join(', ')} not touched; none of its tests or the files they load changed` };
+  });
+  return { full: full.length > 0, reasons: full, domains: [...domains].sort(), unrun, steps: result };
+}
+
+// Changed files between the merge base of <base> and HEAD, plus uncommitted tracked changes.
+// package.json/package-lock.json count as a release-number change when only `version` differs.
+export function changedSince(base, root) {
+  const git = (...a) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: root, encoding: 'utf8' });
+  const mergeBase = git('merge-base', base, 'HEAD').trim();
+  const files = [...new Set([...git('diff', '--name-only', `${mergeBase}...HEAD`).split('\n'), ...git('diff', '--name-only', 'HEAD').split('\n')])].filter(Boolean);
+  const withoutVersion = text => {
+    try {
+      const json = JSON.parse(text); delete json.version;
+      if (json.packages?.['']) delete json.packages[''].version;
+      return JSON.stringify(json);
+    } catch { return null; }
+  };
+  const show = (rev, file) => { try { return git('show', `${rev}:${file}`); } catch { return ''; } };
+  const tracked = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter(Boolean);
+  return {
+    mergeBase, tracked,
+    changed: files.map(file => {
+      if (!['package.json', 'package-lock.json'].includes(file)) return { file };
+      let now; try { now = readFileSync(path.join(root, file), 'utf8'); } catch { return { file }; }
+      const before = withoutVersion(show(mergeBase, file));
+      return { file, versionOnly: before !== null && before === withoutVersion(now) };
+    }),
+  };
+}

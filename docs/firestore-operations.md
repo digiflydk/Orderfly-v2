@@ -12,7 +12,7 @@ Each workflow has its own concurrency group (`firestore-rules`, `firestore-index
 
 **Merging is deploying.** Review and `npm run ci` therefore happen on the pull request:
 
-- **Rules:** the PR publishes the *whole* `firestore.access.rules` file, not only the changed lines. `firestore.access.rules` is the deny-all browser policy from #139; a PR that changes it must state that the complete file is ready to be live ([freemium-rbac-139.md](freemium-rbac-139.md) step 4). The emulator tests in `tests/firestore` (part of `npm run ci`) must cover the change.
+- **Rules:** the PR publishes the *whole* `firestore.access.rules` file, not only the changed lines. `firestore.access.rules` is the deny-all browser policy from #139; a PR that changes it must state that the complete file is ready to be live ([freemium-rbac-139.md](freemium-rbac-139.md) step 4). The emulator tests in `tests/firestore` (part of `npm run ci`) must cover the change. Rules, indexes and migrations always trigger the full run (`scripts/ci/select.mjs`).
 - **Migrations:** follow [`scripts/migrations/README.md`](../scripts/migrations/README.md) (idempotent, scoped, no personal data in items, unit test with a fake database). The plan is printed in the workflow log before it is applied.
 - After the merge Work checks that the deployment run succeeded before live verification; a failed run is reported and fixed or reverted at once.
 

@@ -20,8 +20,8 @@ No step waits for a person unless the issue needs a product decision.
 
 1. PO creates an issue with scope and acceptance criteria. Work proposes a plan when the issue needs one and starts once it is approved. The plan states whether parallel agents will build independent parts, and related work is bundled into one release.
 2. Work implements on a feature branch, adds or updates tests and documentation, and opens one PR into `main`. It bumps the release number in `package.json` and adds the release to `docs/releases.md` (AGENTS.md "Work process", rule 8).
-3. **Tests run in Work's environment, not in GitHub Actions.** Work runs `npm run ci` on the exact head commit. It runs every test step in `scripts/ci/steps.mjs` (typecheck, unit, browser and HTTP regressions, isolated Firestore emulator proofs, Firestore rules tests and the build) and stops at the first failure. Work posts the summary on the PR.
-4. Independent code review: Codex, or a separate Claude review agent when Codex is unavailable. Blocking findings are fixed; a new commit needs a new `npm run ci` run and a new review.
+3. **Tests run in Work's environment, not in GitHub Actions.** Work runs `npm run ci -- --base <main SHA>` on the exact head commit. It runs the steps in `scripts/ci/steps.mjs` that the change can affect plus a fixed core (see [Risk-based test selection](#risk-based-test-selection)); shared runtime, release infrastructure, database changes and any file the matrix does not know run every step (typecheck, unit, browser and HTTP regressions, isolated Firestore emulator proofs, Firestore rules tests and the build). It stops at the first failure. Work posts the summary on the PR.
+4. Independent code review: Codex, or a separate Claude review agent when Codex is unavailable. Blocking findings are fixed; a new commit needs a new `npm run ci -- --base <main SHA>` run and a new review.
 5. Work merges under the [automatic merge rule](../AGENTS.md#automatic-merge-and-deploy).
 6. **Deployment is automatic.** Firebase App Hosting deploys `main`; the Firestore deployment workflows publish merged rules, indexes and migrations (`docs/firestore-operations.md`). GitHub Actions is used only for these deployments.
 7. Work waits for `/api/health` to report the merge commit and the new release `version` and for any Firestore deployment run to succeed, then performs the issue's live verification (read-only unless the issue defines a controlled, reversible scenario). A failure leads to an immediate revert PR.
@@ -38,14 +38,32 @@ The process lives on `main`: `AGENTS.md`, `CLAUDE.md` (which imports `AGENTS.md`
 
 ## Commands
 
-- `npm run ci`: the full local CI. `npm run ci -- --list` lists the steps, `--from <n>` resumes after a fix (a merge still needs one full run on the final head), `--only <text>` runs matching steps while developing.
+- `npm run ci -- --base <main SHA>`: the risk-selected local CI for the changes since `main`. `--plan` (with `--base`) prints the selection and every reason without running anything; `--full` runs every step.
+- `npm run ci`: every step (no `--base`). `--list` lists the steps with their domains, `--from <n>` resumes after a fix and `--only <text>` runs matching steps while developing; a merge still needs one complete run (risk-selected or full) on the final head.
 - Optional post-deploy checks Work may run when the change touches them: `node scripts/qr-retention-readiness.mjs` (QR retention checkpoint, read only) and the Esmeralda mobile Lighthouse measurement in `docs/storefront/esmeralda-v2-thumbnails.md`.
 
 The environment needs Node, Java 21 (Firestore emulator) and network access once to `cdn.playwright.dev` for the project's Playwright Chromium; `npm run ci` installs the pinned `firebase-tools` into `.cache/`.
 
+## Risk-based test selection
+
+PO decision 2026-12-14: a release runs only the CI steps its changes can affect, plus a fixed core. `scripts/ci/select.mjs` decides, `tests/unit/ci-select.mjs` guards it, and the model is the Esmeralda preflight (risk classes, a fail-closed file/domain matrix, every step that does not run recorded with a reason).
+
+- **Domains.** Every step in `scripts/ci/steps.mjs` names the product areas it protects in `domains`, from a closed vocabulary (`DOMAINS` in `select.mjs`): `core`, `build`, `docs`, `release`, `storefront`, `checkout`, `orders`, `payments`, `printing`, `receipts`, `qr`, `menu-card`, `loyalty`, `games`, `website`, `landing`, `admin`, `access`, `customers`, `feedback`, `mail`, `marketing`, `tracking`, `firestore`, `local-qa`.
+- **Always.** Steps with `always: true` run on every change that is not documentation only: Typecheck, the CI selection regression, Platform administration (release number, access authority, sessions), Core browser regression, Shared admin access and endpoint audit, and Build.
+- **Path matrix.** Every changed file (`git diff --name-only <merge base>...HEAD`, plus uncommitted tracked changes) is classified, first match wins:
+  1. `FULL_RUN`: the whole run. Dependency or script changes in `package.json`/`package-lock.json` (a change of `version` alone is the release number and maps to `release`), `next.config.*`, `tsconfig.json`, Tailwind/PostCSS, `apphosting.yaml`, middleware, the app shell and global styles (`src/app/layout.tsx`, `globals.css`, error pages, fonts), shared UI primitives (`src/components/ui/**`, icons, logo, toast/mobile hooks), Firebase and the emulator guard (`src/lib/firebase*`, `firestore-*`, `local-qa-*`, `server/firestore-compat.ts`), shared runtime libraries (`utils`, `money`, `env`, `log`, types, …), authentication, access and sessions (`src/lib/access`, `auth`, `terminal-auth`, `permissions.ts`, Club portal session), Firestore rules, indexes (`docs/*-firestore-indexes.json`) and migrations, `supabase/**`, `scripts/ci/**`, `.github/**` and the shared test loader `tests/helpers/load-ts*.cjs`.
+  2. Test files (`tests/unit`, `tests/fixtures`, `tests/helpers`): the steps that run or load them.
+  3. `RULES`: path to domains, for example `src/app/superadmin/menu-cards/**`, `src/lib/menu-card/**` and `src/components/menu-card/**` to `menu-card`, `src/lib/printing/**` to `printing`.
+  4. Anything else (a new top-level folder, an unclassified file): the whole run (fail closed). Add a rule in the same PR when a new area appears; that PR changes `scripts/ci` and therefore runs everything once.
+- **Selected steps** = the always steps + steps whose domains were touched + every step whose test files, or any repository file those tests load (imports, `require`, repository paths in string literals, transitively), changed. The dependency graph means a file read by a test in another domain still selects that test.
+- **Documentation only** (`docs/**`, `*.md`, `developer*/`, `.claude/`): only the steps with domain `docs` (Typecheck, the selection regression and the release-number check that reads `docs/releases.md`).
+- **Not run by `npm run ci`:** the Playwright suites (`tests/*.spec.ts`, `tests/payments*`, `tests/integration`) and `tests/unit` files no step names. They select nothing; the plan lists changed test files that no step runs.
+
+**Reading the summary** (`.cache/ci-summary.md`, posted on the PR): the title says `PASSED` for a full run, `PASSED (risk-selected)` for a selected run, `PASSED (partial run)` with `--from`/`--only`, or `FAILED`. Below it: the mode (`FULL` or `RISK-SELECTED (base …, merge base …)`), the changed domains, the full-run reason when there is one, and a table of every step with its result and why it ran (`always`, `domains printing changed`, `runs or loads changed <file>`, `full run`) or why it did not (`not run: domains printing not touched; …`, `not run: stopped at the first failure`). No step is left out of the table.
+
 ## Failure handling
 
-- **`npm run ci` fails:** fix the root cause and run it again; never skip, loosen or delete a test to get green, and never use `[skip ci]` on code.
+- **`npm run ci` fails:** fix the root cause and run it again; when in doubt whether the selection covers a change, run `--full`; never skip, loosen or delete a test to get green, and never use `[skip ci]` on code.
 - **Blocking review finding:** fix and re-review the new head.
 - **Deployment or live verification fails after merge:** revert PR at once, then fix forward.
 - **External blocker** (credentials, a third-party outage): report it on the issue with what is needed.

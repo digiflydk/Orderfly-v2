@@ -1,0 +1,122 @@
+// Risk-based local CI selection (scripts/ci/select.mjs): fail-closed matrix, closed domain vocabulary
+// and the plans for typical releases.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { STEPS } from '../../scripts/ci/steps.mjs';
+import { DOMAINS, RULES, classify, plan, stepDependencies, changedSince } from '../../scripts/ci/select.mjs';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const tracked = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+const deps = stepDependencies(STEPS, tracked, root);
+const run = files => plan(STEPS, files.map(file => typeof file === 'string' ? { file } : file), deps);
+const names = p => STEPS.filter((_, i) => p.steps[i].selected).map(s => s.name);
+const always = STEPS.filter(s => s.always).map(s => s.name);
+
+test('every step has known domains and every rule uses the closed vocabulary', () => {
+  assert.equal(new Set(DOMAINS).size, DOMAINS.length);
+  for (const step of STEPS) {
+    assert.ok(Array.isArray(step.domains) && step.domains.length, `${step.name} has domains`);
+    for (const d of step.domains) assert.ok(DOMAINS.includes(d), `${step.name}: unknown domain ${d}`);
+  }
+  for (const [glob, domains] of RULES) for (const d of domains) assert.ok(DOMAINS.includes(d), `${glob}: unknown domain ${d}`);
+  for (const name of ['Typecheck', 'Core browser regression', 'Build']) assert.ok(always.includes(name), `${name} is always run`);
+});
+
+test('every step is always run or reachable from at least one path rule', () => {
+  const reachable = new Set(RULES.flatMap(([, domains]) => domains));
+  for (const step of STEPS) assert.ok(step.always || step.domains.some(d => reachable.has(d)), `${step.name} is unreachable`);
+});
+
+test('every step that names test files finds them in the repository', () => {
+  STEPS.forEach((step, i) => {
+    if (/(tests|scripts)\//.test(step.run)) assert.ok(deps[i].size > 0, `${step.name}: no files found for its command`);
+  });
+});
+
+test('a docs-only change runs only the cheap documentation steps', () => {
+  const p = run(['docs/printing.md', 'docs/qr-menukort/admin.md', 'AGENTS.md']);
+  assert.equal(p.full, false);
+  assert.deepEqual(p.domains, ['docs']);
+  assert.deepEqual(names(p), STEPS.filter(s => s.domains.includes('docs')).map(s => s.name));
+  assert.ok(names(p).includes('Typecheck') && !names(p).includes('Build') && !names(p).includes('Core browser regression'));
+  p.steps.forEach((s, i) => assert.ok(s.why, `${STEPS[i].name} has a reason`));
+});
+
+test('a menu-card-only change runs the menu-card steps and the always steps, not printing or website', () => {
+  const p = run(['src/lib/menu-card/pages.ts', 'src/components/menu-card/menu-card-reader.tsx',
+    'src/app/superadmin/menu-cards/page.tsx', 'tests/unit/menu-card-browser.cjs', 'docs/qr-menukort/offentlig-side.md']);
+  assert.equal(p.full, false);
+  assert.ok(p.domains.includes('menu-card'));
+  for (const name of [...always, 'QR menu card admin and public page browser regression']) assert.ok(names(p).includes(name), name);
+  for (const step of STEPS.filter(s => !s.always && (s.domains.includes('printing') || s.domains.includes('website'))))
+    assert.ok(!names(p).includes(step.name), `${step.name} is not selected`);
+  const skipped = p.steps.find((s, i) => STEPS[i].name === 'Printer routing preview regression');
+  assert.match(skipped.why, /domains printing not touched/);
+});
+
+test('a changed test file runs the steps that run it', () => {
+  const p = run(['tests/unit/printing-routing.cjs']);
+  assert.equal(p.full, false);
+  assert.ok(names(p).includes('Printer routing preview regression'));
+  assert.ok(names(p).includes('Build'), 'a test change is a code change: always steps run');
+});
+
+test('a source file selects every step whose tests load it, whatever its domain', () => {
+  const p = run(['src/lib/printing/routing-preview.ts']);
+  const loaders = STEPS.filter((_, i) => deps[i].has('src/lib/printing/routing-preview.ts')).map(s => s.name);
+  assert.ok(loaders.includes('Printer routing preview regression'));
+  for (const name of loaders) assert.ok(names(p).includes(name), name);
+});
+
+test('unknown paths, shared runtime and release infrastructure force a full run', () => {
+  for (const file of ['src/lib/new-area.ts', 'new-root-file.txt', 'scripts/ci/run.mjs', 'scripts/ci/steps.mjs',
+    '.github/workflows/firestore-rules.yml', 'next.config.js', 'src/middleware.ts', 'src/app/layout.tsx', 'src/lib/firebase-admin.ts',
+    'src/lib/access/policy.ts', 'src/components/ui/button.tsx', 'firestore.access.rules', 'docs/qr-firestore-indexes.json',
+    'scripts/migrations/x.mjs', 'tests/helpers/load-ts.cjs', 'package.json']) {
+    const p = run([file]);
+    assert.equal(p.full, true, file);
+    assert.ok(p.steps.every(s => s.selected), file);
+    assert.match(p.reasons[0], new RegExp(file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.equal(classify('src/lib/new-area.ts').unknown, true);
+  assert.equal(run([]).full, true, 'an empty diff cannot be selected from');
+});
+
+function tempRepo() {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ci-select-'));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=ci', '-c', 'user.email=ci@example.invalid', ...a], { cwd: dir, encoding: 'utf8' }).trim();
+  const pkg = (version, deps = { next: '15.0.0' }) => {
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version, dependencies: deps }, null, 2));
+    writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify({ name: 'x', version, packages: { '': { name: 'x', version, dependencies: deps } } }, null, 2));
+  };
+  git('init', '-q'); pkg('1.0.0'); git('add', '.'); git('commit', '-qm', 'base');
+  return { dir, git, pkg, base: git('rev-parse', 'HEAD') };
+}
+
+test('package.json with only the version changed is a release-number change, not a full run', () => {
+  const repo = tempRepo();
+  try {
+    repo.pkg('1.1.0'); repo.git('commit', '-qam', 'release');
+    const { changed } = changedSince(repo.base, repo.dir);
+    assert.deepEqual(changed, [{ file: 'package-lock.json', versionOnly: true }, { file: 'package.json', versionOnly: true }]);
+    const p = run([...changed, 'docs/releases.md']);
+    assert.equal(p.full, false);
+    assert.deepEqual(p.domains, ['docs', 'release']);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
+
+test('a dependency change in package.json forces a full run', () => {
+  const repo = tempRepo();
+  try {
+    repo.pkg('1.1.0', { next: '15.1.0' }); repo.git('commit', '-qam', 'bump next');
+    const { changed } = changedSince(repo.base, repo.dir);
+    assert.ok(changed.every(c => c.versionOnly === false));
+    const p = run(changed);
+    assert.equal(p.full, true);
+    assert.match(p.reasons.join(), /dependency or script change/);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
