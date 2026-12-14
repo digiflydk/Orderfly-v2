@@ -38,7 +38,7 @@ export type MenuCardInput = z.infer<typeof menuCardInputSchema>;
 export type MenuCardSection = MenuCardInput['sections'][number];
 export type MenuCard = MenuCardInput & { brandId: string; locationId: string; updatedAt?: string; updatedBy?: string };
 
-/** Approved English product text; an empty string removes the translation. */
+/** Person-written English product text (overrides the automatic translation); an empty string removes it. */
 export const productTranslationSchema = z.object({
   productName: z.string().trim().max(MENU_CARD_LIMITS.productName),
   description: z.string().trim().max(MENU_CARD_LIMITS.description),
@@ -59,5 +59,3 @@ export function menuCardPath(brandId: string, locationId: string): string {
 
 export { MENU_CARD_ROUTE } from '@/lib/brand-subdomain';
 
-/** Products per translation suggestion or save in the menu-card admin; suggestions run in batches of MAX_TRANSLATION_BATCH. */
-export const MAX_TRANSLATION_PRODUCTS = 200;

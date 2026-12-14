@@ -8,8 +8,6 @@ Driftsvejledning til modulet **QR-menukort** i Orderfly-admin (`/superadmin/menu
 |---|---|
 | Se modulet og et menukort | `orderfly.menu_cards:view` på brand og afdeling |
 | Oprette, ændre, publicere og skjule | `orderfly.menu_cards:edit` på brand og afdeling |
-| Foreslå alle oversættelser | `orderfly.menu_cards:edit` og `orderfly.catalog:edit` på afdelingen |
-| Gemme oversættelser på produkterne | `orderfly.catalog:edit` på produktets afdelinger (som på produktarket; et produkt for hele brandet kræver adgang til hele brandet) |
 | Knappen "Lav QR-kode" | `orderfly.qr_codes:create` på afdelingen |
 
 Rettigheden `orderfly.menu_cards` er ikke tildelt nogen ved udrulning. En administrator tilføjer den til roller i mPanel. En bruger, hvis første tilladte modul er QR-menukort, lander her fra mPanel. Serveren tjekker alle rettigheder igen ved hver handling; knapper, der skjules i browseren, er kun præsentation.
@@ -20,7 +18,7 @@ Rettigheden `orderfly.menu_cards` er ikke tildelt nogen ved udrulning. En admini
    Afdelingens side (`/superadmin/menu-cards/{brandId}/{locationId}`) hentes på serveren, så kortet er klar, når siden åbner. Knappen **Alle menukort** over overskriften fører tilbage til oversigten.
 2. Har afdelingen intet kort, står der "Intet menukort for denne afdeling endnu". Tryk **Opret menukort**.
 3. Byg kortet:
-   - **Tilføj kategori**: dansk titel og valgfri engelsk titel.
+   - **Tilføj kategori**: dansk titel. Den engelske titel oversættes automatisk; skriv kun en, hvis du vil rette oversættelsen.
    - **Tilføj hel kategori**: vælg en kategori fra afdelingens katalog. Der oprettes en kategori med samme navn og de synlige retter i katalogets rækkefølge. Retter, der allerede står på kortet, springes over.
    - I en kategori: **Tilføj retter** åbner en søgning i afdelingens synlige retter med navn, afhentningspris, menukort-pris og billede. Retter kan flyttes op og ned og fjernes. Kategorier kan omdøbes, flyttes og slettes.
    - En ret kan kun stå ét sted på kortet.
@@ -31,9 +29,15 @@ Retter, der senere bliver inaktive, slettes eller flyttes til en anden afdeling,
 
 ## Mangler og oversættelser
 
-Panelet **Mangler** viser retter på kortet uden engelsk navn eller beskrivelse, uden billede, eller med en menukort-pris under afhentningsprisen.
+Panelet **Mangler** viser retter på kortet uden billede eller med en menukort-pris under afhentningsprisen.
 
-**Foreslå alle oversættelser** laver engelske forslag (Gemini) til de manglende felter, højst 200 retter ad gangen. Eksisterende engelske tekster genoversættes ikke. Forslagene vises i en tabel med dansk og engelsk side om side og kan rettes. Først **Gem oversættelser** skriver dem på produkterne, og kun felterne `translations.en.productName` og `translations.en.description`. Et tomt felt fjerner den engelske tekst. **Kassér forslag** gemmer intet.
+**Engelsk er automatisk** (ejerbeslutning 2026-12-14, 1.10.0; erstatter de manuelle forslag fra 1.6.0). Kategorititler, retternes navne og beskrivelser og allergenernes navne på kortet oversættes af Gemini (`src/lib/menu-card/translations.ts`, samme prompt som produktarket):
+
+- **Når kortet gemmes**, oversættes alle tekster på kortet, der endnu ikke har engelsk. Beskeden siger "Menukortet er gemt og oversat til engelsk." Fejler oversættelsen helt eller delvist, er kortet stadig gemt, beskeden siger det, og gæsterne ser dansk tekst, indtil det lykkes. Det sikre tidspunkt for oversættelse er gem.
+- **Når en gæst åbner kortet** og der mangler engelsk (fx en ret, der er omdøbt i kataloget), oversættes det efter svaret, højst én gang pr. kort hvert 10. minut. Det er en ekstra sikring, ikke en garanti: App Hosting kan bremse arbejde efter svaret, så det kan tage flere besøg. Indtil da vises den danske tekst.
+- En tekst, der ikke kan sendes (tom eller over 120/1000 tegn), gemmes som den danske og prøves ikke igen. Fejler en portion, gemmes de andre, og kun de fejlede prøves igen.
+- Oversættelserne gemmes pr. kort i `brands/{brandId}/menuCardTranslations/{locationId}`, nøglet på den danske tekst: ændres den danske tekst, oversættes den igen, og tekster, der ikke længere står på kortet, ryddes væk (kun hvis kortet ikke er gemt igen undervejs, så en nyere version aldrig mister sine oversættelser). En person-skrevet engelsk beskrivelse vises, også når den danske mangler. Produkterne skrives aldrig.
+- **Rette en oversættelse:** skriv den engelske tekst på produktarket ("Engelsk (menukort)"), i kategoriens felt "Engelsk titel" eller på allergenet. En tekst skrevet af en person bruges altid før den automatiske.
 
 ## Links
 
@@ -47,10 +51,10 @@ Kortet gemmes i `brands/{brandId}/menuCards/{locationId}` (se `docs/firestore-sc
 
 Hver gem tæller `revision` op. Har en anden gemt kortet, siden du åbnede det, afvises din gem med "Menukortet er ændret af en anden …". Dine ændringer bliver i formularen; genindlæs for at se den nyeste version.
 
-Gem og oversættelser rydder ikke storefront-cachen: en revalidering inde i en server action sender hele den genberegnede side med tilbage i svaret, og det gav "network error" i produktion (1.6.0). Den offentlige side viser derfor ændringerne senest efter et minut.
+Gem rydder ikke storefront-cachen: en revalidering inde i en server action sender hele den genberegnede side med tilbage i svaret, og det gav "network error" i produktion (1.6.0). Den offentlige side viser derfor ændringerne og nye oversættelser senest efter et minut.
 
 ## Test
 
-- `tests/unit/menu-card-admin.cjs`: rettigheder (se/redigér, andet brand og anden afdeling), produktejerskab og afdeling, inaktiv afdeling, samtidige ændringer, oversættelser skriver kun `translations.en`, forslag kræver begge rettigheder og skriver intet.
-- `tests/unit/menu-card-admin-browser.cjs`: oversigtens tabel (én række pr. afdeling, status, retter, sidst gemt og link til afdelingens side ved 390 og 1440 px), tom oversigt, ingen adgang, login-omstilling og læsefejl (`MENU_CARD_SCREENSHOT_DIR=<mappe>` gemmer skærmbilleder af oversigten); opret kort ud fra en kategori, flyt og fjern retter, publicér og gem ved 390 og 1440 px, forslag og gem af oversættelser, konflikt og læseadgang (alle serverkald opsnappes).
+- `tests/unit/menu-card-admin.cjs`: rettigheder (se/redigér, andet brand og anden afdeling), produktejerskab og afdeling, inaktiv afdeling, samtidige ændringer; gem oversætter de tekster, der mangler engelsk (navne og beskrivelser hver for sig, i portioner), bruger tekster skrevet af en person, skriver aldrig produkter, genoversætter en ændret dansk tekst og fjerner gamle, og en fejlet oversættelse fortryder ikke gem.
+- `tests/unit/menu-card-admin-browser.cjs`: oversigtens tabel (én række pr. afdeling, status, retter, sidst gemt og link til afdelingens side ved 390 og 1440 px), tom oversigt, ingen adgang, login-omstilling og læsefejl (`MENU_CARD_SCREENSHOT_DIR=<mappe>` gemmer skærmbilleder af oversigten); opret kort ud fra en kategori, flyt og fjern retter, publicér og gem ved 390 og 1440 px, gem med og uden lykkedes oversættelse (ingen oversættelsesknapper), konflikt og læseadgang (alle serverkald opsnappes).
 - `tests/unit/qr-manager-browser.cjs` og `tests/unit/qr-workspace-browser.cjs`: QR-modulets udfyldning fra et link.

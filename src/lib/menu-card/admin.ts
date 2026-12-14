@@ -3,17 +3,17 @@ import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { AuthorityError } from '@/lib/access/authority';
-import { authorizeTransaction } from '@/lib/access/scoped-data';
-import { orderflySession, requireOrderflyAccess, verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
+import { orderflySession, requireOrderflyAccess } from '@/lib/access/orderfly-session';
 import { nativeCatalog } from '@/lib/access/native-catalog';
 import { brandSubdomainUrl, storefrontPath } from '@/lib/brand-subdomain';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { storefrontMedia } from '@/lib/storefront-media';
-import { MAX_TRANSLATION_BATCH, suggestMenuTranslations } from '@/ai/flows/translate-menu-text';
-import { MAX_TRANSLATION_PRODUCTS, MENU_CARD_LIMITS, MENU_CARD_ROUTE, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, productTranslationSchema, type MenuCardInput, type ProductTranslation } from './schema';
-import { menuCardPrice, menuCardProductVisible } from './pages';
+import { getPublicAllergens } from '@/lib/server/public-allergens';
+import { MENU_CARD_ROUTE, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, type MenuCardInput } from './schema';
+import { menuCardPrice, menuCardProductVisible, type MenuCardProduct } from './pages';
+import { translateMenuCard } from './translations';
 
-export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', catalogEdit: 'orderfly.catalog:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
+export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
 
 /** A rejected menu-card request with a Danish message that is safe to show. */
 export class MenuCardError extends Error {
@@ -22,24 +22,21 @@ export class MenuCardError extends Error {
 
 export type MenuCardEditorProduct = {
   id: string; name: string; description: string; price: number; menuCardPrice: number; imageUrl: string | null;
-  categoryId: string; visible: boolean; en: ProductTranslation;
+  categoryId: string; visible: boolean;
 };
 export type MenuCardEditor = {
   brandId: string; locationId: string; locationName: string;
   card: (MenuCardInput & { revision: number; updatedAt: string | null }) | null;
   products: MenuCardEditorProduct[]; categories: Array<{ id: string; name: string }>;
-  publicUrl: string | null; previewPath: string | null; canEdit: boolean; canTranslate: boolean; canCreateQr: boolean;
+  publicUrl: string | null; previewPath: string | null; canEdit: boolean; canCreateQr: boolean;
 };
 export type MenuCardOverviewRow = {
   brandId: string; brandName: string; locationId: string; locationName: string;
   status: 'missing' | 'draft' | 'published'; dishes: number; updatedAt: string | null;
 };
-export type MenuCardSuggestion = { id: string; productName: string; description: string };
 
 const scopeSchema = z.object({ brandId: menuCardId, locationId: menuCardId }).strict();
 const saveSchema = scopeSchema.extend({ revision: z.number().int().min(0), card: menuCardInputSchema }).strict();
-const suggestSchema = scopeSchema.extend({ productIds: z.array(menuCardId).min(1).max(MAX_TRANSLATION_PRODUCTS) }).strict();
-const translationsSchema = z.object({ brandId: menuCardId, translations: z.array(productTranslationSchema.extend({ id: menuCardId, loaded: productTranslationSchema })).min(1).max(MAX_TRANSLATION_PRODUCTS) }).strict();
 
 type Row = Record<string, any>;
 const soldAt = (product: Row, locationId: string) => !Array.isArray(product.locationIds) || !product.locationIds.length || product.locationIds.includes(locationId);
@@ -98,7 +95,7 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
     db.collection('products').where('brandId', '==', brandId).get(),
     db.collection('categories').where('locationIds', 'array-contains', locationId).get(),
   ]);
-  const [canEdit, canTranslate, canCreateQr] = await Promise.all([MENU_CARD_PERMISSIONS.edit, MENU_CARD_PERMISSIONS.catalogEdit, MENU_CARD_PERMISSIONS.qrCreate].map(permission => allowed(brandId, locationId, permission)));
+  const [canEdit, canCreateQr] = await Promise.all([MENU_CARD_PERMISSIONS.edit, MENU_CARD_PERMISSIONS.qrCreate].map(permission => allowed(brandId, locationId, permission)));
   let card: MenuCardEditor['card'] = null;
   if (saved.exists) {
     const data = saved.data()!, stored = menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, sections: data.sections });
@@ -107,7 +104,7 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
   }
   const brandSlug = text(brand.data()?.slug), locationSlug = text(location.slug);
   return {
-    brandId, locationId, locationName: text(location.name) || locationId, card, canEdit, canTranslate, canCreateQr,
+    brandId, locationId, locationName: text(location.name) || locationId, card, canEdit, canCreateQr,
     publicUrl: brandSlug && locationSlug ? brandSubdomainUrl(brandSlug) + storefrontPath(brandSlug, true, MENU_CARD_ROUTE, locationSlug) : null,
     // The admin session cookie belongs to the admin host, so the preview opens the long path there, not the brand subdomain.
     previewPath: brandSlug && locationSlug ? `${storefrontPath(brandSlug, false, MENU_CARD_ROUTE, locationSlug)}?preview=1` : null,
@@ -118,71 +115,35 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
         menuCardPrice: menuCardPrice({ price: Number(product.price) || 0, priceMenuCard: product.priceMenuCard }),
         imageUrl: typeof product.imageUrl === 'string' && product.imageUrl ? storefrontMedia(product.imageUrl, 'products', product.id, ['imageUrl']) : null,
         categoryId: text(product.categoryId), visible: menuCardProductVisible(product as never, { brandId, locationId }),
-        en: { productName: text(product.translations?.en?.productName), description: text(product.translations?.en?.description) },
       })),
     categories: categories.docs.filter(doc => doc.data().isActive === true && (!doc.data().brandId || doc.data().brandId === brandId))
       .sort((a, b) => sortOrder(a.data()) - sortOrder(b.data())).map(doc => ({ id: doc.id, name: text(doc.data().categoryName) || doc.id })),
   };
 }
 
-/** Saves the card if nobody else saved it since `revision` was read (0 = new card). */
+/**
+ * Saves the card if nobody else saved it since `revision` was read (0 = new card), then translates the texts
+ * it shows that have no English yet. A failed translation does not undo the save: `translated` is false when
+ * any text is still without English, and the public page retries.
+ */
 export async function saveMenuCard(input: unknown) {
   const { brandId, locationId, revision, card } = parse(saveSchema, input);
   await requireOrderflyAccess(brandId, [locationId], MENU_CARD_PERMISSIONS.edit);
   const { actorId } = await orderflySession(), db = getAdminDb(), ref = db.doc(menuCardPath(brandId, locationId));
-  return db.runTransaction(async tx => {
-    const [saved, , products] = await Promise.all([
+  const { saved, products } = await db.runTransaction(async tx => {
+    const [stored, , snapshots] = await Promise.all([
       tx.get(ref),
       activeLocation(tx.get(db.collection('locations').doc(locationId)), brandId),
       Promise.all(menuCardProductIds(card).map(id => tx.get(db.collection('products').doc(id)))),
     ]);
-    const current = saved.exists ? Number(saved.data()?.revision) || 0 : 0;
+    const current = stored.exists ? Number(stored.data()?.revision) || 0 : 0;
     if (current !== revision) throw new MenuCardError('conflict', 'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.', 409);
-    locationProducts(products, brandId, locationId);
+    const products = locationProducts(snapshots, brandId, locationId) as unknown as MenuCardProduct[];
     tx.set(ref, { ...card, brandId, locationId, revision: current + 1, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorId });
-    return { ...card, revision: current + 1 };
+    return { saved: { ...card, revision: current + 1 }, products };
   });
-}
-
-/** English suggestions for the requested products' missing fields. Writes nothing. */
-export async function suggestMenuCardTranslations(input: unknown): Promise<MenuCardSuggestion[]> {
-  const { brandId, locationId, productIds } = parse(suggestSchema, input);
-  await requireOrderflyAccess(brandId, [locationId], MENU_CARD_PERMISSIONS.edit);
-  await requireOrderflyAccess(brandId, [locationId], MENU_CARD_PERMISSIONS.catalogEdit);
-  const db = getAdminDb();
-  const products = locationProducts(await Promise.all([...new Set(productIds)].map(id => db.collection('products').doc(id).get())), brandId, locationId) as Row[];
-  // Only missing fields are translated; texts over the limits are left for manual translation.
-  const items = products.map(product => ({
-    id: product.id,
-    productName: text(product.translations?.en?.productName) ? '' : text(product.productName),
-    description: text(product.translations?.en?.description) ? '' : text(product.description),
-  })).filter(item => item.productName.length <= MENU_CARD_LIMITS.productName && item.description.length <= MENU_CARD_LIMITS.description);
-  const suggestions: MenuCardSuggestion[] = [];
-  for (let i = 0; i < items.length; i += MAX_TRANSLATION_BATCH) suggestions.push(...await suggestMenuTranslations(items.slice(i, i + MAX_TRANSLATION_BATCH)));
-  return suggestions;
-}
-
-/** Writes only translations.en.productName/description on brand products; an empty text removes the field. */
-export async function saveProductTranslations(input: unknown) {
-  const { brandId, translations } = parse(translationsSchema, input);
-  const identity = await verifiedOrderflyIdentity(), db = getAdminDb(), now = new Date();
-  await db.runTransaction(async tx => {
-    const refs = translations.map(row => db.collection('products').doc(row.id));
-    const products = await Promise.all(refs.map(ref => tx.get(ref)));
-    for (const [index, product] of products.entries()) {
-      if (!product.exists || product.data()?.brandId !== brandId) throw new MenuCardError('invalid_product', 'En ret findes ikke længere i dette brand. Genindlæs menukortet.');
-      await authorizeTransaction(tx, identity, product.data()!, MENU_CARD_PERMISSIONS.catalogEdit, 'locations');
-      // The English text the editor loaded must still be the stored one, so a newer edit is never overwritten.
-      const stored = product.data()?.translations?.en ?? {}, { loaded } = translations[index];
-      if (text(stored.productName) !== loaded.productName || text(stored.description) !== loaded.description) {
-        throw new MenuCardError('conflict', 'En engelsk tekst er ændret af en anden i mellemtiden. Genindlæs menukortet og prøv igen.', 409);
-      }
-    }
-    translations.forEach(({ productName, description }, index) => tx.update(refs[index], {
-      'translations.en.productName': productName || FieldValue.delete(),
-      'translations.en.description': description || FieldValue.delete(),
-      updatedAt: now,
-    }));
-  });
-  return translations.map(({ id, productName, description }) => ({ id, productName, description }));
+  let translated = true;
+  try { translated = (await translateMenuCard({ ...saved, brandId, locationId }, products, await getPublicAllergens())).missing === 0; }
+  catch (error) { translated = false; console.error('[menu-cards] Automatic translation failed', error); }
+  return { ...saved, translated };
 }
