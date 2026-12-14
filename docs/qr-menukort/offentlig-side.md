@@ -49,7 +49,7 @@ Alle handlinger er rigtige knapper på mindst 44 × 44 px, ikonknapper har et na
 
 ## Cache og ydelse
 
-- Kortdokumentet caches med `unstable_cache` i højst 60 sekunder, nøglet på brand og afdeling, med tagget `storefront`. Et publiceret eller ændret kort vises derfor senest efter et minut, eller med det samme, hvis admin-modulet revaliderer tagget `storefront`.
+- Kortdokumentet caches med `unstable_cache` i højst 60 sekunder, nøglet på brand og afdeling, med tagget `storefront`. Et publiceret eller ændret kort vises derfor senest efter et minut (admin-modulet revaliderer ikke, se `admin.md`).
 - Katalog og allergener bruger webshoppens egne caches (60 sekunder, tag `storefront`). Forhåndsvisning læser kortet uden cache.
 - Siderne bruger den lille billedstørrelse (`thumb`, 192 px for Esmeraldas billeder uden baggrund) med `loading="lazy"`; arket bruger den store. Kun forsidens billede hentes med det samme.
 - Ingen nye biblioteker. Overskrifterne bruger Playfair Display, hvis den findes på enheden, ellers Georgia; der hentes ingen eksterne skrifttyper.

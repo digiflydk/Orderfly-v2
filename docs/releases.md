@@ -4,7 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
-| 1.7.0 | 2026-12-14 | QR-menukort | QR-menukort opens on an overview of the restaurants with each menu card's status (published, not published, not created); clicking a restaurant opens its own menu card, which now loads with the page. |
+| 1.7.0 | 2026-12-14 | QR-menukort | QR-menukort opens on an overview of the restaurants with each menu card's status (published, not published, not created); clicking a restaurant opens its own menu card, which now loads with the page; saving no longer fails with "network error" and the guest page shows changes within a minute. |
 | 1.6.0 | 2026-12-14 | Esmeralda #542 | New QR menu card: guests scan a QR code and flip through the restaurant's menu on their phone in Danish or English; staff choose the dishes, menu-card prices and English texts in admin. |
 | 1.5.0 | 2026-12-13 | Esmeralda #536 | Roles can now be given Marketing rights (see, create, edit, delete and approve) for the new Marketing module in OPSFLY. |
 | 1.4.1 | 2026-12-12 | Frost pizza | The top banner on the product page shows the new photos of all four halal frost pizzas: Kylling, Pepperoni, Sucuk and Kebab. |
