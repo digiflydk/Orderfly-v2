@@ -244,6 +244,10 @@ export type Product = {
   description?: string;
   price: number;
   priceDelivery?: number;
+  /** QR menu card (dine-in) price; absent = `price`. Never used by ordering or checkout. */
+  priceMenuCard?: number;
+  /** Approved translations of customer-facing text; absent fields fall back to Danish. */
+  translations?: { en?: { productName?: string; description?: string } };
   imageUrl?: string;
   isActive: boolean;
   allergenIds?: string[];
@@ -291,6 +295,7 @@ export type Allergen = {
   allergenName: string;
   icon?: string;
   isActive: boolean;
+  translations?: { en?: { allergenName?: string } };
 };
 
 /**

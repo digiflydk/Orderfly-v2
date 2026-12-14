@@ -1,0 +1,52 @@
+import { z } from 'zod';
+
+/** Languages a QR menu card can be shown in; Danish is the source language. */
+export const MENU_CARD_LANGUAGES = ['da', 'en'] as const;
+export type MenuCardLanguage = (typeof MENU_CARD_LANGUAGES)[number];
+
+export const MENU_CARD_LIMITS = { sections: 30, productsPerSection: 60, title: 60, productName: 120, description: 1000 } as const;
+
+const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const title = z.object({
+  da: z.string().trim().min(1).max(MENU_CARD_LIMITS.title),
+  en: z.string().trim().max(MENU_CARD_LIMITS.title).optional(),
+}).strict();
+
+/** Editable part of a menu card. Stored at brands/{brandId}/menuCards/{locationId}; one card per location. */
+export const menuCardInputSchema = z.object({
+  published: z.boolean(),
+  coverProductId: id.nullable(),
+  sections: z.array(z.object({
+    id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+    title,
+    productIds: z.array(id).max(MENU_CARD_LIMITS.productsPerSection),
+  }).strict()).max(MENU_CARD_LIMITS.sections),
+}).strict().superRefine((card, ctx) => {
+  const sectionIds = new Set<string>(), productIds = new Set<string>();
+  card.sections.forEach((section, s) => {
+    if (sectionIds.has(section.id)) ctx.addIssue({ code: 'custom', path: ['sections', s, 'id'], message: 'Kategorien findes allerede.' });
+    sectionIds.add(section.id);
+    section.productIds.forEach((productId, p) => {
+      if (productIds.has(productId)) ctx.addIssue({ code: 'custom', path: ['sections', s, 'productIds', p], message: 'Retten står allerede på kortet.' });
+      productIds.add(productId);
+    });
+  });
+});
+
+export type MenuCardInput = z.infer<typeof menuCardInputSchema>;
+export type MenuCardSection = MenuCardInput['sections'][number];
+export type MenuCard = MenuCardInput & { brandId: string; locationId: string; updatedAt?: string; updatedBy?: string };
+
+/** Approved English product text; an empty string removes the translation. */
+export const productTranslationSchema = z.object({
+  productName: z.string().trim().max(MENU_CARD_LIMITS.productName),
+  description: z.string().trim().max(MENU_CARD_LIMITS.description),
+}).strict();
+export type ProductTranslation = z.infer<typeof productTranslationSchema>;
+
+/** Every product id referenced by a card, cover included. */
+export function menuCardProductIds(card: Pick<MenuCardInput, 'coverProductId' | 'sections'>): string[] {
+  const ids = new Set(card.sections.flatMap(section => section.productIds));
+  if (card.coverProductId) ids.add(card.coverProductId);
+  return [...ids];
+}

@@ -45,7 +45,7 @@ export function brandSlugError(slug: string): string | null {
 }
 
 // Fixed pages under /{brand}/ that a location with the same slug would be hidden behind.
-export const RESERVED_LOCATION_SLUGS = new Set(['club']);
+export const RESERVED_LOCATION_SLUGS = new Set(['club', 'menukort']);
 
 /** Returns a Danish explanation when a location slug is reserved, otherwise null. */
 export function locationSlugError(slug: string): string | null {
