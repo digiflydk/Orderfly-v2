@@ -145,10 +145,10 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
   const pickerResults = picker ? editor.products.filter(p => p.visible && !onCard.has(p.id) && p.name.toLocaleLowerCase('da').includes(picker.search.trim().toLocaleLowerCase('da'))).slice(0, 12) : [];
 
   return <div className="space-y-6">
-    <header className="space-y-1">
-      <Link href="/superadmin/menu-cards" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"><ArrowLeft className="h-4 w-4" /> Alle menukort</Link>
-      <h1 className="text-2xl font-bold">QR-menukort · {editor.locationName}</h1>
-      <p className="text-sm text-muted-foreground">Byg afdelingens menukort af retter fra produktkataloget. Gæsterne åbner det med en QR-kode på bordet.</p>
+    <header>
+      <Button variant="ghost" size="sm" asChild className="-ml-2 mb-2"><Link href="/superadmin/menu-cards"><ArrowLeft className="mr-2 h-4 w-4" />Alle menukort</Link></Button>
+      <h1 className="text-2xl font-bold tracking-tight">QR-menukort · {editor.locationName}</h1>
+      <p className="text-muted-foreground">Byg afdelingens menukort af retter fra produktkataloget. Gæsterne åbner det med en QR-kode på bordet.</p>
     </header>
     {notice && <p role={notice.error ? 'alert' : 'status'} className={notice.error ? 'rounded-md border border-destructive p-3 text-sm' : 'rounded-md border p-3 text-sm'}>{notice.text}</p>}
 
