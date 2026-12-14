@@ -381,7 +381,7 @@ test('server page guards unauthorized, forbidden and unavailable before renderin
   class AuthorityError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
   const Workspace = () => null, Denied = () => null;
   const pageSource = transpile(fs.readFileSync(path.join(componentDir, 'page.tsx'), 'utf8'));
-  async function render(load) {
+  async function render(load, query = {}) {
     const module = { exports: {} };
     const mockRequire = name => name === 'next/navigation' ? { redirect: url => { throw new Error('REDIRECT:' + url); } }
       : name === '@/lib/access/authority' ? { AuthorityError }
@@ -389,9 +389,12 @@ test('server page guards unauthorized, forbidden and unavailable before renderin
       : name === '@/components/superadmin/access-denied-page' ? { AccessDeniedPage: Denied }
       : name === './qr-workspace' ? { QrWorkspace: Workspace } : require(name);
     new Function('require', 'exports', 'module', pageSource)(mockRequire, module.exports, module);
-    return module.exports.default();
+    return module.exports.default({ searchParams: Promise.resolve(query) });
   }
-  const ok = await render(async () => initial); assert.equal(ok.type, Workspace); assert.equal(ok.props.initial, initial);
+  const ok = await render(async () => initial); assert.equal(ok.type, Workspace); assert.equal(ok.props.initial, initial); assert.equal(ok.props.prefill, undefined);
+  const prefilled = await render(async () => initial, { brandId: 'b1', locationId: 'bad/id', destination: ' https://esmeralda.orderfly.dk/menukort/amager ', name: 'QR-menukort Amager' });
+  assert.deepEqual(prefilled.props.prefill, { brandId: 'b1', locationId: null, destination: 'https://esmeralda.orderfly.dk/menukort/amager', name: 'QR-menukort Amager' });
+  assert.equal((await render(async () => initial, { brandId: ['b1', 'b2'], destination: 'https://example.com' })).props.prefill, undefined);
   await assert.rejects(render(async () => { throw new AuthorityError('unauthorized', 401); }), /REDIRECT:\/admin-login/);
   assert.equal((await render(async () => { throw new AuthorityError('forbidden', 403); })).type, Denied);
   const unavailable = await render(async () => { throw new AuthorityError('PRIVATE_PROVIDER_DETAIL', 503); });

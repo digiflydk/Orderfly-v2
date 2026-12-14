@@ -51,6 +51,22 @@ The global catalog of all menu items across all brands.
 
 ---
 
+## Collection: `brands/{brandId}/menuCards` (QR-menukort)
+One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-card/schema.ts`). Server-only like every collection; written by `/superadmin/menu-cards` (`src/lib/menu-card/admin.ts`) and read by the public page `/menukort/{location}`. It stores product IDs only, never copies of names, prices or images. No index is needed (direct document read).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `brandId`, `locationId` | string | ✅ | Match the path; the location is an active location of the brand when saved |
+| `published` | boolean | ✅ | Unpublished = the public page is 404 (except the admin preview) |
+| `coverProductId` | string \| null | ✅ | Dish on the cover |
+| `sections` | `{id, title: {da, en?}, productIds[]}`[] | ✅ | At most 30 sections of 60 products; a product appears once on the card. Every ID was a product of the brand sold at the location when saved |
+| `revision` | number | ✅ | Counts up on every save; a save with an older revision is rejected (two editors cannot overwrite each other) |
+| `updatedAt`, `updatedBy` | timestamp, string | ✅ | Server time and the actor ID of the last save |
+
+Products also have optional `priceMenuCard` and `translations.en.productName`/`description` (see `docs/qr-menukort/analyse-og-plan.md`, C1). The menu-card module writes only the `translations.en` fields, and only after the user saves them.
+
+---
+
 ## Collection: `categories`
 Used to group products on the menu page.
 

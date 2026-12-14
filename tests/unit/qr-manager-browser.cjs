@@ -23,7 +23,7 @@ before(async () => {
     window.__calls=[];
     async function invoke(action,data){ const response=await fetch('/api/qr/test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,...data})}); const body=await response.json(); if(!response.ok)throw body; return body; }
     const api={save:(draft,context)=>invoke('save',{draft,context}),setStatus:(id,status,context)=>invoke('status',{id,status,context}),preview:(draft,context)=>invoke('preview',{draft,context}),download:(draft,format,context)=>invoke('download',{draft,format,context})};
-    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QrManager,{brands:${JSON.stringify(brands)},initialCodes:[${JSON.stringify(row)}],capabilities:caps,api}));`;
+    ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(module.exports.QrManager,{brands:${JSON.stringify(brands)},initialCodes:[${JSON.stringify(row)}],capabilities:caps,api,prefill:options.has('prefill')?JSON.parse(options.get('prefill')):undefined}));`;
   server = http.createServer((req, res) => {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     if (req.url === '/react.js') { res.setHeader('content-type', 'application/javascript'); return res.end(fs.readFileSync(path.join(reactDir, 'umd/react.development.js'))); }
@@ -37,7 +37,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); if (server) await new Promise(resolve => server.close(resolve)); });
 
-async function open({ width = 390, answers = [], readonly = false } = {}) {
+async function open({ width = 390, answers = [], readonly = false, prefill } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }), calls = [];
   page.setDefaultTimeout(5000);
   const browserErrors = [];
@@ -51,7 +51,8 @@ async function open({ width = 390, answers = [], readonly = false } = {}) {
     const body = answer?.[1] ?? (data.action === 'save' ? { ...data.draft, id: data.context.id || 'new-qr', revision: 'rev2', status: 'active' } : { ...row, status: data.status, revision: 'rev2' });
     return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
   });
-  await page.goto(origin + (readonly ? '/?readonly' : '/'));
+  const query = new URLSearchParams([...(readonly ? [['readonly', '']] : []), ...(prefill ? [['prefill', JSON.stringify(prefill)]] : [])]);
+  await page.goto(origin + '/?' + query);
   assert.deepEqual(browserErrors, [], 'the component must mount without browser errors');
   await page.getByRole('heading', { name: 'QR-koder', exact: true }).waitFor();
   return { page, calls };
@@ -218,4 +219,22 @@ for (const width of [390, 1440]) test(`catalogue filters URLs, switches layout a
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if (process.env.QR_DESIGN_SCREENSHOTS) await page.screenshot({ path: `/tmp/qr-admin-${width}.png`, fullPage: true });
   } finally { await page.close(); }
+});
+
+test('a linking module prefills only the create form within the user\'s own brands', async () => {
+  const prefill = { brandId: 'b1', locationId: 'l1', destination: 'https://esmeralda.orderfly.dk/menukort/amager', name: 'QR-menukort Amager' };
+  const { page, calls } = await open({ width: 1280, prefill });
+  try {
+    assert.equal(await page.getByLabel('Navn', { exact: true }).inputValue(), 'QR-menukort Amager');
+    assert.equal(await page.getByLabel('Webadresse', { exact: true }).inputValue(), prefill.destination);
+    assert.equal(await page.getByLabel('Placering', { exact: true }).inputValue(), 'l1');
+    assert.equal(calls.length, 0, 'prefilling never saves');
+    await page.getByRole('button', { name: 'Gem QR-kode' }).click();
+    await page.getByRole('status').filter({ hasText: 'QR-koden er gemt.' }).waitFor();
+    assert.deepEqual([calls[0].draft.brandId, calls[0].draft.locationId, calls[0].draft.destination, calls[0].draft.name], ['b1', 'l1', prefill.destination, prefill.name]);
+  } finally { await page.close(); }
+  for (const options of [{ prefill: { ...prefill, brandId: 'foreign' } }, { prefill, readonly: true }]) {
+    const { page: other } = await open({ width: 1280, ...options });
+    try { assert.equal(await other.getByLabel('Webadresse', { exact: true }).count(), 0); } finally { await other.close(); }
+  }
 });

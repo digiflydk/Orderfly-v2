@@ -4,7 +4,7 @@
 
 ## Contract
 
-Props are `brands`, `initialCodes`, `capabilities` and `api`. A brand choice contains its ID, display name and permitted locations. Summaries are supplied only after the server has checked current brand/location access. Client capability flags control presentation only. Every server action must independently authorize the stored brand/location, action permission and current session.
+Props are `brands`, `initialCodes`, `capabilities` and `api`, plus optional `prefill` (`brandId`, `locationId`, `destination`, `name`) that opens the create form once on mount when the brand is among `brands` and `capabilities.create` is set. A brand choice contains its ID, display name and permitted locations. Summaries are supplied only after the server has checked current brand/location access. Client capability flags control presentation only. Every server action must independently authorize the stored brand/location, action permission and current session.
 
 A `QrDraft` contains `name`, `brandId`, nullable `locationId`, `kind` (`dynamic` or `static`), `destination`, `staticType`, structured `fields`, `campaign`, `tags` and `utm` (`source`, `medium`, `campaign`, `content`, `term`). Optional `expiresAt` is epoch milliseconds or null. The date input uses the start of the selected date in Europe/Copenhagen, including daylight saving time. Optional `style` contains width, opaque dark/light colors, error correction level and quiet-zone margin. Default rendering is 512 pixels, black on white, level M, margin 4. Server rendering remains authoritative for contrast, size, payload and scannability.
 
