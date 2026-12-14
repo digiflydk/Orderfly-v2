@@ -28,14 +28,14 @@ if (args.includes('--list')) {
   process.exit(0);
 }
 
-const head = git('rev-parse', 'HEAD'), dirty = git('status', '--porcelain', '--untracked-files=no');
+const head = git('rev-parse', 'HEAD'), dirty = git('status', '--porcelain');
 const base = option('--base'), from = Number(option('--from') || 1), only = option('--only');
 let selection;
 if (base && !args.includes('--full')) {
   let changes;
   try { changes = changedSince(base, root); } catch (error) { console.error(`Cannot compare with --base ${base}: ${error.message.split('\n')[0]}`); process.exit(2); }
   selection = selectSteps(STEPS, changes.changed, stepDependencies(STEPS, changes.tracked, root));
-  selection.mode = selection.full ? 'FULL' : `RISK-SELECTED (base \`${base}\`, merge base \`${changes.mergeBase.slice(0, 12)}\`)`;
+  selection.mode = selection.full ? 'FULL' : `RISK-SELECTED (base \`${base}\` = \`${git('rev-parse', base).trim()}\`, merge base \`${changes.mergeBase}\`)`;
 } else {
   const why = args.includes('--full') ? '--full requested' : 'no --base given';
   selection = { full: true, reasons: [why], domains: [], unrun: [], steps: STEPS.map(() => ({ selected: true, why })), mode: 'FULL' };

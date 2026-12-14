@@ -23,7 +23,7 @@ export const FULL_RUN = [
   ['src/lib/{firebase*.ts,firestore-*.ts,local-qa-*.ts,server/firestore-compat.ts}', 'shared data runtime (Firebase, emulator guard)'],
   ['src/lib/{env,runtime,log,logger,utils,url,money,query-utils,server-action-error,public-read,public-native-records,optional-image-url,optional-storage,after-first-paint}.ts', 'shared runtime library'],
   ['src/{types.ts,types/**,lib/utils/**,lib/http/**,lib/next/**}', 'shared runtime library'],
-  ['src/lib/{access/**,auth/**,terminal-auth/**,permissions.ts,integrations/platform-access.ts,loyalty/stamp-card/portal-http.ts}', 'authentication, access or session'],
+  ['src/lib/{access/**,auth/**,terminal-auth/**,permissions.ts,integrations/platform-access.ts,loyalty/stamp-card/portal-http.ts,marketing/auth.ts,feedback/access.ts,printing/device-auth*.ts,printing/cloudprnt-http-auth.ts}', 'authentication, access or session'],
   ['{firestore.access.rules,firebase.json,firebase.access.json,docs/*-firestore-indexes.json,scripts/migrations/**,scripts/firestore-*.mjs,scripts/prepare-platform-firestore-rules.mjs,supabase/**}', 'database rules, indexes or migrations'],
   ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'], // except a steps.mjs change that only adds steps or changes commands (stepsChangedOnly)
 ];
@@ -69,7 +69,7 @@ export const RULES = [
   ['{src/app/{kasse,kds,terminal,merchant}/**,src/app/api/{kds,terminal,orders,merchant}/**,src/api/orders/**,src/lib/orders/**,src/lib/{order-id,order-invoice}.ts,src/components/superadmin/location-terminal-login.tsx}', ['orders']],
   ['{src/components/cart/**,src/app/cart-actions.ts,src/context/cart-context.tsx,src/styles/storefront-v2-checkout.css}', ['storefront', 'checkout']],
   ['{src/app/[[]brandSlug]/checkout/**,src/app/checkout/**,src/app/api/{checkout,delivery}/**,src/app/api/internal/delivery/**,src/app/superadmin/{delivery,discounts,standard-discounts,discount-validation,offers-combos-validation}/**,src/components/{checkout,delivery,modals}/**,src/components/superadmin/{discount-form-page,standard-discount-form-page}.tsx,src/context/delivery-price-context.tsx,src/hooks/{use-checkout-keyboard,use-menu-checkout}.ts,src/lib/delivery/**,src/lib/{checkout-*,cart-*,basket-totals,commerce-*,countries,delivery-*,discount-*,promotion-*,automatic-discounts,standard-discount-schema,legacy-promotion-form,optional-checkout,time-slots,fulfillment-time}.ts,src/lib/server/{checkout-discounts,discount-capacity,stale-discount-holds,promotion-timestamp,record-commerce-metric}.ts}', ['checkout']],
-  ['{src/app/[[]brandSlug]/**,src/app/m3/**,src/app/storefront-actions.ts,src/app/{robots.txt,sitemap.xml,icon.png}}', ['storefront']],
+  ['{src/app/[[]brandSlug]/**,src/app/m3/**,src/app/storefront-actions.ts,src/app/{robots.txt,sitemap.xml}/**,src/app/icon.png}', ['storefront']],
   ['{src/app/api/{storefront,storefront-image,ops,public}/**,src/app/superadmin/{allergens,categories,combos,food-categories,products,toppings,upsells}/**}', ['storefront']],
   ['{src/components/{catalog,layout,product,storefront,superadmin/products,superadmin/upsells}/**,src/components/{location-card,sticky-cta}.tsx}', ['storefront']],
   ['src/components/superadmin/{product-*,category-form-page,combo-form-page,food-category-form,topping-*,upsell-*,storefront-overview,brand-appearance*}.tsx', ['storefront', 'admin']],
@@ -78,7 +78,7 @@ export const RULES = [
   ['src/ai/**', ['storefront', 'admin']],
   ['{src/app/api/health/**,src/components/common/release-version.tsx}', ['release', 'admin']],
   ['{src/app/superadmin/{roles,users}/**,src/app/{login,admin-login,mapp}/**,src/app/api/admin/**,src/app/api/integrations/mpanel/**,src/components/superadmin/{role-form-page,user-form,access-denied-page,logout-button}.tsx}', ['access', 'admin']],
-  ['{src/app/superadmin/**,src/app/admin/**,src/app/{brand-safe,superadmin-safe,(diag),(smoke),env-debug,verify}/**,src/app/openapi.json,src/app/api/{superadmin,debug,diag,env,docs,redoc,ok,ping,home-probe}/**}', ['admin']],
+  ['{src/app/superadmin/**,src/app/admin/**,src/app/{brand-safe,superadmin-safe,(diag),(smoke),env-debug,verify}/**,src/app/openapi.json/**,src/app/api/{superadmin,debug,diag,env,docs,redoc,ok,ping,home-probe}/**}', ['admin']],
   ['{src/components/{admin,superadmin,common,qa}/**,src/lib/{superadmin,Admin,cms-admin,debug,openapi}/**,src/lib/{kpis.server,code-review-mock-data,order-mock-data,mpanel-admin-cutover}.ts,src/lib/integrations/mpanel-platform-admin.ts,src/config/**,src/diag/**,src/hooks/use-sa-filters.ts,src/styles/admin-ui.css}', ['admin']],
 ];
 
@@ -140,10 +140,11 @@ export function stepDependencies(steps, tracked, root) {
 // changed: [{ file, versionOnly?, stepsChanged? }]. Returns the plan run.mjs executes and reports.
 export function plan(steps, changed, deps) {
   const full = [], unknown = [], domains = new Set(), unrun = [], edited = new Set();
+  let stepsEdited = false;
   const loaders = file => steps.map((s, i) => deps[i].has(file) ? i : -1).filter(i => i >= 0);
   for (const { file, versionOnly, stepsChanged } of changed) {
     if (versionOnly) { domains.add('release'); continue; }
-    if (stepsChanged) { stepsChanged.forEach(name => edited.add(name)); continue; }
+    if (stepsChanged) { stepsEdited = true; stepsChanged.forEach(name => edited.add(name)); continue; }
     const c = classify(file);
     if (c.full) full.push(`${file}: ${c.full}`);
     else if (c.unknown) unknown.push(file);
@@ -156,7 +157,7 @@ export function plan(steps, changed, deps) {
   }
   for (const file of unknown) full.push(`${file}: matches no rule in scripts/ci/select.mjs (fail closed)`);
   if (!changed.length) full.push('no changed files against the base');
-  const codeChanged = [...domains].some(d => d !== 'docs') || edited.size > 0 || changed.some(c => classify(c.file).test);
+  const codeChanged = [...domains].some(d => d !== 'docs') || stepsEdited || changed.some(c => classify(c.file).test);
   const result = steps.map((step, i) => {
     if (full.length) return { selected: true, why: 'full run' };
     if (step.always && codeChanged) return { selected: true, why: 'always' };
@@ -193,12 +194,16 @@ export function stepsChangedOnly(beforeText, afterText) {
   return names;
 }
 
-// Changed files between the merge base of <base> and HEAD, plus uncommitted tracked changes.
+// Changed files between the merge base of <base> and HEAD, plus uncommitted tracked changes. Renames are
+// listed as a deletion and an addition, so the old path is classified too; deleted paths stay in `tracked`
+// so the steps that still name or load them are found.
 // package.json/package-lock.json count as a release-number change when only `version` differs.
 export function changedSince(base, root) {
   const git = (...a) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { cwd: root, encoding: 'utf8' });
   const mergeBase = git('merge-base', base, 'HEAD').trim();
-  const files = [...new Set([...git('diff', '--name-only', `${mergeBase}...HEAD`).split('\n'), ...git('diff', '--name-only', 'HEAD').split('\n')])].filter(Boolean);
+  const diff = (...a) => git('diff', '--name-only', '--no-renames', ...a).split('\n');
+  const files = [...new Set([...diff(`${mergeBase}...HEAD`), ...diff('HEAD')])].filter(Boolean);
+  const deleted = [...diff('--diff-filter=D', `${mergeBase}...HEAD`), ...diff('--diff-filter=D', 'HEAD')].filter(Boolean);
   const withoutVersion = text => {
     try {
       const json = JSON.parse(text); delete json.version;
@@ -208,7 +213,7 @@ export function changedSince(base, root) {
   };
   const show = (rev, file) => { try { return git('show', `${rev}:${file}`); } catch { return ''; } };
   const readNow = file => { try { return readFileSync(path.join(root, file), 'utf8'); } catch { return null; } };
-  const tracked = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter(Boolean);
+  const tracked = [...new Set([...git('ls-files', '--cached', '--others', '--exclude-standard').split('\n'), ...deleted])].filter(Boolean);
   return {
     mergeBase, tracked,
     changed: files.map(file => {

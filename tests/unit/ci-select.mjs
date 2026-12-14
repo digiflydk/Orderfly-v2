@@ -138,3 +138,38 @@ test('a steps.mjs change that only adds steps or changes a command selects those
   assert.deepEqual(names(p).sort(), [...new Set([...always, 'Games editor browser regression'])].sort());
   assert.equal(run(['scripts/ci/select.mjs']).full, true, 'the selector itself still forces a full run');
 });
+
+test('a rename is classified by its old path too, so moving a file out of a full-run path still runs everything', () => {
+  const repo = tempRepo();
+  try {
+    execFileSync('mkdir', ['-p', 'src/lib/access', 'src/lib/menu-card'], { cwd: repo.dir });
+    writeFileSync(path.join(repo.dir, 'src/lib/access/x.ts'), 'export const guard = 1;\n');
+    repo.git('add', '.'); repo.git('commit', '-qm', 'add');
+    const base = repo.git('rev-parse', 'HEAD');
+    repo.git('mv', 'src/lib/access/x.ts', 'src/lib/menu-card/x.ts'); repo.git('commit', '-qm', 'move');
+    const { changed } = changedSince(base, repo.dir);
+    assert.deepEqual(changed.map(c => c.file).sort(), ['src/lib/access/x.ts', 'src/lib/menu-card/x.ts']);
+    assert.equal(run(changed).full, true);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
+
+test('a deleted file selects the steps that still name or load it', () => {
+  const repo = tempRepo();
+  try {
+    execFileSync('mkdir', ['-p', 'src/lib/feedback', 'tests/unit'], { cwd: repo.dir });
+    writeFileSync(path.join(repo.dir, 'src/lib/feedback/reviews.ts'), 'export const reviews = [];\n');
+    writeFileSync(path.join(repo.dir, 'tests/unit/site.cjs'), "require('fs').readFileSync('src/lib/feedback/reviews.ts');\n");
+    writeFileSync(path.join(repo.dir, 'tests/unit/gone.cjs'), '');
+    repo.git('add', '.'); repo.git('commit', '-qm', 'add');
+    const base = repo.git('rev-parse', 'HEAD');
+    repo.git('rm', '-q', 'src/lib/feedback/reviews.ts', 'tests/unit/gone.cjs'); repo.git('commit', '-qm', 'delete');
+    const steps = [
+      { name: 'Website', run: 'node tests/unit/site.cjs', domains: ['website'] },
+      { name: 'Gone', run: 'node --test tests/unit/gone.cjs', domains: ['printing'] },
+      { name: 'Other', run: 'true', domains: ['orders'] },
+    ];
+    const { changed, tracked: files } = changedSince(base, repo.dir);
+    const p = plan(steps, changed, stepDependencies(steps, files, repo.dir));
+    assert.deepEqual(p.steps.map(s => s.selected), [true, true, false]);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
