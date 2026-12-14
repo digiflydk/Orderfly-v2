@@ -50,3 +50,11 @@ export function menuCardProductIds(card: Pick<MenuCardInput, 'coverProductId' | 
   if (card.coverProductId) ids.add(card.coverProductId);
   return [...ids];
 }
+
+/** Firestore path of a location's single menu card (server-only collection; browser rules deny all). */
+export function menuCardPath(brandId: string, locationId: string): string {
+  return `brands/${brandId}/menuCards/${locationId}`;
+}
+
+/** Public guest address on the brand's own host, e.g. https://esmeralda.orderfly.dk/menukort/amager. */
+export const MENU_CARD_ROUTE = 'menukort';
