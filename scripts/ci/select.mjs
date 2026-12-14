@@ -24,6 +24,7 @@ export const FULL_RUN = [
   ['src/lib/{env,runtime,log,logger,utils,url,money,query-utils,server-action-error,public-read,public-native-records,optional-image-url,optional-storage,after-first-paint}.ts', 'shared runtime library'],
   ['src/{types.ts,types/**,lib/utils/**,lib/http/**,lib/next/**}', 'shared runtime library'],
   ['src/lib/{access/**,auth/**,terminal-auth/**,permissions.ts,integrations/platform-access.ts,loyalty/stamp-card/portal-http.ts,marketing/auth.ts,feedback/access.ts,printing/device-auth*.ts,printing/cloudprnt-http-auth.ts}', 'authentication, access or session'],
+  ['{src/**/*{session,auth,login,logout,credential,password,token}*{,/**},src/lib/loyalty/stamp-card/{membership,http}.ts}', 'authentication, login or session entry point'],
   ['{firestore.access.rules,firebase.json,firebase.access.json,docs/*-firestore-indexes.json,scripts/migrations/**,scripts/firestore-*.mjs,scripts/prepare-platform-firestore-rules.mjs,supabase/**}', 'database rules, indexes or migrations'],
   ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'], // except a steps.mjs change that only adds steps or changes commands (stepsChangedOnly)
 ];
@@ -111,20 +112,33 @@ export function classify(file) {
 // The files each step's command names (plus its `inputs`) and every repository file they load,
 // transitively: imports/requires (with the @/ alias) and repository paths written as string literals.
 export function stepDependencies(steps, tracked, root) {
-  const files = new Set(tracked), cache = new Map();
+  const files = new Set(tracked), cache = new Map(), folders = new Map();
+  // Every tracked file under a src folder (two levels or deeper, so a bare alias like @/components/ is not one): a test that reads or imports from a folder named by a literal
+  // (or the fixed part of a `${}` template) depends on all of it, so nothing behind a built path is missed.
+  const folder = dir => {
+    if (!folders.has(dir)) folders.set(dir, /^src\/[^/]+\/./.test(dir) ? tracked.filter(f => f.startsWith(`${dir}/`)) : []);
+    return folders.get(dir);
+  };
   const resolve = (from, spec) => {
     const base = spec.startsWith('@/') ? `src/${spec.slice(2)}` : spec.startsWith('.') ? path.posix.join(path.posix.dirname(from), spec) : spec;
-    for (const ext of ['', '.ts', '.tsx', '.js', '.cjs', '.mjs', '.json', '/index.ts', '/index.tsx', '/index.js'])
-      if (files.has(path.posix.normalize(base + ext))) return path.posix.normalize(base + ext);
+    // Tests also build source paths from a src-relative string, e.g. src('app/[brandSlug]/club/portal-frame').
+    const roots = (/^[.@]/.test(spec) ? [base] : [base, `src/${base}`]).map(r => path.posix.normalize(r).replace(/\/$/, ''));
+    for (const r of roots)
+      for (const ext of ['', '.ts', '.tsx', '.js', '.cjs', '.mjs', '.json', '/index.ts', '/index.tsx', '/index.js'])
+        if (files.has(r + ext)) return [r + ext];
+    for (const r of roots) if (folder(r).length) return folder(r);
+    return [];
   };
   const direct = file => {
     if (cache.has(file)) return cache.get(file);
     const out = new Set(); cache.set(file, out);
     if (!/\.(c|m)?[jt]sx?$|\.(css|json|py|html)$/.test(file)) return out;
     let source; try { source = readFileSync(path.join(root, file), 'utf8'); } catch { return out; }
-    for (const [, spec] of source.matchAll(/['"`]([^'"`\s${}]+)['"`]/g)) {
+    const specs = [...source.matchAll(/['"`]([^'"`\s${}]+)['"`]/g)].map(m => m[1])
+      .concat([...source.matchAll(/`([^`\s$]*\/)[^`\s/]*\$\{/g)].map(m => m[1]));
+    for (const spec of specs) {
       if (!/^(@\/|\.\.?\/|[\w-]+\/)/.test(spec)) continue;
-      const hit = resolve(file, spec); if (hit) out.add(hit);
+      for (const hit of resolve(file, spec)) out.add(hit);
     }
     return out;
   };
