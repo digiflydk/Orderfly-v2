@@ -73,6 +73,8 @@
 .mc-dish-name { font-weight: 700; font-size: 15px; }
 .mc-dots { flex: 1; min-width: 8px; border-bottom: 1px dotted #b9ab8d; }
 .mc-dish-price { font-weight: 600; font-size: 14.5px; white-space: nowrap; }
+/* A menu's days and times ("Alle dage kl. 11–15"). */
+.mc-schedule { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.35; color: #8a5a12 !important; margin-top: 2px; }
 .mc-dish-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.4; color: #5e5647 !important; margin-top: 3px; }
 .mc-nav { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #111413; border-top: 1px solid #202323; }
 .mc-nav-contents { height: 48px; padding: 0 14px 0 10px; flex: none; border-radius: 10px; border: 1px solid #3a3d3b; background: #202323; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
@@ -106,6 +108,8 @@
 .mc-sheet-heading h2 { flex: 1; font-size: 24px; font-weight: 600; }
 .mc-sheet-price { font-size: 18px; font-weight: 700; color: #e8bf69; white-space: nowrap; }
 .mc-sheet-description { font-size: 14px; line-height: 1.55; color: #d6d2c8; }
+.mc-sheet-body .mc-schedule { font-size: 13.5px; color: #e8bf69 !important; margin: -6px 0 0; }
+.mc-menu-contents { list-style: none; margin: 0; padding: 12px 14px; border-radius: 10px; background: #111413; border: 1px solid #3a3d3b; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.45; color: #d6d2c8; overflow-wrap: anywhere; }
 .mc-badge { display: inline-flex; height: 30px; padding: 0 12px; border-radius: 15px; background: #23352a; color: #a6dbb5; font-size: 12.5px; font-weight: 600; align-items: center; }
 .mc-allergens { border-radius: 10px; background: #111413; border: 1px solid #3a3d3b; padding: 12px 14px; }
 .mc-allergens h3 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #a9a59c; }

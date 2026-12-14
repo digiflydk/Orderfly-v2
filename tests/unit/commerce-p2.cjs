@@ -57,6 +57,11 @@ test('combo menu and restored cart share Copenhagen schedule and fulfillment eli
  const choice={id:'d',cartItemId:'one',itemType:'combo',quantity:1,toppings:[],comboSelections:[]};
  assert.equal(restoreCartItems([choice],catalog,{...scope,deliveryType:'delivery',now}).removed,0);
  assert.equal(restoreCartItems([choice],catalog,{...scope,now}).removed,1);
+ // A restaurant-only menu is never offered or restored online, whatever its order types.
+ const dineIn={...combo,dineInOnly:true};
+ assert.equal(comboEligible(dineIn,{...scope,deliveryType:'delivery',now}),false);
+ assert.equal(comboEligible(dineIn,{brandId:'b',locationId:'l',now}),false);
+ assert.equal(restoreCartItems([choice],{...catalog,combos:[dineIn]},{...scope,deliveryType:'delivery',now}).removed,1);
 });
 test('rendered combos require every configured product to be available in the scoped menu',()=>{
  const combo={productGroups:[{productIds:['p','side']}]};

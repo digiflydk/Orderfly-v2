@@ -38,6 +38,7 @@ function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3
  });
  const db={
   doc:ref,
+  getAll:async(...refs)=>Promise.all(refs.map(r=>r.get())),
   collection:name=>({doc:id=>ref(`${name}/${id}`),...query(name)}),
   runTransaction:async fn=>{const staged=[];const result=await fn({get:r=>r.get(),set:(r,data)=>staged.push(['set',r.path,data])});
    for(const [kind,path,data] of staged){writes.push([kind,path,data]);store.set(path,kind==='set'?data:{...store.get(path),...data});}return result;},
@@ -63,6 +64,21 @@ function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3
  return {admin,store,writes,translator:()=>translator};
 }
 const card=(productIds,extra={})=>({published:true,coverProductId:null,sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds}],...extra});
+// Combo Deals (comboMenus) and a combo-only component, added per test so the base catalogue stays as it is.
+const combo=(extra={})=>({brandId:'b1',locationIds:['l1'],comboName:'Pizzamenu',description:'Pizza og sodavand',pickupPrice:149,deliveryPrice:194,isActive:true,activeDays:[],activeTimeSlots:[],
+ productGroups:[{id:'g1',groupName:'Vælg pizza',productIds:['p1','k1']},{id:'g2',groupName:'Vælg sodavand',productIds:['p2']}],...extra});
+function withCombos(f){
+ f.store.set('products/k1',{brandId:'b1',productName:'Hawaii',price:105,isActive:true,comboOnly:true,locationIds:['l1'],categoryId:'pizza'});
+ f.store.set('products/fk',{brandId:'b2',productName:'Fremmed komponent',price:1,isActive:true});
+ for(const [id,data] of Object.entries({
+  m1:combo({imageUrl:'https://img/m1.jpg'}),
+  m2:combo({comboName:'Frokostmenu',pickupPrice:89,endDate:{toDate:()=>new Date('2020-01-01T00:00:00Z')}}),
+  m3:combo({comboName:'Østerbro-menu',locationIds:['l3']}),
+  m4:combo({comboName:'Alle afdelinger',locationIds:[]}),
+  mx:combo({brandId:'b2',comboName:'Fremmed menu',productGroups:[{id:'g',groupName:'Fremmed',productIds:['fk']}]}),
+ }))f.store.set(`comboMenus/${id}`,data);
+ return f;
+}
 const save=(f,input)=>f.admin.saveMenuCard({brandId:'b1',locationId:'l1',revision:0,card:card(['p1']),...input});
 const rejectsWith=(promise,code)=>assert.rejects(promise,error=>error.code===code);
 
@@ -100,6 +116,47 @@ test('every product and the cover must exist, belong to the brand and be sold at
  assert.deepEqual(f.writes.map(([kind,path])=>[kind,path]),[['set','brands/b1/menuCards/l1']]);
 });
 
+test('the editor offers the brand\'s menus that name the location, with pickup price, image and visibility',async()=>{
+ const f=withCombos(fixture());
+ f.store.set('comboMenus/m5',combo({comboName:'Udsolgt menu',productGroups:[{id:'g',groupName:'Vælg',productIds:['missing']}]}));
+ const editor=await f.admin.readMenuCardEditor({brandId:'b1',locationId:'l1'});
+ assert.deepEqual(editor.combos,[
+  {id:'m2',name:'Frokostmenu',price:89,imageUrl:null,visible:false},
+  {id:'m1',name:'Pizzamenu',price:149,imageUrl:'https://img/m1.jpg',visible:true},
+  {id:'m5',name:'Udsolgt menu',price:149,imageUrl:null,visible:false},
+ ],'other brands, other locations and menus without an explicit location are not offered; an expired menu and a menu with a dish not sold here are not visible');
+});
+
+test('every menu and a menu cover must exist, belong to the brand and name the location; a menu stands once on the card',async()=>{
+ const f=withCombos(fixture());
+ const menus=(comboIds,extra={})=>({...card(['p1'],extra),sections:[{id:'menuer',title:{da:'Menuer'},productIds:['p1'],comboIds}]});
+ for(const value of [menus(['mx']),menus(['m3']),menus(['m4']),menus(['missing']),menus([],{coverComboId:'mx'})])
+  await rejectsWith(save(f,{card:value}),'invalid_combo');
+ await assert.rejects(save(f,{card:menus(['mx'])}),error=>error.message==='En valgt menu findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
+ for(const value of [
+  {...card(['p1']),sections:[{id:'a',title:{da:'A'},productIds:[],comboIds:['m1']},{id:'b',title:{da:'B'},productIds:[],comboIds:['m1']}]},
+  menus(['m1','m1']),
+  menus(['m1'],{coverProductId:'p1',coverComboId:'m1'}),
+ ])await rejectsWith(save(f,{card:value}),'invalid_input');
+ assert.equal(f.writes.length,0,'nothing is saved');
+ // An expired menu may stay on the stored card (it is hidden for guests).
+ const saved=await save(f,{card:menus(['m1','m2'],{coverComboId:'m1'})});
+ assert.deepEqual([saved.coverComboId,saved.sections[0].comboIds],['m1',['m1','m2']]);
+ assert.deepEqual(f.store.get('brands/b1/menuCards/l1').sections[0].comboIds,['m1','m2']);
+ const editor=await f.admin.readMenuCardEditor({brandId:'b1',locationId:'l1'});
+ assert.deepEqual([editor.card.coverComboId,editor.card.sections[0].comboIds],['m1',['m1','m2']]);
+});
+
+test('saving a card with menus never translates them: no AI call and only the card is written',async()=>{
+ const f=withCombos(fixture());
+ const value={...card([]),sections:[{id:'menuer',title:{da:'Menuer'},productIds:[],comboIds:['m1']}]};
+ const result=await save(f,{card:value});
+ assert.equal('translated' in result,false);
+ assert.equal(f.translator(),0);
+ assert.deepEqual(f.writes.map(([kind,path])=>[kind,path]),[['set','brands/b1/menuCards/l1']]);
+ assert.equal(f.store.has('brands/b1/menuCardTranslations/l1'),false);
+});
+
 test('an inactive location cannot be read or saved',async()=>{
  const f=fixture();
  await rejectsWith(f.admin.readMenuCardEditor({brandId:'b1',locationId:'l2'}),'location_inactive');
@@ -110,7 +167,7 @@ test('an inactive location cannot be read or saved',async()=>{
 test('saving stores ownership and audit fields and detects a concurrent save',async()=>{
  const f=fixture();
  assert.equal((await save(f)).revision,1);
- assert.deepEqual(f.store.get('brands/b1/menuCards/l1'),{...card(['p1']),brandId:'b1',locationId:'l1',revision:1,updatedAt:'SERVER_TIME',updatedBy:'actor-1'});
+ assert.deepEqual(f.store.get('brands/b1/menuCards/l1'),{published:true,coverProductId:null,coverComboId:null,sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['p1'],comboIds:[]}],brandId:'b1',locationId:'l1',revision:1,updatedAt:'SERVER_TIME',updatedBy:'actor-1'});
  const stale=save(f,{card:card(['p2'])});
  await assert.rejects(stale,error=>error.code==='conflict'&&error.status===409&&/ændret af en anden/.test(error.message));
  assert.deepEqual(f.store.get('brands/b1/menuCards/l1').sections[0].productIds,['p1']);
@@ -132,11 +189,11 @@ test('saving never translates: no AI call, and the stored English is left as Wor
 
 test('the dashboard lists every viewable active location with its card status and dish count',async()=>{
  const f=fixture();
- f.store.set('brands/b1/menuCards/l1',{brandId:'b1',locationId:'l1',published:true,coverProductId:null,sections:[{id:'a',title:{da:'A'},productIds:['p1','p2']},{id:'b',title:{da:'B'},productIds:['p3']}],revision:2,updatedAt:{toDate:()=>new Date('2026-12-14T10:00:00Z')}});
+ f.store.set('brands/b1/menuCards/l1',{brandId:'b1',locationId:'l1',published:true,coverProductId:null,sections:[{id:'a',title:{da:'A'},productIds:['p1','p2']},{id:'b',title:{da:'B'},productIds:['p3'],comboIds:['m1']}],revision:2,updatedAt:{toDate:()=>new Date('2026-12-14T10:00:00Z')}});
  f.store.set('brands/b1/menuCards/l3',{brandId:'b1',locationId:'l3',published:false,coverProductId:null,sections:[],revision:1});
  f.store.set('locations/l4',{brandId:'b1',name:'Ny',slug:'ny',isActive:true});
  assert.deepEqual(await f.admin.readMenuCardOverview(),[
-  {brandId:'b1',brandName:'Esmeralda',locationId:'l1',locationName:'Amager',status:'published',dishes:3,updatedAt:'2026-12-14T10:00:00.000Z'},
+  {brandId:'b1',brandName:'Esmeralda',locationId:'l1',locationName:'Amager',status:'published',dishes:4,updatedAt:'2026-12-14T10:00:00.000Z'},
   {brandId:'b1',brandName:'Esmeralda',locationId:'l3',locationName:'Østerbro',status:'draft',dishes:0,updatedAt:null},
  ],'inactive locations and locations outside the grant are not listed');
  assert.equal(f.writes.length,0);

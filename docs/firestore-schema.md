@@ -45,8 +45,8 @@ The global catalog of all menu items across all brands.
 | `price` | number | ✅ | Base price for pickup |
 | `priceDelivery` | number | | Optional delivery-specific price |
 | `priceMenuCard` | number | | Optional dine-in price shown only on the QR menu card; absent = `price`. Never used for ordering or checkout |
-| `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the automatic translation (`menuCardTranslations`), else the Danish name |
-| `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the automatic translation (`menuCardTranslations`), else the Danish description |
+| `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish name |
+| `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |
 | `toppingGroupIds`| string[] | | Reference to `topping_groups` |
 | `allergenIds` | string[] | | Reference to `allergens` |
@@ -62,31 +62,32 @@ Global allergen list shared by all brands (edited by platform superusers).
 | `allergenName` | string | ✅ | Danish name |
 | `icon` | string | | Icon name |
 | `isActive` | boolean | ✅ | Inactive allergens are hidden from the public API |
-| `translations.en.allergenName` | string ≤ 60 | | English name for the QR menu card; absent = Danish name |
+| `translations.en.allergenName` | string ≤ 60 | | English name for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish name |
 
 ---
 
 ## Collection: `brands/{brandId}/menuCards` (QR-menukort)
-One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-card/schema.ts`). Server-only like every collection; written by `/superadmin/menu-cards` (`src/lib/menu-card/admin.ts`) and read by the public page `/menukort/{location}`. It stores product IDs only, never copies of names, prices or images. No index is needed (direct document read).
+One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-card/schema.ts`). Server-only like every collection; written by `/superadmin/menu-cards` (`src/lib/menu-card/admin.ts`) and read by the public page `/menukort/{location}`. It stores product and menu (Combo Deal) IDs only, never copies of names, prices or images. No index is needed (direct document read).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path; the location is an active location of the brand when saved |
 | `published` | boolean | ✅ | Unpublished = the public page is 404 (except the admin preview) |
 | `coverProductId` | string \| null | ✅ | Dish on the cover |
-| `sections` | `{id, title: {da, en?}, productIds[]}`[] | ✅ | At most 30 sections of 60 products; a product appears once on the card. Every ID was a product of the brand sold at the location when saved |
+| `coverComboId` | string \| null | | Menu (`comboMenus`) on the cover instead of a dish; at most one of the two is set. Absent on cards saved before 1.11.0 (= null) |
+| `sections` | `{id, title: {da, en?}, productIds[], comboIds[]}`[] | ✅ | At most 30 sections of 60 products and 30 menus; a product and a menu appear once on the card. Every product ID was a product of the brand sold at the location when saved; every `comboIds` entry was a `comboMenus` document of the brand whose `locationIds` contains the location. `comboIds` is absent on cards saved before 1.11.0 (= none) |
 | `revision` | number | ✅ | Counts up on every save; a save with an older revision is rejected (two editors cannot overwrite each other) |
 | `updatedAt`, `updatedBy` | timestamp, string | ✅ | Server time and the actor ID of the last save |
 
 The menu-card module never writes products. Person-written English lives on the products' and allergens' `translations.en` fields (product sheet, allergen sheet).
 
 ## Collection: `brands/{brandId}/menuCardTranslations` (QR-menukort, English released by Work)
-One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written only by reviewed migrations in a release (owner decision 2026-12-14, 1.10.2), never by the app. Read uncached by the public page.
+One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written only by reviewed migrations in a release (owner decision 2026-12-14, 1.11.1), never by the app, which never calls AI for the menu card. Read uncached by the public page.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path |
-| `entries` | `{da, en}`[] | | English for Danish texts on the card (category title `title.da`, dish `productName`, trimmed `description`, allergen `allergenName`), keyed by the exact Danish text. Person-written English on the product, section or allergen wins; a Danish text without an entry is shown in Danish |
+| `entries` | `{da, en}`[] | | English for Danish texts on the card, keyed by the exact Danish text: category title `title.da`, dish `productName`, trimmed `description`, allergen `allergenName`, menu `comboName`, trimmed menu `description`, trimmed group `groupName` and the `productName` of the menus' dishes. Person-written English on the product, section or allergen wins; a Danish text without an entry is shown in Danish |
 
 ---
 
@@ -233,8 +234,8 @@ Defines automatic discounts (e.g., "2-for-1 Tuesdays").
 
 ---
 
-## Collection: `combos`
-Defines combo meal deals.
+## Collection: `comboMenus`
+Defines combo meal deals (Combo Deals).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -243,6 +244,8 @@ Defines combo meal deals.
 | `comboName` | string | ✅ | |
 | `pickupPrice`| number | ✅ | |
 | `productGroups`| array | ✅ | Defines the structure of the combo |
+| `orderTypes` | (`pickup` \| `delivery`)[] | ✅ | Online fulfillment types; ignored when `dineInOnly` is true |
+| `dineInOnly` | boolean | | "Kun i restauranten": shown on the QR menu card only, never offered or accepted online (storefront, cart restore, checkout). Absent = false |
 
 ---
 

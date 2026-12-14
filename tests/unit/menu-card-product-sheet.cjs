@@ -30,6 +30,19 @@ test('emptying the menu card price removes it and keeps the ordering prices',asy
  assert.equal(Object.hasOwn(saved,'priceMenuCard'),false);assert.equal(saved.price,50);assert.equal(saved.priceDelivery,60);
 });
 
+test('"Kun i menuer" stores comboOnly on create and edit; an edit without the field keeps it',async()=>{
+ const f=fixture();
+ const created=await f.actions.createOrUpdateProduct(null,form({comboOnly:'true'}));
+ assert.equal(created.ok,true,JSON.stringify(created));
+ assert.equal(f.records.get('products/'+created.id).comboOnly,true);
+ let result=await f.actions.createOrUpdateProduct(null,edit({comboOnly:'true'}));
+ assert.equal(result.ok,true,JSON.stringify(result));assert.equal(f.records.get('products/hellerup').comboOnly,true);
+ result=await f.actions.createOrUpdateProduct(null,edit({}));
+ assert.equal(result.ok,true,JSON.stringify(result));assert.equal(f.records.get('products/hellerup').comboOnly,true);
+ result=await f.actions.createOrUpdateProduct(null,edit({comboOnly:'false'}));
+ assert.equal(result.ok,true,JSON.stringify(result));assert.equal(f.records.get('products/hellerup').comboOnly,false);
+});
+
 test('the menu card price never reaches the ordering menu projection',()=>{
  const {menuProduct}=loadTs('src/lib/server/menu-products.ts',{'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>{throw Error('no db');}}});
  assert.equal(Object.hasOwn(menuProduct({id:'p',productName:'x',price:50,priceMenuCard:70}),'priceMenuCard'),false);

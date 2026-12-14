@@ -55,6 +55,7 @@ const comboMenuSchema = z.object({
     tags: z.array(z.enum(['Popular', 'Recommended', 'Campaign'])).optional().default([]),
     isTestData: z.boolean().optional(),
     storefrontVersions: z.array(z.enum(['v1', 'v2'])).min(1).optional(),
+    dineInOnly: z.boolean().optional(),
     upgradeProductIds: z.array(z.string()).max(30).default([]),
     productGroups: z.array(productGroupSchema).min(1, 'At least one product group must be configured.'),
 }).refine(data => data.pickupPrice !== undefined || data.deliveryPrice !== undefined, {
@@ -109,6 +110,7 @@ export async function createOrUpdateCombo(
       activeDays: formData.getAll('activeDays'),
       tags: formData.getAll('tags'),
       storefrontVersions: formData.has('storefrontVersions') ? formData.getAll('storefrontVersions') : undefined,
+      dineInOnly: formData.has('dineInOnly') ? ['true','on'].includes(String(formData.get('dineInOnly'))) : undefined,
       upgradeProductIds: formData.getAll('upgradeProductIds'),
     };
 

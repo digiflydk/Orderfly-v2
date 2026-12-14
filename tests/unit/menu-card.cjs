@@ -1,14 +1,14 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {menuCardInputSchema,productTranslationSchema,menuCardProductIds}=loadTs('src/lib/menu-card/schema.ts');
-const {buildMenuCardView,menuCardPrice,menuCardProductVisible}=loadTs('src/lib/menu-card/pages.ts');
+const {menuCardInputSchema,productTranslationSchema,menuCardProductIds,menuCardComboIds}=loadTs('src/lib/menu-card/schema.ts');
+const {buildMenuCardView,menuCardPrice,menuCardProductVisible,menuCardComboVisible}=loadTs('src/lib/menu-card/pages.ts');
 const {RESERVED_LOCATION_SLUGS,locationSlugError}=loadTs('src/lib/brand-subdomain.ts');
 
 const brand='b1', loc='l1';
 const product=(id,extra={})=>({id,brandId:brand,categoryId:'c',productName:`Ret ${id}`,description:`Beskrivelse ${id}`,price:100,isActive:true,locationIds:[loc],...extra});
-const card=(sections,extra={})=>({brandId:brand,locationId:loc,published:true,coverProductId:null,sections,...extra});
-const section=(id,productIds,title={da:id})=>({id,title,productIds});
+const card=(sections,extra={})=>({brandId:brand,locationId:loc,published:true,coverProductId:null,coverComboId:null,sections,...extra});
+const section=(id,productIds,title={da:id},comboIds=[])=>({id,title,productIds,comboIds});
 
 test('menu card price falls back to the pickup price and never reads the delivery price',()=>{
  assert.equal(menuCardPrice({price:89}),89);
@@ -23,6 +23,16 @@ test('only active, own-brand, own-location, non-test, non-combo products are vis
  assert.equal(menuCardProductVisible(product('a',{locationIds:[]}),c),true);
  for(const extra of [{isActive:false},{brandId:'other'},{locationIds:['l2']},{comboOnly:true},{isTestData:true}])
   assert.equal(menuCardProductVisible(product('a',extra),c),false,JSON.stringify(extra));
+});
+
+test('a menu is shown regardless of weekday and time, but only when active, own brand, named location, not test data and within its dates',()=>{
+ const combo=(extra={})=>({id:'m',brandId:brand,locationIds:[loc],comboName:'Menu',isActive:true,activeDays:['monday'],activeTimeSlots:[{start:'11:00',end:'15:00'}],productGroups:[],...extra});
+ const sundayNight=new Date('2026-12-13T22:30:00Z'),c=card([]);
+ assert.equal(menuCardComboVisible(combo(),c,sundayNight),true,'a Monday lunch menu is shown on Sunday night');
+ assert.equal(menuCardComboVisible(combo({startDate:'2026-12-01T00:00:00Z',endDate:{toDate:()=>new Date('2026-12-31T22:59:59Z')}}),c,sundayNight),true);
+ assert.equal(menuCardComboVisible(combo({dineInOnly:true,orderTypes:['pickup']}),c,sundayNight),true,'a restaurant-only menu is shown on the card');
+ for(const extra of [{isActive:false},{brandId:'other'},{locationIds:['l2']},{locationIds:[]},{isTestData:true},{endDate:'2026-12-01T00:00:00Z'},{startDate:'2027-01-01T00:00:00Z'}])
+  assert.equal(menuCardComboVisible(combo(extra),c,sundayNight),false,JSON.stringify(extra));
 });
 
 test('hidden or deleted products are skipped and empty sections disappear',()=>{
@@ -95,6 +105,9 @@ test('card input is strict, bounded and rejects duplicates',()=>{
  const ok={published:true,coverProductId:null,sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['a','b']}]};
  assert.equal(menuCardInputSchema.safeParse(ok).success,true);
  assert.deepEqual(menuCardProductIds({...ok,coverProductId:'c'}).sort(),['a','b','c']);
+ const parsed=menuCardInputSchema.parse(ok);
+ assert.deepEqual([parsed.coverComboId,parsed.sections[0].comboIds],[null,[]],'cards saved before menus existed parse with no menus');
+ assert.deepEqual(menuCardComboIds({coverComboId:'c',sections:[{comboIds:['a','b']},{comboIds:['c']}]}).sort(),['a','b','c']);
  for(const bad of [
   {...ok,extra:1},
   {...ok,sections:[{...ok.sections[0],title:{da:''}}]},
@@ -103,6 +116,9 @@ test('card input is strict, bounded and rejects duplicates',()=>{
   {...ok,sections:[{...ok.sections[0],productIds:['../x']}]},
   {...ok,sections:Array.from({length:31},(_,i)=>({id:`s${i}`,title:{da:'x'},productIds:[]}))},
   {...ok,sections:[{...ok.sections[0],productIds:Array.from({length:61},(_,i)=>`p${i}`)}]},
+  {...ok,sections:[{...ok.sections[0],comboIds:Array.from({length:31},(_,i)=>`m${i}`)}]},
+  {...ok,sections:[{...ok.sections[0],comboIds:['m','m']}]},
+  {...ok,coverProductId:'a',coverComboId:'m'},
  ]) assert.equal(menuCardInputSchema.safeParse(bad).success,false,JSON.stringify(bad).slice(0,80));
  assert.equal(productTranslationSchema.safeParse({productName:'',description:''}).success,true);
  assert.equal(productTranslationSchema.safeParse({productName:'x'.repeat(121),description:''}).success,false);

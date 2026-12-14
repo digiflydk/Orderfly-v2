@@ -158,6 +158,7 @@ const baseFields = {
   toppingGroupConditions: toppingConditionsSchema,
   toppingOverrides: toppingOverridesSchema.default({}),
   isTestData: z.preprocess(asBool,z.boolean()).optional(),
+  comboOnly: z.preprocess(asBool,z.boolean()).optional(),
   imageUrl: z.any().optional(),
 };
 
@@ -390,6 +391,7 @@ export function ProductFormPage({
           isActive:
             product.isActive ?? false,
           isTestData: product.isTestData || false,
+          comboOnly: product.comboOnly === true,
           isFeatured:
             product.isFeatured ?? false,
           isNew: product.isNew ?? false,
@@ -421,6 +423,7 @@ export function ProductFormPage({
           enDescription: '',
           isActive: true,
           isTestData: false,
+          comboOnly: false,
           isFeatured: false,
           isNew: false,
           isPopular: false,
@@ -1176,6 +1179,7 @@ export function ProductFormPage({
 
                 <CardContent className="space-y-4">
                   <FormField control={form.control} name="isTestData" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><input type="hidden" name="isTestData" value={field.value === true ? 'true' : 'false'} /><Switch checked={field.value===true} onCheckedChange={field.onChange} /><span>Testdata: skjul i menuen og afvis i checkout</span></label>} />
+                  <FormField control={form.control} name="comboOnly" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><Switch checked={field.value===true} onCheckedChange={field.onChange} aria-label="Kun i menuer" /><span><span className="block font-medium">Kun i menuer</span><span className="block text-sm text-muted-foreground">Retten vises ikke i webshoppen eller på QR-menukortet og kan kun vælges i menuer (Combo Deals).</span></span></label>} />
                   <FormField
                     control={form.control}
                     name="locationIds"

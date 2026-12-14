@@ -148,6 +148,20 @@ test('menu card price and English text are suggested, saved on approval and clea
  saved=f.records.get('products/'+lastId);assert.equal(Object.hasOwn(saved,'priceMenuCard'),false);assert.equal(Object.hasOwn(saved,'translations'),false);assert.equal(saved.priceDelivery,20);
 });
 
+test('"Kun i menuer" hides a product from the webshop and is saved, reloaded and cleared',async t=>{
+ const page=await setup(t);
+ const toggle=page.getByRole('switch',{name:'Kun i menuer'});
+ assert.equal(await toggle.getAttribute('aria-checked'),'false');
+ await toggle.click();
+ await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.equal(f.records.get('products/'+lastId).comboOnly,true);
+ await page.goto(origin+'/superadmin/products/edit/'+lastId);
+ assert.equal(await page.getByRole('switch',{name:'Kun i menuer'}).getAttribute('aria-checked'),'true');
+ await page.getByRole('switch',{name:'Kun i menuer'}).click();
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.equal(f.records.get('products/'+lastId).comboOnly,false);
+});
+
 test('editing can move a product to another brand and reload its valid selections',async t=>{
  const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');
  await page.getByLabel('QA Sauce',{exact:true}).check();

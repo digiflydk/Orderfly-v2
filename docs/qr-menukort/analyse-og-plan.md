@@ -134,7 +134,7 @@ Sider dannes automatisk:
 ### C3. Produktarket (rettighed: `orderfly.catalog:edit`, som i dag)
 
 - Nyt felt **"Pris på menukort"** under prisfelterne. Tomt felt fjerner værdien, efter samme mønster som leveringsprisen.
-- Ny sektion **"Engelsk"** med navn og beskrivelse og knappen **"Foreslå oversættelse"**. Den kalder Gemini og udfylder felterne som forslag. Først når man gemmer, er teksten godkendt. *Ændret 2026-12-14 (1.10.0): ejeren besluttede, at oversættelse ikke er en manuel proces, og menukortet blev oversat automatisk af Gemini. Ændret igen 2026-12-14 (1.10.2): menukortet kalder ikke AI; Work oversætter kortets tekster og gemmer dem via gennemgåede migrationer i releases, uden AI-omkostning (`admin.md`, "Mangler og oversættelser"). Produktarkets felter vinder over den gemte tekst, og forslagsknappen bruger stadig Gemini.*
+- Ny sektion **"Engelsk"** med navn og beskrivelse og knappen **"Foreslå oversættelse"**. Den kalder Gemini og udfylder felterne som forslag. Først når man gemmer, er teksten godkendt. *Ændret 2026-12-14 (1.10.0): ejeren besluttede, at oversættelse ikke er en manuel proces, og menukortet blev oversat automatisk af Gemini. Ændret igen 2026-12-14 (1.11.1): menukortet kalder ikke AI; Work oversætter kortets tekster og gemmer dem via gennemgåede migrationer i releases, uden AI-omkostning (`admin.md`, "Mangler og oversættelser"). Produktarkets felter vinder over den gemte tekst, og forslagsknappen bruger stadig Gemini.*
 - Allergen-arket får feltet "Engelsk navn".
 
 ### C4. Admin-modulet "QR-menukort" (`/superadmin/menu-cards`)

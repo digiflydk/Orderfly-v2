@@ -8,8 +8,9 @@ import { getPublicAllergens } from '@/lib/server/public-allergens';
 import { requireOrderflyAccess } from '@/lib/access/orderfly-session';
 import { AuthorityError } from '@/lib/access/authority';
 import { storefrontV2Enabled } from '@/lib/esmeralda-v2-host';
-import { MENU_CARD_LANGUAGES, menuCardInputSchema, menuCardPath, type MenuCard, type MenuCardLanguage } from './schema';
-import { buildMenuCardView, type MenuCardProduct, type MenuCardView } from './pages';
+import { MENU_CARD_LANGUAGES, menuCardPath, parseStoredMenuCard, type MenuCard, type MenuCardLanguage } from './schema';
+import { storefrontRows } from '@/lib/storefront-cache';
+import { buildMenuCardView, type MenuCardCombo, type MenuCardProduct, type MenuCardView } from './pages';
 import { readMenuCardTranslations } from './translations';
 
 export type PublicMenuCard = {
@@ -24,13 +25,13 @@ export type PublicMenuCard = {
 async function readMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
   const data = (await getAdminDb().doc(menuCardPath(brandId, locationId)).get()).data();
   if (!data || data.brandId !== brandId || data.locationId !== locationId) return null;
-  const parsed = menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, sections: data.sections });
+  const parsed = parseStoredMenuCard(data);
   return parsed.success ? { ...parsed.data, brandId, locationId } : null;
 }
 const cachedMenuCard = unstable_cache(readMenuCard, ['menu-card-public-v1'], { revalidate: 60, tags: ['storefront'] });
 
 /** Uncached card for an authorized preview; null when the viewer may not see unpublished cards. */
-async function previewMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
+async function previewMenuCard(brandId: string, locationId: string) {
   try {
     await requireOrderflyAccess(brandId, [locationId], 'orderfly.menu_cards:view');
   } catch (error) {
@@ -52,10 +53,14 @@ export async function loadPublicMenuCard(brandSlug: string, locationSlug: string
   if (!card || !(card.published || draft)) notFound();
   // The stored English is read uncached on every visit (one document): a cache refreshed in the background is cut off
   // on App Hosting once the response is sent, so guests kept seeing Danish after English was stored.
-  const [menu, allergens, auto] = await Promise.all([getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens(), readMenuCardTranslations(brand.id, location.id)]);
+  const [menu, allergens, auto, combos] = await Promise.all([
+    getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens(), readMenuCardTranslations(brand.id, location.id),
+    // Active, non-test menus of this brand offered at this location: the storefront's cached read.
+    storefrontRows('comboMenus', brand.id, location.id) as Promise<MenuCardCombo[]>,
+  ]);
   const products = Object.values(menu.productsByCategory).flat() as unknown as MenuCardProduct[];
-  const isV2 = storefrontV2Enabled(brand);
-  const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, { isV2, auto })])) as PublicMenuCard['views'];
+  const view = { isV2: storefrontV2Enabled(brand), auto, combos, openingHours: location.openingHours };
+  const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, view)])) as PublicMenuCard['views'];
   if (!views.da.sections.length) notFound();
   return { brandName: brand.name, locationName: location.name, preview: !card.published, views };
 }

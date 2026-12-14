@@ -17,22 +17,34 @@ const products=[
  product('Salat uden foto',{imageUrl:undefined,description:'Hjertesalat, parmesan og croutons.',translations:{en:{productName:'Salad without photo'}}}),
  product('Cola',{description:'',price:0}),product('Fanta',{description:'',price:30}),product('Kildevand',{description:'',price:25,imageUrl:undefined}),
 ];
-const card={brandId,locationId,published:true,coverProductId:pizzaSource.id,sections:[
- {id:'pizza',title:{da:'Pizza',en:'Pizzas'},productIds:products.slice(0,11).map(p=>p.id)},
- {id:'salat',title:{da:'Salater',en:'Salads'},productIds:['Salat uden foto']},
- {id:'drikke',title:{da:'Drikkevarer',en:'Drinks'},productIds:['Cola','Fanta','Kildevand']},
+const card={brandId,locationId,published:true,coverProductId:pizzaSource.id,coverComboId:null,sections:[
+ {id:'pizza',title:{da:'Pizza',en:'Pizzas'},productIds:products.slice(0,11).map(p=>p.id),comboIds:[]},
+ {id:'salat',title:{da:'Salater',en:'Salads'},productIds:['Salat uden foto'],comboIds:[]},
+ {id:'drikke',title:{da:'Drikkevarer',en:'Drinks'},productIds:['Cola','Fanta','Kildevand'],comboIds:[]},
 ]};
 const allergens=[{id:'gluten',allergenName:'Gluten',isActive:true,translations:{en:{allergenName:'Gluten (wheat)'}}}];
-const viewsFor=(list,isV2)=>Object.fromEntries(['da','en'].map(language=>[language,buildMenuCardView(card,list,allergens,language,{isV2})]));
+const viewsFor=(list,isV2,options={},value=card)=>Object.fromEntries(['da','en'].map(language=>[language,buildMenuCardView(value,list,allergens,language,{isV2,...options})]));
 // The photo variant: a brand without cutouts whose cover dish has an ordinary photo.
 const views=viewsFor(products,true),photoViews=viewsFor(products.map((p,i)=>i?p:{...p,imageUrl:'/image.svg'}),false);
+// The menu variant: a "Menuer" category with two Combo Deals, one of them on the cover, and a combo-only component.
+const week=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+const component=product('Calzone med skinke, champignon og ekstra ost',{comboOnly:true,translations:{en:{productName:'Calzone with ham, mushrooms and extra cheese'}}});
+const pizzaIds=products.slice(0,6).map(p=>p.id).concat(component.id);
+const combos=[
+ {id:'m1',brandId,locationIds:[locationId],comboName:'Weekendmenu for to',description:'To pizzaer og to sodavand.',pickupPrice:249,imageUrl:'/image.svg',isActive:true,activeDays:['friday','saturday','sunday'],activeTimeSlots:[{start:'15:00',end:'22:00'}],
+  productGroups:[{id:'g1',groupName:'Vælg 2 pizzaer',productIds:pizzaIds},{id:'g2',groupName:'Vælg 2 sodavand',productIds:['Cola','Fanta']}]},
+ {id:'m2',brandId,locationIds:[locationId],comboName:'Frokostmenu',pickupPrice:89,isActive:true,activeDays:week,activeTimeSlots:[{start:'11:00',end:'15:00'}],
+  productGroups:[{id:'g',groupName:'Vælg salat',productIds:['Salat uden foto']}]},
+];
+const menuCard={...card,coverProductId:null,coverComboId:'m1',sections:[{id:'menuer',title:{da:'Menuer',en:'Menus'},productIds:[],comboIds:['m1','m2']},...card.sections]};
+const comboViews=viewsFor([...products,component],true,{combos,openingHours:Object.fromEntries(week.map(day=>[day,{isOpen:true,open:'11:00',close:'22:00'}]))},menuCard);
 function file(name,code){const p=path.join(dir,name+'.js');fs.writeFileSync(p,code);return p;}
 before(async()=>{
  dir=fs.mkdtempSync(path.join(os.tmpdir(),'menu-card-browser-'));
  // The server page passes the language from ?lang= and the preview flag; the fixture mirrors that contract.
  const entry=file('entry',`import React from'react';import{createRoot}from'react-dom/client';import{MenuCardReader}from ${JSON.stringify(path.join(root,'src/components/menu-card/menu-card-reader.tsx'))};
  const q=new URLSearchParams(window.location.search);
- createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={q.has('photo')?${JSON.stringify(photoViews)}:${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
+ createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={q.has('photo')?${JSON.stringify(photoViews)}:q.has('combos')?${JSON.stringify(comboViews)}:${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
  const loader=file('loader',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
  const cssLoader=file('css-loader','module.exports=()=>"export {};";');
  await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js',publicPath:'/'},resolve:{alias:{'@':path.join(root,'src')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-browser-.*entry\.js$/,use:[loader]},{test:/\.css$/,use:[cssLoader]}]}}).run((e,s)=>e?reject(e):s.hasErrors()?reject(Error(s.toString({all:false,errors:true}))):resolve()));
@@ -170,6 +182,43 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  assert.equal(await page.locator('.mc-section[data-active]').innerText().then(t=>t.split('\n')[0]),'Drikkevarer');
  await page.getByRole('button',{name:'Tilbage'}).click();
  await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
+});
+
+for(const width of [320,390])test(`a menu shows its schedule in the list and its contents in the sheet, and can be the cover, at ${width}px`,async t=>{
+ const page=await open(t,{width,query:'?combos'});
+ assert.equal(await page.locator('.mc-cover-photo').getAttribute('src'),'/image.svg','the menu\'s photo is the cover');
+ assert.equal(await page.getByText('Esmeralda Amager · 4 kategorier').count(),1);
+ await page.getByRole('button',{name:'Åbn menukortet'}).click();
+ assert.equal(await page.locator('.mc-section').first().innerText().then(t=>t.replace(/\s+/g,' ').trim()),'Menuer 2 retter');
+ await page.getByRole('button',{name:/^Menuer/}).click();
+ await page.getByRole('heading',{level:2,name:'Menuer'}).waitFor();
+ assert.deepEqual(await page.locator('.mc-dish').evaluateAll(rows=>rows.map(r=>r.innerText.replace(/\s+/g,' ').trim())),
+  ['Weekendmenu for to 249 kr. Fre–søn fra kl. 15 To pizzaer og to sodavand.','Frokostmenu 89 kr. Alle dage kl. 11–15']);
+ assert.equal(await noOverflow(page),true);assert.equal(await orderingControls(page),0);
+ assert.deepEqual(await smallTargets(page),[]);
+ await page.screenshot({path:path.join(dir,`menus-${width}.png`)});
+ await page.locator('.mc-dish').first().click();
+ const dialog=page.getByRole('dialog',{name:'Weekendmenu for to'});await dialog.waitFor();
+ assert.equal(await dialog.getByText('249 kr.').count(),1);
+ assert.equal(await dialog.getByText('Fre–søn fra kl. 15').count(),1);
+ const contents=dialog.getByRole('list',{name:'Menuen indeholder'});
+ assert.deepEqual(await contents.getByRole('listitem').allInnerTexts(),[
+  `Vælg 2 pizzaer: ${[...products.slice(0,6),component].map(p=>p.productName).join(' · ')}`,
+  'Vælg 2 sodavand: Cola · Fanta',
+ ],'one line per group with every choice, combo-only components included');
+ assert.equal(await contents.evaluate(list=>[...list.children].every(li=>li.scrollWidth<=li.clientWidth&&li.getBoundingClientRect().right<=innerWidth)),true,'long lines wrap inside the sheet');
+ assert.equal(await dialog.locator('.mc-allergens').count(),0);
+ assert.deepEqual(await dialog.getByRole('button').allTextContents().then(names=>names.filter(Boolean)),['Tilbage'],'no ordering from the menu sheet');
+ assert.equal(await noOverflow(page),true);
+ await page.screenshot({path:path.join(dir,`menu-sheet-${width}.png`)});
+ await dialog.getByRole('button',{name:'Tilbage'}).click();
+ await page.getByRole('button',{name:'Kategorier'}).click();
+ await page.getByRole('button',{name:'Skift sprog til engelsk'}).click();
+ await page.getByRole('button',{name:/^Menus/}).click();
+ await page.locator('.mc-dish').first().click();
+ const english=page.getByRole('dialog');
+ assert.equal(await english.getByText('Fri–Sun from 15:00').count(),1);
+ assert.match((await english.getByRole('list',{name:'The menu includes'}).getByRole('listitem').allInnerTexts())[0],/· Calzone with ham, mushrooms and extra cheese$/,'components use their English names');
 });
 
 test('the language toggle switches to English and back and keeps the category',async t=>{

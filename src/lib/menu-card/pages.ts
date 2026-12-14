@@ -1,21 +1,64 @@
-import type { Allergen, Product } from '@/types';
+import type { Allergen, ComboMenu, Location, Product } from '@/types';
 import { esmeraldaProductImage } from '@/lib/esmeralda-menu-images';
+import { comboEligible, comboProductsAvailable } from '@/lib/combo-eligibility';
 import type { MenuCard, MenuCardLanguage } from './schema';
+import { menuCardComboSchedule } from './presentation';
 
 /** Product fields the menu card reads. Ordering and checkout prices are never derived from this. */
 export type MenuCardProduct = Pick<Product, 'id' | 'brandId' | 'categoryId' | 'productName' | 'price' | 'isActive'>
   & Partial<Pick<Product, 'description' | 'priceMenuCard' | 'imageUrl' | 'allergenIds' | 'locationIds' | 'comboOnly' | 'isTestData' | 'translations'>>;
 
+/** Combo Deal (comboMenus) fields the menu card reads; shown as a dish. Ordering never reads this view. */
+export type MenuCardCombo = Pick<ComboMenu, 'id' | 'brandId' | 'comboName' | 'isActive' | 'productGroups'>
+  & Partial<Pick<ComboMenu, 'locationIds' | 'description' | 'pickupPrice' | 'deliveryPrice' | 'imageUrl' | 'isTestData' | 'activeDays' | 'activeTimeSlots'>>
+  & { startDate?: unknown; endDate?: unknown };
+
 export type MenuCardImage = { thumb: string; full: string; cutout: boolean };
-export type MenuCardDish = { id: string; name: string; description: string; price: number; image: MenuCardImage | null; vegetarian: boolean; allergens: string[] };
+/** A dish, or a menu (combo) with its `schedule` line and one `contents` line per product group. */
+export type MenuCardDish = {
+  id: string; name: string; description: string; price: number; image: MenuCardImage | null; vegetarian: boolean; allergens: string[];
+  schedule?: string; contents?: string[];
+};
+/** Dish ids of menus; ids on the card never contain ':' (menuCardId), so they cannot clash with product ids. */
+const MENU_CARD_COMBO_PREFIX = 'combo:';
 /** One scrolling page per category; `compact` when no dish has a description (drinks). */
 export type MenuCardSection = { id: string; title: string; compact: boolean; image: MenuCardImage | null; dishes: MenuCardDish[] };
 export type MenuCardView = { language: MenuCardLanguage; cover: MenuCardDish | null; sections: MenuCardSection[] };
 
-/** Visible on this location's card: same rules as the storefront plus no combo-only components. */
-export function menuCardProductVisible(product: MenuCardProduct, card: Pick<MenuCard, 'brandId' | 'locationId'>): boolean {
-  return product.isActive === true && product.brandId === card.brandId && product.comboOnly !== true && product.isTestData !== true
+type Scope = Pick<MenuCard, 'brandId' | 'locationId'>;
+/** Sold at this location under the storefront rules; combo-only products count (they are menu components). */
+function offered(product: MenuCardProduct, card: Scope): boolean {
+  return product.isActive === true && product.brandId === card.brandId && product.isTestData !== true
     && (!product.locationIds?.length || product.locationIds.includes(card.locationId));
+}
+
+/** Shown on this location's card: a visible menu whose every dish is sold here (combo-only components included). */
+export function menuCardComboShown(combo: MenuCardCombo, card: Scope, products: MenuCardProduct[]): boolean {
+  return menuCardComboVisible(combo, card) && comboProductsAvailable(combo, products.filter(p => offered(p, card)));
+}
+
+/** Visible on this location's card: same rules as the storefront plus no combo-only components. */
+export function menuCardProductVisible(product: MenuCardProduct, card: Scope): boolean {
+  return offered(product, card) && product.comboOnly !== true;
+}
+
+/**
+ * A menu is shown when it is active, this brand's, offered at this location (explicitly, as in the storefront),
+ * not test data and within its start and end dates. Weekdays and time slots do not hide it (owner decision
+ * 2026-12-14: shown all day); the card describes them instead (`menuCardComboSchedule`). Restaurant-only menus
+ * (dineInOnly) are shown here although they cannot be ordered online.
+ */
+export function menuCardComboVisible(combo: MenuCardCombo, card: Scope, now = new Date()): boolean {
+  return !!combo.locationIds?.includes(card.locationId)
+    && comboEligible({ ...combo, locationIds: combo.locationIds!, orderTypes: [], activeDays: [], activeTimeSlots: [], dineInOnly: false }, { brandId: card.brandId, locationId: card.locationId, now });
+}
+
+/** The menu's product groups with the components sold here; groups without any are left out. */
+function comboGroups(combo: MenuCardCombo, components: Map<string, MenuCardProduct>) {
+  return combo.productGroups.flatMap(group => {
+    const products = group.productIds.flatMap(id => components.get(id) ?? []), name = group.groupName?.trim() ?? '';
+    return name && products.length ? [{ name, products }] : [];
+  });
 }
 
 export function menuCardPrice(product: Pick<MenuCardProduct, 'price' | 'priceMenuCard'>): number {
@@ -51,26 +94,49 @@ function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: M
   };
 }
 
+/** Menus have no person-written English: their texts use the stored translation, else Danish. */
+function comboDish(combo: MenuCardCombo, language: MenuCardLanguage, components: Map<string, MenuCardProduct>, auto: MenuCardAutoTranslations, openingHours?: Location['openingHours']): MenuCardDish {
+  const text = (danish: string) => language === 'en' ? english(undefined, danish, auto) : danish;
+  const productName = (product: MenuCardProduct) => language === 'en' ? english(product.translations?.en?.productName, product.productName, auto) : product.productName;
+  return {
+    id: MENU_CARD_COMBO_PREFIX + combo.id,
+    name: text(combo.comboName),
+    description: text(combo.description?.trim() || ''),
+    // Restaurant price = pickup price (owner decision 2026-12-14).
+    price: combo.pickupPrice ?? combo.deliveryPrice ?? 0,
+    image: combo.imageUrl ? { thumb: combo.imageUrl, full: combo.imageUrl, cutout: false } : null,
+    vegetarian: false,
+    allergens: [],
+    schedule: menuCardComboSchedule(combo, language, openingHours),
+    contents: comboGroups(combo, components).map(group => `${text(group.name)}: ${group.products.map(productName).join(' · ')}`),
+  };
+}
+
 /**
- * Builds the guest view of a published card. Products the card names but that are no longer
- * visible (inactive, deleted, moved, combo-only) are skipped, not removed from the stored card.
+ * Builds the guest view of a published card. Products and menus the card names but that are no longer
+ * visible (inactive, deleted, moved, combo-only dishes, expired menus) are skipped, not removed from the stored
+ * card. A menu is also skipped when one of its components is no longer sold here, as in the storefront.
  */
 export function buildMenuCardView(
   card: MenuCard,
   products: MenuCardProduct[],
   allergenList: Allergen[],
   language: MenuCardLanguage,
-  options: { isV2: boolean; auto?: MenuCardAutoTranslations },
+  options: { isV2: boolean; auto?: MenuCardAutoTranslations; combos?: MenuCardCombo[]; openingHours?: Location['openingHours'] },
 ): MenuCardView {
   const auto = options.auto ?? {};
   const byId = new Map(products.filter(p => menuCardProductVisible(p, card)).map(p => [p.id, p]));
+  const components = new Map(products.filter(p => offered(p, card)).map(p => [p.id, p])), sold = [...components.values()];
+  const combos = new Map((options.combos ?? []).filter(c => menuCardComboShown(c, card, sold)).map(c => [c.id, c]));
   const allergens = new Map(allergenList.map(a => [a.id, a]));
+  const productDish = (id: string) => byId.has(id) ? [dish(byId.get(id)!, language, allergens, options.isV2, auto)] : [];
+  const menuDish = (id: string) => combos.has(id) ? [comboDish(combos.get(id)!, language, components, auto, options.openingHours)] : [];
   const sections = card.sections.flatMap(section => {
-    const dishes = section.productIds.flatMap(id => byId.has(id) ? [dish(byId.get(id)!, language, allergens, options.isV2, auto)] : []);
+    const dishes = [...section.productIds.flatMap(productDish), ...section.comboIds.flatMap(menuDish)];
     if (!dishes.length) return [];
     const withImage = dishes.find(d => d.image?.cutout) ?? dishes.find(d => d.image);
     return [{ id: section.id, title: language === 'en' ? english(section.title.en, section.title.da, auto) : section.title.da, compact: dishes.every(d => !d.description), image: withImage?.image ?? null, dishes }];
   });
-  const coverProduct = card.coverProductId ? byId.get(card.coverProductId) : undefined;
-  return { language, cover: coverProduct ? dish(coverProduct, language, allergens, options.isV2, auto) : null, sections };
+  const cover = card.coverProductId ? productDish(card.coverProductId) : card.coverComboId ? menuDish(card.coverComboId) : [];
+  return { language, cover: cover[0] ?? null, sections };
 }
