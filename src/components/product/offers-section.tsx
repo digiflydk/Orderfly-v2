@@ -5,6 +5,7 @@ import { useEffect, useState, useMemo } from 'react';
 import type { Brand, Category, StandardDiscount, Location, ProductForMenu } from '@/types';
 import { ProductCard, ProductCardSkeleton } from "@/components/product/product-card";
 import { useCart } from '@/context/cart-context';
+import { orderableOnline } from '@/lib/online-product';
 
 interface OffersSectionProps {
   brand: Brand;
@@ -35,7 +36,7 @@ export function OffersSection({ brand, location, activeDiscounts, allProducts, c
 
     if (productIdsInOffers.size === 0) return [];
     
-    const products = allProducts.filter(p => p.comboOnly !== true && productIdsInOffers.has(p.id));
+    const products = allProducts.filter(p => orderableOnline(p) && productIdsInOffers.has(p.id));
 
     // Keep native IDs and category scope; ProductCard applies the best item price.
     return products;

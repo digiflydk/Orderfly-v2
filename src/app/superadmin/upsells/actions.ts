@@ -19,6 +19,7 @@ import { getAdminDb, admin } from '@/lib/firebase-admin';
 import type { Upsell, Product, Category, CartItem, ProductForMenu, Brand, Location } from '@/types';
 import { z, type ZodIssue } from 'zod';
 import { redirect } from 'next/navigation';
+import { orderableOnline } from '@/lib/online-product';
 
 function toDate(value: unknown): Date | undefined {
   if (!value) return undefined;
@@ -387,7 +388,7 @@ export async function getActiveUpsellForCart({
               // Fetch full product details
               // Only return products that are currently public at this restaurant.
               // If an old offer has no valid products, continue to the next offer.
-              const products = (await readProducts(finalProductIds)).filter(product => product.comboOnly !== true);
+              const products = (await readProducts(finalProductIds)).filter(orderableOnline);
               
               if (products.length > 0) {
                   // Read only. UI telemetry records impressions when actually visible.

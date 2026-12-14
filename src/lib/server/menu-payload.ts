@@ -2,7 +2,7 @@ import 'server-only';
 import type { Category, ComboMenu, ProductForMenu, ToppingOverride } from '@/types';
 import type { MenuPayload } from '@/lib/menu-payload';
 
-const productFields = ['id', 'brandId', 'locationIds', 'categoryId', 'productName', 'description', 'price', 'priceDelivery', 'imageUrl', 'comboOnly', 'isActive', 'allergenIds', 'toppingGroupIds', 'toppingGroupConditions', 'isFeatured', 'isNew', 'isPopular', 'sortOrder'] as const;
+const productFields = ['id', 'brandId', 'locationIds', 'categoryId', 'productName', 'description', 'price', 'priceDelivery', 'imageUrl', 'comboOnly', 'dineInOnly', 'isActive', 'allergenIds', 'toppingGroupIds', 'toppingGroupConditions', 'isFeatured', 'isNew', 'isPopular', 'sortOrder'] as const;
 const categoryFields = ['id', 'brandId', 'locationIds', 'categoryName', 'description', 'isActive', 'sortOrder', 'icon'] as const;
 const comboFields = ['id', 'brandId', 'locationIds', 'comboName', 'description', 'pickupPrice', 'deliveryPrice', 'calculatedNormalPricePickup', 'calculatedNormalPriceDelivery', 'priceDifferencePickup', 'priceDifferenceDelivery', 'imageUrl', 'activeDays', 'activeTimeSlots', 'orderTypes', 'tags', 'productGroups', 'startDate', 'endDate', 'isActive', 'createdAt', 'updatedAt', 'upgradeProductIds', 'storefrontVersions', 'dineInOnly', 'isTestData'] as const;
 

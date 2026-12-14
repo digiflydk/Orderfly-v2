@@ -3,6 +3,7 @@ import { activeToppingGroupIds } from './topping-conditions';
 import { money } from './money';
 import { MAX_TOPPINGS_PER_ITEM } from './commerce-limits';
 import { isSyntheticProduct } from './synthetic-product';
+import { orderableOnline } from '@/lib/online-product';
 
 export type OptionProduct = Pick<Product, 'toppingGroupIds' | 'toppingGroupConditions' | 'toppingOverrides'> & Partial<Pick<Product, 'id' | 'brandId' | 'locationIds'>>;
 export type OptionScope = { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery' };
@@ -29,7 +30,7 @@ export function resolveToppingOptions(product: OptionProduct, groups: ToppingGro
       const matches = products.filter(p => p.id === option.productId);
       const linked = matches[0];
       const brandId = scope?.brandId ?? product.brandId;
-      if (matches.length !== 1 || !linked || linked.comboOnly === true || !brandId || linked.brandId !== brandId || !linked.isActive || isSyntheticProduct(linked) ||
+      if (matches.length !== 1 || !linked || !orderableOnline(linked) || !brandId || linked.brandId !== brandId || !linked.isActive || isSyntheticProduct(linked) ||
           linked.id === product.id || linked.toppingGroupIds?.length ||
           (!Array.isArray(linked.locationIds) || (linked.locationIds.length > 0 &&
             (scope ? !linked.locationIds.includes(scope.locationId) : !product.locationIds?.every(id => linked.locationIds!.includes(id)))))) return [];

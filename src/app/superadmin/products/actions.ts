@@ -58,6 +58,7 @@ const baseFields = {
   }, toppingConditionsSchema.optional()),
   isTestData: z.preprocess(asBool,z.boolean()).optional(),
   comboOnly: z.preprocess(asBool,z.boolean()).optional(),
+  dineInOnly: z.preprocess(asBool,z.boolean()).optional(),
   imageUrl: z.any().optional(),
 };
 

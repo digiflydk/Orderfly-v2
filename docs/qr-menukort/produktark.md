@@ -10,6 +10,7 @@ Felterne, som QR-menukortet bruger fra produkt- og allergenarket. Rettighed: `or
 | Navn på engelsk | `translations.en.productName` (højst 120 tegn) | Tom = det engelske navn, Orderfly har lagt på menukortet (se `admin.md`), ellers det danske. |
 | Beskrivelse på engelsk | `translations.en.description` (højst 1000 tegn) | Tom = den engelske beskrivelse, Orderfly har lagt på menukortet, ellers den danske. |
 | Kun i menuer | `comboOnly` (sand/falsk) | Slået til = retten vises ikke i webshoppen eller som ret på QR-menukortet og kan kun vælges i menuer (Combo Deals), hvor den også står i menuens indholdslinjer på kortet. Et gem uden feltet lader værdien stå. |
+| Kun i restauranten | `dineInOnly` (sand/falsk) | Slået til = retten vises kun på QR-menukortet og kan ikke bestilles i webshoppen (kategorier, tilbud, søgning, produktlinks, mersalg, kurv og checkout springer den over eller afviser den). Til fx kaffe, øl og is i kugler (1.12.0). Et gem uden feltet lader værdien stå. |
 
 - Et tømt felt fjerner værdien ved gem. Er begge engelske felter tomme, fjernes `translations.en` helt.
 - Et gem uden de engelske felter (fx fra et ældre skema) lader de gemte oversættelser stå.

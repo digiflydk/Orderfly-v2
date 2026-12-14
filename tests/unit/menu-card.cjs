@@ -23,6 +23,7 @@ test('only active, own-brand, own-location, non-test, non-combo products are vis
  assert.equal(menuCardProductVisible(product('a',{locationIds:[]}),c),true);
  for(const extra of [{isActive:false},{brandId:'other'},{locationIds:['l2']},{comboOnly:true},{isTestData:true}])
   assert.equal(menuCardProductVisible(product('a',extra),c),false,JSON.stringify(extra));
+ assert.equal(menuCardProductVisible(product('a',{dineInOnly:true}),c),true,'restaurant-only products are on the card');
 });
 
 test('a menu is shown regardless of weekday and time, but only when active, own brand, named location, not test data and within its dates',()=>{

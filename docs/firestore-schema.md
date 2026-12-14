@@ -45,6 +45,7 @@ The global catalog of all menu items across all brands.
 | `price` | number | ✅ | Base price for pickup |
 | `priceDelivery` | number | | Optional delivery-specific price |
 | `priceMenuCard` | number | | Optional dine-in price shown only on the QR menu card; absent = `price`. Never used for ordering or checkout |
+| `dineInOnly` | boolean | | "Kun i restauranten" (1.12.0): shown on the QR menu card only, never sold in the webshop (category cards, offers, search, product links, upsells, linked options, cart restore and checkout reject it; `src/lib/online-product.ts`). Absent = false |
 | `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish name |
 | `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |

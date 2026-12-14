@@ -1,5 +1,6 @@
 // Shareable product links on the storefront menu: /{location}?produkt={slug}.
 // Pure helpers, safe on the server and in the browser.
+import { orderableOnline } from '@/lib/online-product';
 
 export const PRODUCT_LINK_PARAM = 'produkt';
 const MAX_LINK_LENGTH = 120;
@@ -13,7 +14,7 @@ export function productLinkSlug(name: string | undefined | null): string {
     .slice(0, 80).replace(/-+$/g, '');
 }
 
-type Linkable = { id: string; productName?: string | null; comboOnly?: boolean | null };
+type Linkable = { id: string; productName?: string | null; comboOnly?: boolean | null; dineInOnly?: boolean | null };
 
 /**
  * One link per product id. A name shared by two different products, an empty
@@ -23,7 +24,7 @@ type Linkable = { id: string; productName?: string | null; comboOnly?: boolean |
  */
 export function productLinkSlugs(products: Linkable[]): Map<string, string> {
   const byId = new Map<string, Linkable>();
-  for (const product of products) if (product.id && product.comboOnly !== true && !byId.has(product.id)) byId.set(product.id, product);
+  for (const product of products) if (product.id && orderableOnline(product) && !byId.has(product.id)) byId.set(product.id, product);
   const owners = new Map<string, Set<string>>();
   for (const product of byId.values()) {
     const slug = productLinkSlug(product.productName);

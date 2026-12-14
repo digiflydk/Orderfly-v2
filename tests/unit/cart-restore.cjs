@@ -26,16 +26,16 @@ test('quantity, topping and combo selections survive with current catalog prices
   assert.equal(restore([f.choice], catalog, { ...f.scope, deliveryType: 'delivery' }).items[0].price, 80);
 });
 
-test('deleted/inactive/wrong-brand/wrong-location products and unavailable toppings are removed', () => {
-  for (const mutation of [c => c.products.splice(0), c => c.products[0].isActive = false, c => c.products[0].brandId = 'other', c => c.products[0].locationIds = ['other'], c => c.toppings[0].isActive = false, c => c.groups[0].minSelection = 2]) {
+test('deleted/inactive/wrong-brand/wrong-location, combo-only or restaurant-only products and unavailable toppings are removed', () => {
+  for (const mutation of [c => c.products.splice(0), c => c.products[0].isActive = false, c => c.products[0].brandId = 'other', c => c.products[0].locationIds = ['other'], c => c.toppings[0].isActive = false, c => c.groups[0].minSelection = 2, c => c.products[0].dineInOnly = true, c => c.products[0].comboOnly = true]) {
     const catalog = f.catalog(); mutation(catalog);
     assert.equal(restore([{ ...f.choice, toppings: ['Cheese'] }], catalog).removed, 1);
   }
   assert.equal(restore([{ ...f.choice, toppings: ['unknown'] }]).removed, 1);
 });
 
-test('expired or no-longer-valid combo selections are removed, including native Firestore dates', () => {
-  for (const mutation of [c => c.combos[0].endDate = { toDate: () => new Date('2026-09-06') }, c => c.combos[0].orderTypes = ['delivery'], c => c.combos[0].productGroups[0].productIds = ['other']]) {
+test('expired or no-longer-valid combo selections, including a restaurant-only component, are removed, including native Firestore dates', () => {
+  for (const mutation of [c => c.combos[0].endDate = { toDate: () => new Date('2026-09-06') }, c => c.combos[0].orderTypes = ['delivery'], c => c.combos[0].productGroups[0].productIds = ['other'], c => c.products.find(p => p.id === 'pizza').dineInOnly = true]) {
     const catalog = f.catalog(); mutation(catalog);
     assert.equal(restore([f.comboChoice], catalog).removed, 1);
   }

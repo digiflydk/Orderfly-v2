@@ -8,7 +8,7 @@ test('product link slugs match the website dish addresses and spell out Danish l
  assert.equal(link.productLinkSlug(''),'');
 });
 test('an ambiguous or empty name falls back to the product id; combo-only products get no link',()=>{
- const links=link.productLinkSlugs([{id:'a',productName:'Cola'},{id:'b',productName:'cola'},{id:'c',productName:'Fanta'},{id:'d',productName:''},{id:'e',productName:'Dip',comboOnly:true},{id:'c',productName:'Fanta'}]);
+ const links=link.productLinkSlugs([{id:'a',productName:'Cola'},{id:'b',productName:'cola'},{id:'c',productName:'Fanta'},{id:'d',productName:''},{id:'e',productName:'Dip',comboOnly:true},{id:'f',productName:'Espresso',dineInOnly:true},{id:'c',productName:'Fanta'}]);
  assert.deepEqual([...links],[['a','a'],['b','b'],['c','fanta'],['d','d']]);
 });
 test('a name equal to another product id falls back to the id, so each link opens its own product',()=>{

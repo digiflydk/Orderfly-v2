@@ -26,4 +26,5 @@ test('offer and standard discount compete on channel base price and never stack'
 test('combo-only components never become standalone upsell recommendations',()=>{
  const products=[...catalog,{id:'chili',price:0,isActive:true,comboOnly:true}];
  assert.deepEqual(relevantUpsellProducts([{id:'chili'}],products,[]),[]);
+ assert.deepEqual(relevantUpsellProducts([{id:'espresso'}],[...catalog,{id:'espresso',price:30,isActive:true,dineInOnly:true}],[]),[],'restaurant-only');
 });
