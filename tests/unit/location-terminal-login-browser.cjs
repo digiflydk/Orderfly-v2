@@ -61,7 +61,7 @@ test('changing location during a pending write clears secrets and ignores the st
 
 test('Merchant app link uses a valid brand subdomain and safe fallback for missing or invalid slugs',async t=>{
  const f=await fixture(t);
- for(const [slug,expected] of [['esmeralda','https://esmeralda.orderfly.dk/mapp'],['other-brand','https://other-brand.orderfly.dk/mapp'],['','/mapp'],['evil.example','/mapp'],['https://evil.example','/mapp'],['superadmin','/mapp']]) {
+ for(const [slug,expected] of [['esmeralda','https://esmeralda.orderfly.dk/kds'],['other-brand','https://other-brand.orderfly.dk/kds'],['','/kds'],['evil.example','/kds'],['https://evil.example','/kds'],['superadmin','/kds']]) {
   await f.page.goto(origin+'/?brand='+encodeURIComponent(slug));
   const link=f.page.getByRole('link',{name:'Åbn Merchant app',exact:true});await expect(link).toHaveAttribute('href',expected);await expect(link).toHaveAttribute('rel','noopener noreferrer');
  }

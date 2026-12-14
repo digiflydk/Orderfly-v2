@@ -33,6 +33,7 @@ function fixture() {
     '@/lib/runtime': { isAdminReady: () => true },
     '@/components/ui/empty-state': { default: function EmptyState() {} },
     '@/lib/upsell-serialization': { upsellClientData: x => x },
+    '@/lib/promotion-eligibility': loadTs('src/lib/promotion-eligibility.ts'),
     '@/app/superadmin/brands/actions': { getBrands: read(brands) },
     '@/app/superadmin/locations/actions': { getAllLocations: read(locations) },
     '../locations/actions': { getAllLocations: read(locations) },
@@ -106,6 +107,8 @@ for (const [route,client] of lists) test(`${route}: expired session redirects be
   if(route==='combos')assert.equal(result.props.initialCombos[0].locationNames,'');
   if(route==='discounts')assert.equal(result.props.initialDiscounts[0].code,'SUMMER20');
   if(route==='standard-discounts')assert.equal(result.props.initialDiscounts[0].discountName,'Pizza Pizza');
+  // A rule without a current location is not usable by customers (#247).
+  if(route.endsWith('discounts'))assert.deepEqual(result.props.initialDiscounts[0].eligibilityIssues,['no_current_location']);
 });
 
 test('unexpected database errors remain visible to operators',async()=>{
@@ -141,6 +144,7 @@ test('legacy combo date formats and absent locations are safe on list and detail
     startDate:'2026-09-01T10:00:00Z',endDate:{_seconds:1790877600,_nanoseconds:0},createdAt:'2026-08-01T10:00:00Z'};
   const snapshot={id:'legacy-meal',data:()=>row,updateTime:{toDate:()=>new Date('2026-09-02T10:00:00Z')}};
   const actions=loadTs('src/app/superadmin/combos/actions.ts',{
+    'server-only':{},
     'next/cache':{revalidatePath(){},revalidateTag(){}},
     'next/navigation':{redirect(){}},
     '@/lib/firebase-admin':{getAdminDb:()=>({})},

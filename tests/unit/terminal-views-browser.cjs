@@ -55,10 +55,10 @@ for(const width of [768,1024])test(`history filters, details, reprint and pagina
 test('preorders ordered by scheduled day with read-only viewing and explicit reprint',async()=>{
  const page=await browser.newPage({viewport:{width:768,height:1024}});try{
  await page.goto(origin+'?view=preorders&more');
- const cards=page.locator('article');assert.match(await cards.nth(0).getAttribute('aria-label'),/ORD-FIRST/);assert.match(await cards.nth(1).getAttribute('aria-label'),/ORD-LATER/);
+ const rows=page.getByRole('row',{name:/^Forudbestilling ORD-/});await rows.first().waitFor();assert.equal(await rows.count(),2);assert.equal(await rows.nth(0).getAttribute('aria-label'),'Forudbestilling ORD-FIRST');assert.equal(await rows.nth(1).getAttribute('aria-label'),'Forudbestilling ORD-LATER');
  assert.equal(await page.evaluate(()=>window.__calls.length),0);
  await page.getByRole('button',{name:'Vis ordre ORD-FIRST',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__calls),[{kind:'detail',value:'ORD-FIRST'}]);
- assert.match(await page.getByRole('region',{name:'Forudbestillinger',exact:true}).textContent(),/Senere i dag/);
+ assert.match(await page.getByRole('region',{name:'Forudbestillinger',exact:true}).textContent(),/Planlagte ordrer, som endnu ikke er frigivet til køkkenet\./);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  if(process.env.TERMINAL_VIEWS_SCREENSHOTS){fs.mkdirSync(process.env.TERMINAL_VIEWS_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.TERMINAL_VIEWS_SCREENSHOTS,'preorders-768.png'),fullPage:true});}
  }finally{await page.close();}
@@ -71,7 +71,9 @@ for(const view of ['history','preorders'])test(`${view}: empty scanned page stil
  assert.equal(await page.getByText(/Ingen (ordrer|forudbestillinger)/).count(),0);
  assert.equal(await page.getByRole('button',{name:/Hent flere/}).isDisabled(),true);
  await page.getByRole('button',{name:'Prøv igen'}).click();assert.equal(await page.evaluate(()=>window.__calls[0].kind),'retry');
- await page.goto(origin+'?view='+view+'&loading');await page.getByRole('status').waitFor();
+ await page.goto(origin+'?view='+view+'&loading');await page.getByRole('status').filter({hasText:view==='history'?'Henter ordrehistorik…':'Henter forudbestillinger…'}).waitFor();
+ // History also shows its daily total as a status; while loading it must not claim a confirmed amount.
+ assert.deepEqual(await page.getByRole('status').allTextContents().then(t=>t.map(s=>s.trim())),view==='history'?['Beregner samlet beløb…','Henter ordrehistorik…']:['Henter forudbestillinger…']);
  assert.equal(await page.getByRole('button',{name:'Genprint ordre ORD-FIRST'}).isDisabled(),true);
  await page.goto(origin+'?view='+view+'&readonly');assert.equal(await page.getByRole('button',{name:/Genprint/}).count(),0);
  }finally{await page.close();}

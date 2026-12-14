@@ -12,6 +12,7 @@ const code=ts.transpileModule(fs.readFileSync('src/components/checkout/managed-d
 new Function('require','module','exports',code)(name=>{
   if(name==='@/lib/delivery/routing/attribution')return attribution;
   if(name==='@/lib/checkout-public-error')return loadTs('src/lib/checkout-public-error.ts');
+  if(name==='@/lib/delivery/customer-eta')return loadTs('src/lib/delivery/customer-eta.ts');
   if(name==='@/components/ui/button')return {Button:({variant,...props})=>React.createElement('button',props)};
   return require(name);
 },mod,mod.exports);

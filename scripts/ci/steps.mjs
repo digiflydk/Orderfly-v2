@@ -448,6 +448,90 @@ export const STEPS = [
   "needs": []
  },
  {
+  "name": "Local CI test coverage guard",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/ci-test-coverage.cjs",
+  "needs": []
+ },
+ {
+  "name": "Delivery and Wolt courier regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/delivery-acceptance-print.cjs tests/unit/delivery-adoption.cjs tests/unit/delivery-booking-server.cjs tests/unit/delivery-booking-state.cjs tests/unit/delivery-cancellation.cjs tests/unit/delivery-checkout-cancel.cjs tests/unit/delivery-customer-failure.cjs tests/unit/delivery-customer-quote.cjs tests/unit/delivery-customer-wolt-authority.cjs tests/unit/delivery-dispatch-route.cjs tests/unit/delivery-dispatcher.cjs tests/unit/delivery-event-server.cjs tests/unit/delivery-event-state.cjs tests/unit/delivery-geoapify-budget.cjs tests/unit/delivery-geoapify-qa.cjs tests/unit/delivery-geoapify-routing.cjs tests/unit/delivery-geoapify-runtime.cjs tests/unit/delivery-google-routing.cjs tests/unit/delivery-management-secrets.cjs tests/unit/delivery-management-wolt.cjs tests/unit/delivery-merchant-management.cjs tests/unit/delivery-merchant-runtime.cjs tests/unit/delivery-method-labels.cjs tests/unit/delivery-modal-state.cjs tests/unit/delivery-native-checkout.cjs tests/unit/delivery-native-lifecycle.cjs tests/unit/delivery-navigation.cjs tests/unit/delivery-platform-management.cjs tests/unit/delivery-preview-route-cache.cjs tests/unit/delivery-price-preview-route.cjs tests/unit/delivery-pricing-independent.cjs tests/unit/delivery-pricing.cjs tests/unit/delivery-provider-contract.cjs tests/unit/delivery-public-schedule-server.cjs tests/unit/delivery-public-schedule.cjs tests/unit/delivery-queries.cjs tests/unit/delivery-quote-binding.cjs tests/unit/delivery-quote-diagnostics.cjs tests/unit/delivery-quote-performance.cjs tests/unit/delivery-quote-reuse.cjs tests/unit/delivery-quote-service.cjs tests/unit/delivery-quote-store.cjs tests/unit/delivery-readonly-draft.cjs tests/unit/delivery-refund-worker.cjs tests/unit/delivery-restaurant-cache.cjs tests/unit/delivery-restaurant-schedule.cjs tests/unit/delivery-route-receipt.cjs tests/unit/delivery-routing-attribution.cjs tests/unit/delivery-routing-coverage.cjs tests/unit/delivery-runtime-configured.cjs tests/unit/delivery-settings.cjs tests/unit/delivery-stripe-modes.cjs tests/unit/delivery-tariff-preview.cjs tests/unit/delivery-test-provider.cjs tests/unit/delivery-tracking.cjs tests/unit/delivery-wolt-binding.cjs tests/unit/delivery-wolt-inbox.cjs tests/unit/delivery-wolt-reconciliation.cjs tests/unit/guest-receipt-delivery-estimate.cjs tests/unit/next-after-dispatch-lifecycle.cjs tests/unit/wolt-booking.cjs tests/unit/wolt-config.test.cjs tests/unit/wolt-drive-operations.cjs tests/unit/wolt-parcel-details.cjs tests/unit/wolt-provider.cjs tests/unit/wolt-quotes.cjs tests/unit/wolt-webhooks.cjs",
+  "needs": []
+ },
+ {
+  "name": "Delivery and Wolt courier browser regression",
+  "source": "ui-tests",
+  "run": "node --test --test-concurrency=1 tests/unit/delivery-merchant-ui-browser.cjs tests/unit/delivery-method-labels-browser.cjs tests/unit/delivery-settings-ui-browser.cjs tests/unit/managed-delivery-checkout-ui-browser.cjs",
+  "needs": []
+ },
+ {
+  "name": "Worldline payment regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/worldline-*.cjs",
+  "needs": []
+ },
+ {
+  "name": "Kitchen display and order terminal regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/kds-employee-access.cjs tests/unit/kds-mobile-board.cjs tests/unit/kds-scope.cjs tests/unit/kds-settings-server.cjs tests/unit/kds-settings.cjs tests/unit/kitchen-clock.cjs tests/unit/location-terminal-operations.cjs tests/unit/merchant-reprint.cjs tests/unit/payment-heartbeat.cjs tests/unit/terminal-auth-contract.cjs tests/unit/terminal-auth-orders.cjs tests/unit/terminal-auth-security.cjs tests/unit/terminal-events-client.cjs tests/unit/terminal-events.cjs tests/unit/terminal-read.cjs tests/unit/terminal-ready-time.cjs tests/unit/terminal-status.cjs tests/unit/terminal-views.cjs",
+  "needs": []
+ },
+ {
+  "name": "Kitchen display and order terminal browser regression",
+  "source": "ui-tests",
+  "run": "node --test --test-concurrency=1 tests/unit/location-terminal-login-browser.cjs tests/unit/merchant-reprint-browser.cjs tests/unit/order-terminal-browser.cjs tests/unit/terminal-feed-browser.cjs tests/unit/terminal-portal-browser.cjs tests/unit/terminal-views-browser.cjs",
+  "needs": []
+ },
+ {
+  "name": "Products, combos, tilvalg and upsell regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/combo-image.cjs tests/unit/combo-modifiers.cjs tests/unit/combo-pricing.cjs tests/unit/esmeralda-combo-dip-migration.cjs tests/unit/esmeralda-combo-migration.cjs tests/unit/menu-payload.cjs tests/unit/menu-products.cjs tests/unit/option-presentation.cjs tests/unit/order-flow-71.cjs tests/unit/product-page-rsc.cjs tests/unit/product-save.cjs tests/unit/public-option-contract.cjs tests/unit/relevant-upsell-products.cjs tests/unit/tilvalg-cart-choices.cjs tests/unit/tilvalg-catalog-719.cjs tests/unit/tilvalg-measurement.cjs tests/unit/topping-condition-validation.cjs tests/unit/topping-conditions.cjs tests/unit/topping-options.cjs tests/unit/upsell-before-cart.cjs tests/unit/upsell-form-data.cjs tests/unit/upsell-linked-options.cjs tests/unit/upsell-preload.cjs tests/unit/upsell-request-cache.cjs tests/unit/upsell-sequence.cjs",
+  "needs": []
+ },
+ {
+  "name": "Products, combos, tilvalg and upsell browser regression",
+  "source": "ui-tests",
+  "run": "node --test --test-concurrency=1 tests/unit/menu-toolbar-hydration-browser.cjs tests/unit/product-options-recovery-browser.cjs tests/unit/product-page-browser.cjs tests/unit/product-save-browser.cjs tests/unit/product-topping-editor-browser.cjs tests/unit/tilvalg-admin-browser.cjs",
+  "needs": []
+ },
+ {
+  "name": "Promotion and discount regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/automatic-discounts.cjs tests/unit/discount-conflict-192.cjs tests/unit/legacy-promotion-details.cjs tests/unit/newsletter-discount.cjs tests/unit/orphaned-promotion-scope.cjs tests/unit/promotion-209-187.cjs tests/unit/promotion-212.cjs tests/unit/promotion-qa-209.cjs tests/unit/superadmin-promotion-pages.cjs",
+  "needs": []
+ },
+ {
+  "name": "Promotion and discount browser regression",
+  "source": "ui-tests",
+  "run": "node --test --test-concurrency=1 tests/unit/promotion-187-browser.cjs tests/unit/promotion-212-browser.cjs",
+  "needs": []
+ },
+ {
+  "name": "Checkout, payment and storefront regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/checkout-failure-diagnostics.cjs tests/unit/checkout-identity-errors-593.cjs tests/unit/deferred-storefront.cjs tests/unit/esmeralda-v2-host.cjs tests/unit/native-free-checkout-integration.cjs tests/unit/native-free-checkout.cjs tests/unit/native-free-recovery.cjs tests/unit/order-mail-diagnostics.cjs tests/unit/payment-guest-receipt.cjs tests/unit/public-read-recovery.cjs tests/unit/storefront-seo.cjs tests/unit/storefront-v2-payment.cjs tests/unit/stripe-merchant-pinning.cjs tests/unit/stripe-pinned-checkout-flow.cjs tests/unit/time-slots-closing.cjs",
+  "needs": []
+ },
+ {
+  "name": "Checkout, payment and storefront browser regression",
+  "source": "ui-tests",
+  "run": "node --test --test-concurrency=1 tests/unit/cart-browser.cjs tests/unit/location-header-browser.cjs tests/unit/storefront-consent-browser.cjs",
+  "needs": []
+ },
+ {
+  "name": "Feedback, games, loyalty and data access regression",
+  "source": "ui-tests",
+  "run": "node --test tests/unit/analytics-aggregation.cjs tests/unit/ashiqs-correction-plan.cjs tests/unit/diagnostic-access.cjs tests/unit/feedback-external-review-flow.cjs tests/unit/feedback-external-review-settings.cjs tests/unit/feedback-google-client.cjs tests/unit/feedback-google-import.cjs tests/unit/feedback-google-manual.cjs tests/unit/fixture-firestore-reference.cjs tests/unit/games-dashboard-filter.cjs tests/unit/games-omnisend.cjs tests/unit/games-product-redemption.cjs tests/unit/games-scratch-card.cjs tests/unit/location-catalog-access.cjs tests/unit/loyalty-internal.cjs tests/unit/merchant-game-redemption.cjs tests/unit/native-selector-access.cjs tests/unit/scoped-data.cjs tests/unit/server-firestore-compat.cjs tests/unit/stamp-celebration.cjs tests/unit/test-loader-isolation.cjs",
+  "needs": []
+ },
+ {
+  "name": "Feedback, games, loyalty and data access browser regression",
+  "source": "ui-tests",
+  "run": "node --test --test-concurrency=1 tests/unit/feedback-rating-browser.cjs tests/unit/stamp-celebration-browser.cjs",
+  "needs": []
+ },
+ {
   "name": "Build",
   "source": "ui-tests",
   "run": "npm run build",
@@ -456,7 +540,7 @@ export const STEPS = [
  {
   "name": "Esmeralda website HTTP regressions",
   "source": "ui-tests",
-  "run": "node --test --test-concurrency=1 tests/unit/esmeralda-public-host-http.cjs tests/unit/web-design-preview-http.cjs",
+  "run": "node --test --test-concurrency=1 tests/unit/esmeralda-public-host-http.cjs tests/unit/web-design-preview-http.cjs tests/unit/storefront-static-assets.cjs",
   "needs": []
  },
  {
