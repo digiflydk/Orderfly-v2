@@ -28,10 +28,10 @@ function image(product: MenuCardProduct, isV2: boolean): MenuCardImage | null {
   return product.imageUrl ? { thumb: product.imageUrl, full: product.imageUrl, cutout: false } : null;
 }
 
-/** Danish → English texts translated automatically for one card (src/lib/menu-card/translations.ts). */
+/** Danish → English texts Work stored for one card in a release (src/lib/menu-card/translations.ts). */
 export type MenuCardAutoTranslations = Record<string, string>;
 
-/** English text: the person-written translation, else the automatic one, else the Danish text. */
+/** English text: the person-written translation, else the stored one, else the Danish text. */
 const english = (manual: string | undefined, danish: string, auto: MenuCardAutoTranslations) => manual?.trim() || (Object.hasOwn(auto, danish) ? auto[danish] : danish);
 
 function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: Map<string, Allergen>, isV2: boolean, auto: MenuCardAutoTranslations): MenuCardDish {
@@ -73,26 +73,4 @@ export function buildMenuCardView(
   });
   const coverProduct = card.coverProductId ? byId.get(card.coverProductId) : undefined;
   return { language, cover: coverProduct ? dish(coverProduct, language, allergens, options.isV2, auto) : null, sections };
-}
-
-/**
- * The Danish texts a guest sees on the card that have no person-written English text: category titles,
- * dish names and allergen names (`names`) and dish descriptions (`descriptions`), without repeats.
- */
-export function menuCardUntranslated(card: MenuCard, products: MenuCardProduct[], allergenList: Allergen[]) {
-  const view = buildMenuCardView(card, products, allergenList, 'da', { isV2: false });
-  const byId = new Map(products.map(p => [p.id, p])), allergens = new Map(allergenList.map(a => [a.id, a]));
-  const names = new Set<string>(), descriptions = new Set<string>();
-  const titles = new Map(card.sections.map(section => [section.id, section.title]));
-  for (const section of view.sections) if (!titles.get(section.id)?.en?.trim()) names.add(section.title);
-  for (const shown of [...view.sections.flatMap(section => section.dishes), ...(view.cover ? [view.cover] : [])]) {
-    const product = byId.get(shown.id)!, en = product.translations?.en;
-    if (!en?.productName?.trim()) names.add(shown.name);
-    if (shown.description && !en?.description?.trim()) descriptions.add(shown.description);
-    for (const id of product.allergenIds ?? []) {
-      const allergen = allergens.get(id);
-      if (allergen?.isActive && !allergen.translations?.en?.allergenName?.trim()) names.add(allergen.allergenName);
-    }
-  }
-  return { names: [...names], descriptions: [...descriptions] };
 }

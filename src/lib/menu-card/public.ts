@@ -9,9 +9,8 @@ import { requireOrderflyAccess } from '@/lib/access/orderfly-session';
 import { AuthorityError } from '@/lib/access/authority';
 import { storefrontV2Enabled } from '@/lib/esmeralda-v2-host';
 import { MENU_CARD_LANGUAGES, menuCardInputSchema, menuCardPath, type MenuCard, type MenuCardLanguage } from './schema';
-import { buildMenuCardView, type MenuCardAutoTranslations, type MenuCardProduct, type MenuCardView } from './pages';
-import { missingMenuCardTranslations, readMenuCardTranslations, translateMenuCard } from './translations';
-import type { Allergen } from '@/types';
+import { buildMenuCardView, type MenuCardProduct, type MenuCardView } from './pages';
+import { readMenuCardTranslations } from './translations';
 
 export type PublicMenuCard = {
   brandName: string;
@@ -22,16 +21,16 @@ export type PublicMenuCard = {
 };
 
 /** The stored card, or null when it is missing, invalid or not this brand's and location's. */
-async function readMenuCard(brandId: string, locationId: string): Promise<(MenuCard & { revision: number }) | null> {
+async function readMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
   const data = (await getAdminDb().doc(menuCardPath(brandId, locationId)).get()).data();
   if (!data || data.brandId !== brandId || data.locationId !== locationId) return null;
   const parsed = menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, sections: data.sections });
-  return parsed.success ? { ...parsed.data, brandId, locationId, revision: Number(data.revision) || 0 } : null;
+  return parsed.success ? { ...parsed.data, brandId, locationId } : null;
 }
 const cachedMenuCard = unstable_cache(readMenuCard, ['menu-card-public-v1'], { revalidate: 60, tags: ['storefront'] });
 
 /** Uncached card for an authorized preview; null when the viewer may not see unpublished cards. */
-async function previewMenuCard(brandId: string, locationId: string) {
+async function previewMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
   try {
     await requireOrderflyAccess(brandId, [locationId], 'orderfly.menu_cards:view');
   } catch (error) {
@@ -39,29 +38,6 @@ async function previewMenuCard(brandId: string, locationId: string) {
     throw error;
   }
   return readMenuCard(brandId, locationId);
-}
-
-/** How long a guest page waits for a missing translation before it shows the Danish text. */
-const TRANSLATION_WAIT_MS = 8000;
-
-/**
- * Texts without English (a dish added or renamed in the catalogue) are translated while the page loads: App Hosting
- * stops work once the response is sent, so it cannot run afterwards (and the stored translations are read uncached
- * on every visit, because a background cache refresh is cut off the same way). At most once per card per retry period, and
- * never longer than TRANSLATION_WAIT_MS; until it is done, and if Gemini fails, the guest sees the Danish text.
- * Saving the card also translates (admin.ts).
- */
-async function translateMissing(card: MenuCard & { revision: number }, products: MenuCardProduct[], allergens: Allergen[], auto: MenuCardAutoTranslations): Promise<MenuCardAutoTranslations> {
-  const missing = missingMenuCardTranslations(card, products, allergens, auto);
-  if (!missing.names.length && !missing.descriptions.length) return auto;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const run = translateMenuCard(card, products, allergens, { retry: true }).then(result => result.entries ?? auto, error => {
-    console.error('[menu-card] Automatic translation failed', error);
-    return auto;
-  });
-  const translated = await Promise.race([run, new Promise<MenuCardAutoTranslations>(resolve => { timer = setTimeout(() => resolve(auto), TRANSLATION_WAIT_MS); })]);
-  clearTimeout(timer);
-  return translated;
 }
 
 /**
@@ -74,9 +50,10 @@ export async function loadPublicMenuCard(brandSlug: string, locationSlug: string
   const draft = options.preview ? await previewMenuCard(brand.id, location.id) : null;
   const card = draft ?? await cachedMenuCard(brand.id, location.id);
   if (!card || !(card.published || draft)) notFound();
-  const [menu, allergens, stored] = await Promise.all([getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens(), readMenuCardTranslations(brand.id, location.id)]);
+  // The stored English is read uncached on every visit (one document): a cache refreshed in the background is cut off
+  // on App Hosting once the response is sent, so guests kept seeing Danish after English was stored.
+  const [menu, allergens, auto] = await Promise.all([getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens(), readMenuCardTranslations(brand.id, location.id)]);
   const products = Object.values(menu.productsByCategory).flat() as unknown as MenuCardProduct[];
-  const auto = await translateMissing(card, products, allergens, stored);
   const isV2 = storefrontV2Enabled(brand);
   const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, { isV2, auto })])) as PublicMenuCard['views'];
   if (!views.da.sections.length) notFound();

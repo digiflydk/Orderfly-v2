@@ -7,8 +7,8 @@ Felterne, som QR-menukortet bruger fra produkt- og allergenarket. Rettighed: `or
 | Felt | Gemmes som | Regel |
 |---|---|---|
 | Pris på menukort | `priceMenuCard` (tal ≥ 0) | Tom = afhentningsprisen (`price`) bruges. Vises kun på QR-menukortet og påvirker aldrig bestilling, kurv eller betaling. |
-| Navn på engelsk | `translations.en.productName` (højst 120 tegn) | Tom = det danske navn vises på engelsk. |
-| Beskrivelse på engelsk | `translations.en.description` (højst 1000 tegn) | Tom = den danske beskrivelse vises på engelsk. |
+| Navn på engelsk | `translations.en.productName` (højst 120 tegn) | Tom = det engelske navn, Orderfly har lagt på menukortet (se `admin.md`), ellers det danske. |
+| Beskrivelse på engelsk | `translations.en.description` (højst 1000 tegn) | Tom = den engelske beskrivelse, Orderfly har lagt på menukortet, ellers den danske. |
 
 - Et tømt felt fjerner værdien ved gem. Er begge engelske felter tomme, fjernes `translations.en` helt.
 - Et gem uden de engelske felter (fx fra et ældre skema) lader de gemte oversættelser stå.
@@ -25,7 +25,7 @@ Felterne, som QR-menukortet bruger fra produkt- og allergenarket. Rettighed: `or
 
 | Felt | Gemmes som | Regel |
 |---|---|---|
-| Engelsk navn | `translations.en.allergenName` (højst 60 tegn) | Tom = feltet slettes, og det danske navn vises. |
+| Engelsk navn | `translations.en.allergenName` (højst 60 tegn) | Tom = feltet slettes, og menukortet viser det engelske navn, Orderfly har lagt på kortet, ellers det danske. |
 
 Den offentlige allergen-API (`/api/public/allergens`) er uændret.
 

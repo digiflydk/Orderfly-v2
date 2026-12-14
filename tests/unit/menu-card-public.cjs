@@ -11,18 +11,17 @@ const location={id:'l1',brandId:'b1',slug:'amager',name:'Esmeralda Pizza Amager'
 const products=[{id:'p1',brandId:'b1',categoryId:'c',productName:'Margherita',description:'Tomat og mozzarella',price:95,isActive:true,locationIds:['l1'],translations:{en:{description:'Tomato and mozzarella'}}},{id:'p2',brandId:'b1',categoryId:'c',productName:'Cola',price:0,isActive:true}];
 const storedCard=(extra={})=>({brandId:'b1',locationId:'l1',published:true,coverProductId:'p1',sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['p1','p2']}],updatedAt:'2026-12-14T10:00:00.000Z',updatedBy:'emp-1',...extra});
 
-function setup({card=storedCard(),place={brand,location},allowed=false,accessError,translations,gemini=()=>[]}={}){
- const calls={access:[],cached:0,reads:[],gemini:0};
+function setup({card=storedCard(),place={brand,location},allowed=false,accessError,translations}={}){
+ const calls={access:[],cached:0,reads:[],translator:0};
  const docs=new Map([['brands/b1/menuCards/l1',card],['brands/b1/menuCardTranslations/l1',translations]]);
- const ref=path=>({path,get:async()=>{calls.reads.push(path);const data=docs.get(path);return{data:()=>data==null?undefined:{...structuredClone({...data,attemptedAt:undefined}),attemptedAt:data.attemptedAt}};}});
- const db={doc:ref,runTransaction:async fn=>fn({get:r=>r.get(),set:(r,data)=>docs.set(r.path,{...docs.get(r.path),...data})})};
+ // Read-only database: a guest visit never writes.
+ const db={doc:path=>({path,get:async()=>{calls.reads.push(path);const data=docs.get(path);return{data:()=>data==null?undefined:structuredClone(data)};}})};
  const mod=loadTs('src/lib/menu-card/public.ts',{
   'server-only':{},
   'next/navigation':{notFound:()=>{throw new Error(NOT_FOUND);}},
   'next/cache':{unstable_cache:(fn,key,options)=>{assert.deepEqual(key,['menu-card-public-v1']);assert.ok(options.revalidate<=60);assert.deepEqual(options.tags,['storefront']);return(...args)=>{calls.cached++;return fn(...args);};}},
   '@/lib/firebase-admin':{getAdminDb:()=>db},
-  'firebase-admin/firestore':{FieldValue:{serverTimestamp:()=>({toMillis:()=>Date.now()})}},
-  '@/ai/flows/translate-menu-text':{MAX_TRANSLATION_BATCH:40,suggestMenuTranslations:async items=>{calls.gemini++;return gemini(items);}},
+  '@/ai/flows/translate-menu-text':{suggestMenuTranslations:async()=>{calls.translator++;throw new Error('the QR menu card never calls AI');}},
   '@/lib/data/brand-location':{getBrandAndLocation:async(brandSlug,locationSlug)=>{assert.deepEqual([brandSlug,locationSlug],['esmeralda','amager']);return place;}},
   '@/lib/server/catalog':{getMenuForRender:async({brandId,locationId})=>{assert.deepEqual([brandId,locationId],['b1','l1']);return{categories:[],productsByCategory:{c:products},fallbackUsed:false};}},
   '@/lib/server/public-allergens':{getPublicAllergens:async()=>[]},
@@ -34,7 +33,6 @@ function setup({card=storedCard(),place={brand,location},allowed=false,accessErr
 const rejects=promise=>assert.rejects(promise,{message:NOT_FOUND});
 
 const translated={entries:[{da:'Margherita',en:'Margherita'},{da:'Cola',en:'Coca-Cola'}]};
-const english=items=>items.map(item=>({id:item.id,productName:item.productName&&`EN ${item.productName}`,description:item.description&&`EN ${item.description}`}));
 
 test('a published card renders in Danish and English from the cached read',async()=>{
  const {load,calls}=setup({translations:translated});
@@ -49,44 +47,18 @@ test('a published card renders in Danish and English from the cached read',async
  assert.equal(card.views.da.cover.id,'p1');
 });
 
-test('a guest visit shows automatic English and translates missing texts while the page loads, at most once per retry period',async()=>{
+test('a guest visit shows the stored English, and Danish for texts without English; it never translates',async()=>{
  const done=setup({translations:translated});
  const card=await done.load();
  assert.equal(card.views.en.sections[0].dishes[1].name,'Coca-Cola');
  assert.equal(card.views.da.sections[0].dishes[1].name,'Cola');
- assert.equal(done.calls.gemini,0,'nothing is missing: no translation run');
- // Missing texts: translated and stored before the page is returned, so the first guest already reads English.
- const fresh=setup({gemini:english});
- assert.equal((await fresh.load()).views.en.sections[0].dishes[1].name,'EN Cola');
- assert.equal(fresh.calls.gemini,1);
- assert.deepEqual(fresh.docs.get('brands/b1/menuCardTranslations/l1').entries.map(e=>e.da).sort(),['Cola','Margherita'],'the title has person-written English; the described dish has an English description');
- // A failing Gemini shows Danish and is not retried by every visit within the retry period.
- const failing=setup({gemini:()=>{throw new Error('quota');}});
- assert.equal((await failing.load()).views.en.sections[0].dishes[1].name,'Cola');
- await failing.load();
- assert.equal(failing.calls.gemini,1);
-});
-
-test('a slow translation never holds the guest page longer than the wait limit',async()=>{
- const slow=setup({gemini:()=>new Promise(()=>{})});
- const timers=[];const original=global.setTimeout;
- global.setTimeout=(fn,ms)=>{timers.push(ms);return original(fn,0);};
- try{assert.equal((await slow.load()).views.en.sections[0].dishes[1].name,'Cola','Danish until translated');}
- finally{global.setTimeout=original;}
- assert.deepEqual(timers,[8000]);
-});
-
-test('a visit that rendered an older card than the stored one does not prune translations',async()=>{
- const translations={entries:[{da:'Kebab',en:'Kebab EN'}]};
- // The page rendered revision 1 (e.g. from the cache); the card is saved again as revision 2 while it translates.
- let stale;
- stale=setup({card:storedCard({revision:1}),translations,gemini:items=>{stale.docs.set('brands/b1/menuCards/l1',storedCard({revision:2}));return english(items);}});
- await stale.load();
- assert.ok(stale.docs.get('brands/b1/menuCardTranslations/l1').entries.some(e=>e.da==='Kebab'),'a newer card may use the entry');
- // When the rendered card is the stored one, texts no longer on it are dropped.
- const current=setup({card:storedCard({revision:2}),translations,gemini:english});
- await current.load();
- assert.ok(!current.docs.get('brands/b1/menuCardTranslations/l1').entries.some(e=>e.da==='Kebab'));
+ // Nothing stored (or a renamed dish): Danish on the English card, no translation call and no write.
+ const fresh=setup();
+ assert.equal((await fresh.load()).views.en.sections[0].dishes[1].name,'Cola');
+ await fresh.load();
+ assert.equal(fresh.calls.reads.filter(p=>p.includes('menuCardTranslations')).length,2,'read uncached on every visit');
+ assert.equal(fresh.calls.translator+done.calls.translator,0);
+ assert.equal(fresh.docs.get('brands/b1/menuCardTranslations/l1'),undefined);
 });
 
 test('an unpublished card is not found without preview, and preview requires the view permission',async()=>{

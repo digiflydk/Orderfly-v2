@@ -38,7 +38,7 @@ export type MenuCardInput = z.infer<typeof menuCardInputSchema>;
 export type MenuCardSection = MenuCardInput['sections'][number];
 export type MenuCard = MenuCardInput & { brandId: string; locationId: string; updatedAt?: string; updatedBy?: string };
 
-/** Person-written English product text (overrides the automatic translation); an empty string removes it. */
+/** Person-written English product text (overrides the stored menu-card translation); an empty string removes it. */
 export const productTranslationSchema = z.object({
   productName: z.string().trim().max(MENU_CARD_LIMITS.productName),
   description: z.string().trim().max(MENU_CARD_LIMITS.description),

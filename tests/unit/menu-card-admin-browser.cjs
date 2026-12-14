@@ -17,7 +17,7 @@ before(async()=>{
   canEdit:!query().has('viewer'),canCreateQr:!query().has('viewer')});
  export async function saveMenuCardAction(value){record('save',value);
   if(query().has('conflict'))return {ok:false,error:'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.'};
-  return {ok:true,value:{...value.card,revision:value.revision+1,translated:!query().has('untranslated')}};}`);
+  return {ok:true,value:{...value.card,revision:value.revision+1}};}`);
  // The overview's server reads, auth errors and redirect: fixture rows chosen by the query string.
  const authority=write('authority.js',`export class AuthorityError extends Error{constructor(code,status=403){super(code);this.status=status;}}`);
  write('overview.js',`import{AuthorityError}from'@/lib/access/authority';
@@ -126,7 +126,7 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   await page.getByRole('status').filter({hasText:'Ændringerne er ikke gemt.'}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Alle menukort'}).getAttribute('href'),'/superadmin/menu-cards');
   await page.getByRole('button',{name:'Gem menukort'}).click();
-  await page.getByRole('status').filter({hasText:'Menukortet er gemt og oversat til engelsk.'}).waitFor();
+  await page.getByRole('status').filter({hasText:'Menukortet er gemt.'}).waitFor();
   await page.getByRole('status').filter({hasText:'Udgivet: gæsterne kan åbne kortet med QR-koden.'}).waitFor();
   const qr=new URL(await page.getByRole('link',{name:'Lav QR-kode'}).getAttribute('href'),origin);
   assert.equal(qr.pathname,'/superadmin/qr-codes');
@@ -140,21 +140,17 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
  }finally{await page.close();}
 });
 
-test('saving translates automatically: no manual translation step, and a failed translation is reported',async()=>{
- for(const [query,notice] of [['','Menukortet er gemt og oversat til engelsk.'],['untranslated','Menukortet er gemt, men den engelske oversættelse fejlede.']]){
-  const page=await open(1280,query&&`?${query}`);
-  try{
-   await page.getByRole('button',{name:'Opret menukort'}).click();
-   await page.getByLabel('Kategori fra kataloget').selectOption('pizza');
-   await page.getByRole('button',{name:'Tilføj hel kategori'}).click();
-   const gaps=page.getByRole('region',{name:'Mangler'});
-   assert.match(await gaps.innerText(),/Pepperoni: billede/);assert.doesNotMatch(await gaps.innerText(),/engelsk/i);
-   assert.equal(await gaps.getByRole('button').count(),0,'no translation buttons');
-   assert.equal(await page.getByLabel('Engelsk titel').first().getAttribute('placeholder'),'Oversættes automatisk');
-   await page.getByRole('button',{name:'Gem menukort'}).click();
-   await page.getByRole(query?'alert':'status').filter({hasText:notice}).waitFor();
-  }finally{await page.close();}
- }
+test('the editor has no translation step: no translation buttons, English gaps or automatic-translation wording',async()=>{
+ const page=await open(1280);
+ try{
+  await page.getByRole('button',{name:'Opret menukort'}).click();
+  await page.getByLabel('Kategori fra kataloget').selectOption('pizza');
+  await page.getByRole('button',{name:'Tilføj hel kategori'}).click();
+  const gaps=page.getByRole('region',{name:'Mangler'});
+  assert.match(await gaps.innerText(),/Pepperoni: billede/);assert.doesNotMatch(await gaps.innerText(),/engelsk/i);
+  assert.equal(await gaps.getByRole('button').count(),0,'no translation buttons');
+  assert.doesNotMatch(await page.locator('body').innerText(),/automatisk/i,'nothing claims automatic translation');
+ }finally{await page.close();}
 });
 
 test('a save conflict keeps the draft and a viewer gets no edit controls',async()=>{

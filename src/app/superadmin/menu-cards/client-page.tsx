@@ -104,7 +104,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
       if (!result.ok) { setNotice({ error: true, text: result.error }); return; }
       setEditor({ ...editor, card: { ...result.value, updatedAt: new Date().toISOString() } });
       setDraft({ published: result.value.published, coverProductId: result.value.coverProductId, sections: result.value.sections });
-      setNotice(result.value.translated ? { error: false, text: 'Menukortet er gemt og oversat til engelsk.' } : { error: true, text: 'Menukortet er gemt, men den engelske oversættelse fejlede. Den prøves igen automatisk; indtil da vises dansk tekst.' });
+      setNotice({ error: false, text: 'Menukortet er gemt.' });
     } catch { setNotice({ error: true, text: 'Vi kunne ikke bekræfte, at menukortet blev gemt. Dine ændringer er stadig i formularen.' }); }
     finally { setBusy(false); }
   };
@@ -151,7 +151,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
         {draft.sections.map((section, index) => <article key={section.id} aria-label={`Kategori ${section.title.da}`} className="space-y-3 rounded-lg border bg-white p-4">
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid flex-1 gap-1 text-sm font-medium">Dansk titel<Input value={section.title.da} maxLength={MENU_CARD_LIMITS.title} disabled={!canEdit} onChange={event => updateSection(section.id, s => ({ ...s, title: { ...s.title, da: event.target.value } }))} /></label>
-            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input placeholder="Oversættes automatisk" value={section.title.en ?? ''} maxLength={MENU_CARD_LIMITS.title} disabled={!canEdit} onChange={event => updateSection(section.id, s => ({ ...s, title: { da: s.title.da, ...(event.target.value ? { en: event.target.value } : {}) } }))} /></label>
+            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input placeholder="Valgfri" value={section.title.en ?? ''} maxLength={MENU_CARD_LIMITS.title} disabled={!canEdit} onChange={event => updateSection(section.id, s => ({ ...s, title: { da: s.title.da, ...(event.target.value ? { en: event.target.value } : {}) } }))} /></label>
             <IconButton label={`Flyt ${section.title.da} op`} disabled={!canEdit || index === 0} onClick={() => updateSections(s => move(s, index, -1))}><ArrowUp /></IconButton>
             <IconButton label={`Flyt ${section.title.da} ned`} disabled={!canEdit || index === draft.sections.length - 1} onClick={() => updateSections(s => move(s, index, 1))}><ArrowDown /></IconButton>
             <IconButton label={`Slet kategorien ${section.title.da}`} disabled={!canEdit} onClick={() => updateSections(s => s.filter(row => row.id !== section.id))}><Trash2 /></IconButton>
@@ -175,7 +175,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
         {editor.canEdit && <div className="grid gap-4 rounded-lg border bg-white p-4 md:grid-cols-2">
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid flex-1 gap-1 text-sm font-medium">Ny kategori (dansk)<Input value={newTitle.da} maxLength={MENU_CARD_LIMITS.title} onChange={event => setNewTitle({ ...newTitle, da: event.target.value })} /></label>
-            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input placeholder="Oversættes automatisk" value={newTitle.en} maxLength={MENU_CARD_LIMITS.title} onChange={event => setNewTitle({ ...newTitle, en: event.target.value })} /></label>
+            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input placeholder="Valgfri" value={newTitle.en} maxLength={MENU_CARD_LIMITS.title} onChange={event => setNewTitle({ ...newTitle, en: event.target.value })} /></label>
             <Button type="button" disabled={!canEdit || !newTitle.da.trim() || draft.sections.length >= MENU_CARD_LIMITS.sections} onClick={addSection}><Plus /> Tilføj kategori</Button>
           </div>
           <div className="flex flex-wrap items-end gap-2">

@@ -18,12 +18,12 @@ Rettigheden `orderfly.menu_cards` er ikke tildelt nogen ved udrulning. En admini
    Afdelingens side (`/superadmin/menu-cards/{brandId}/{locationId}`) hentes på serveren, så kortet er klar, når siden åbner. Knappen **Alle menukort** over overskriften fører tilbage til oversigten.
 2. Har afdelingen intet kort, står der "Intet menukort for denne afdeling endnu". Tryk **Opret menukort**.
 3. Byg kortet:
-   - **Tilføj kategori**: dansk titel. Den engelske titel oversættes automatisk; skriv kun en, hvis du vil rette oversættelsen.
+   - **Tilføj kategori**: dansk titel og valgfri engelsk titel. Uden engelsk titel vises den engelske tekst, Orderfly har lagt på kortet, ellers den danske.
    - **Tilføj hel kategori**: vælg en kategori fra afdelingens katalog. Der oprettes en kategori med samme navn og de synlige retter i katalogets rækkefølge. Retter, der allerede står på kortet, springes over.
    - I en kategori: **Tilføj retter** åbner en søgning i afdelingens synlige retter med navn, afhentningspris, menukort-pris og billede. Retter kan flyttes op og ned og fjernes. Kategorier kan omdøbes, flyttes og slettes.
    - En ret kan kun stå ét sted på kortet.
 4. Vælg **Ret på forsiden** og slå **Publicér menukortet** til eller fra.
-5. Tryk **Gem menukort**. Intet gemmes før. Under knapperne står, om kortet er udgivet, eller om der er ændringer, der ikke er gemt. Forlader du siden med ændringer, der ikke er gemt, spørger siden først.
+5. Tryk **Gem menukort**. Intet gemmes før. Beskeden siger "Menukortet er gemt." Under knapperne står, om kortet er udgivet, eller om der er ændringer, der ikke er gemt. Forlader du siden med ændringer, der ikke er gemt, spørger siden først.
 
 Retter, der senere bliver inaktive, slettes eller flyttes til en anden afdeling, står med mærket "Vises ikke". De bliver i opsætningen, men vises ikke for gæsterne. De kan fjernes og gemmes som normalt.
 
@@ -31,13 +31,12 @@ Retter, der senere bliver inaktive, slettes eller flyttes til en anden afdeling,
 
 Panelet **Mangler** viser retter på kortet uden billede eller med en menukort-pris under afhentningsprisen.
 
-**Engelsk er automatisk** (ejerbeslutning 2026-12-14, 1.10.0; erstatter de manuelle forslag fra 1.6.0). Kategorititler, retternes navne og beskrivelser og allergenernes navne på kortet oversættes af Gemini (`src/lib/menu-card/translations.ts`, samme prompt som produktarket; modellen er aliaset `gemini-flash-latest` i `src/ai/genkit.ts`, som Google selv flytter til den aktuelle Flash-model, så en udfaset modelversion ikke stopper oversættelserne – 1.10.1):
+**Engelsk lægges på af Orderfly i en release** (ejerbeslutning 2026-12-14, 1.10.2; erstatter den automatiske Gemini-oversættelse fra 1.10.0). QR-menukortet kalder aldrig AI, hverken når kortet gemmes eller når en gæst åbner det, så der er ingen AI-omkostning:
 
-- **Når kortet gemmes**, oversættes alle tekster på kortet, der endnu ikke har engelsk. Beskeden siger "Menukortet er gemt og oversat til engelsk." Fejler oversættelsen helt eller delvist, er kortet stadig gemt, beskeden siger det, og gæsterne ser dansk tekst, indtil det lykkes. Det sikre tidspunkt for oversættelse er gem.
-- **Når en gæst åbner kortet** og der mangler engelsk (fx en ret, der er omdøbt i kataloget), oversættes det, mens siden indlæses (højst 8 sekunder), højst én gang pr. kort hvert 10. minut. Tager det længere eller fejler Gemini, vises den danske tekst, og et senere besøg prøver igen.
-- En tekst, der ikke kan sendes (tom eller over 120/1000 tegn), gemmes som den danske og prøves ikke igen. Fejler en portion, gemmes de andre, og kun de fejlede prøves igen.
-- Oversættelserne gemmes pr. kort i `brands/{brandId}/menuCardTranslations/{locationId}`, nøglet på den danske tekst: ændres den danske tekst, oversættes den igen, og tekster, der ikke længere står på kortet, ryddes væk (kun hvis kortet ikke er gemt igen undervejs, så en nyere version aldrig mister sine oversættelser). En person-skrevet engelsk beskrivelse vises, også når den danske mangler. Produkterne skrives aldrig.
-- **Rette en oversættelse:** skriv den engelske tekst på produktarket ("Engelsk (menukort)"), i kategoriens felt "Engelsk titel" eller på allergenet. En tekst skrevet af en person bruges altid før den automatiske.
+- Work oversætter kortets tekster (kategorititler, retternes navne og trimmede beskrivelser og allergenernes navne) og gemmer dem i en gennemgået migration i en release (`scripts/migrations/`) i `brands/{brandId}/menuCardTranslations/{locationId}` som `{ entries: [{ da, en }] }`, nøglet på den præcise danske tekst (`src/lib/menu-card/translations.ts`). Appen skriver aldrig dokumentet.
+- **Nye eller omdøbte retter** vises på dansk på det engelske kort, indtil Work oversætter dem i en release, eller en medarbejder skriver engelsk på produktarket.
+- **Engelsk skrevet af en person** vinder altid: produktarket ("Engelsk (menukort)"), kategoriens felt "Engelsk titel" og allergenets engelske navn. Rækkefølgen er person-skrevet engelsk, så den gemte oversættelse, så den danske tekst. En person-skrevet engelsk beskrivelse vises, også når den danske mangler. Produkterne skrives aldrig af menukortet.
+- Produktarkets knap "Foreslå oversættelse" bruger stadig Gemini som forslag (`produktark.md`).
 
 ## Links
 

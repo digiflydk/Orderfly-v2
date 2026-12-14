@@ -80,14 +80,13 @@ One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-ca
 
 The menu-card module never writes products. Person-written English lives on the products' and allergens' `translations.en` fields (product sheet, allergen sheet).
 
-## Collection: `brands/{brandId}/menuCardTranslations` (QR-menukort, automatic English)
-One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written when a card is saved and after a guest visit that found texts without English (at most once per card every 10 minutes). Read by the public page.
+## Collection: `brands/{brandId}/menuCardTranslations` (QR-menukort, English released by Work)
+One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written only by reviewed migrations in a release (owner decision 2026-12-14, 1.10.2), never by the app. Read uncached by the public page.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path |
-| `entries` | `{da, en}`[] | | Gemini translation of each Danish text on the card that has no person-written English (category titles, dish names and descriptions, allergen names). Keyed by the Danish text, so a changed text is translated again; entries no longer on the card are dropped on the next run |
-| `attemptedAt` | timestamp | ✅ | Start of the last translation run (the 10-minute retry limit for guest visits) |
+| `entries` | `{da, en}`[] | | English for Danish texts on the card (category title `title.da`, dish `productName`, trimmed `description`, allergen `allergenName`), keyed by the exact Danish text. Person-written English on the product, section or allergen wins; a Danish text without an entry is shown in Danish |
 
 ---
 

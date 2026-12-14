@@ -44,7 +44,7 @@ På menukortet vises cookie-banneret som én smal linje (56 px) øverst i stedet
 - Dansk er standard. `?lang=en` åbner kortet på engelsk.
 - Er telefonen sat til engelsk, og er sproget ikke valgt i linket, vises forslaget "Your phone is in English. Show the menu in English?" med "Yes" og luk. Gæsten skiftes aldrig automatisk.
 - Sprogknappen (DA/EN) på forsiden og kategorioversigten skifter med det samme; man kommer tilbage til den samme kategori. Valget huskes, mens siden er åben.
-- Tekster på siden står i `menuCardCopy` (`src/lib/menu-card/presentation.ts`). Retter, kategorier og allergener vises på engelsk: en tekst skrevet af en person, ellers den automatiske oversættelse (`brands/{brandId}/menuCardTranslations/{locationId}`, se `admin.md`), ellers den danske tekst, indtil oversættelsen er klar. Mangler der engelsk, oversætter siden det, mens den indlæses (højst 8 sekunder, højst én gang pr. kort hvert 10. minut), så den første gæst allerede ser engelsk; tager det længere, vises dansk. Det sker ikke efter svaret, fordi App Hosting stopper arbejde, når svaret er sendt (1.10.2). Test: `tests/unit/menu-card.cjs` og `tests/unit/menu-card-public.cjs`.
+- Tekster på siden står i `menuCardCopy` (`src/lib/menu-card/presentation.ts`). Retter, kategorier og allergener vises på engelsk: en tekst skrevet af en person, ellers den engelske tekst, Orderfly har lagt på kortet i en release (`brands/{brandId}/menuCardTranslations/{locationId}`, se `admin.md`), ellers den danske tekst. Siden kalder aldrig AI og skriver intet (1.10.2). Test: `tests/unit/menu-card.cjs` og `tests/unit/menu-card-public.cjs`.
 - Sidens rod får `lang="da"` eller `lang="en"`.
 
 ## Tilgængelighed
@@ -54,7 +54,7 @@ Alle handlinger er rigtige knapper på mindst 44 × 44 px, ikonknapper har et na
 ## Cache og ydelse
 
 - Kortdokumentet caches med `unstable_cache` i højst 60 sekunder, nøglet på brand og afdeling, med tagget `storefront`. Et publiceret eller ændret kort vises derfor senest efter et minut (admin-modulet revaliderer ikke, se `admin.md`).
-- Katalog og allergener bruger webshoppens egne caches (60 sekunder, tag `storefront`). Forhåndsvisning læser kortet uden cache. De automatiske oversættelser læses uden cache ved hvert besøg (ét dokument): en cache, der fornyes i baggrunden, blev aldrig fornyet på App Hosting, så gæster så dansk, selvom oversættelsen var gemt (1.10.2).
+- Katalog og allergener bruger webshoppens egne caches (60 sekunder, tag `storefront`). Forhåndsvisning læser kortet uden cache. De gemte engelske tekster læses uden cache ved hvert besøg (ét dokument): en cache, der fornyes i baggrunden, bliver afbrudt på App Hosting, når svaret er sendt, så gæster så dansk, selvom oversættelsen var gemt (1.10.2).
 - Kategorisiderne bruger den lille billedstørrelse (`thumb`, 192 px for Esmeraldas billeder uden baggrund) med `loading="lazy"`; arket bruger den store. Kun forsidens billede hentes med det samme.
 - Ingen nye biblioteker. Overskrifterne bruger Playfair Display, hvis den findes på enheden, ellers Georgia; der hentes ingen eksterne skrifttyper.
 
