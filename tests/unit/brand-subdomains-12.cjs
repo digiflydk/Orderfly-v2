@@ -63,12 +63,14 @@ function middlewareFor() {
 test('#802 exact public menu images bypass brand rewrites without opening adjacent routes', () => {
   const { run } = middlewareFor();
   const { ESMERALDA_MENU_IMAGE_PATHS } = loadTs('src/lib/esmeralda-menu-images.ts');
-  for (const path of [...ESMERALDA_MENU_IMAGE_PATHS, '/images/esmeralda-v2/logo.png']) {
+  const combos = require('node:fs').readdirSync('public/images/esmeralda-v2/combos').map(name => `/images/esmeralda-v2/combos/${name}`);
+  assert.ok(combos.length > 0);
+  for (const path of [...ESMERALDA_MENU_IMAGE_PATHS, '/images/esmeralda-v2/logo.png', ...combos]) {
     assert.ok(require('node:fs').existsSync(`public${path}`));
     assert.deepEqual(run(`https://esmeralda2.orderfly.dk${path}`), {kind:'next'});
     assert.deepEqual(run(`https://backend.internal${path}`, {'x-forwarded-host':'esmeralda2.orderfly.dk'}), {kind:'next'});
   }
-  for (const path of ['/images', '/images/other-brand/menu.webp', '/images/esmeralda-v2/menu/private', '/images/esmeralda-v2/logo.png/private', '/images/esmeralda-v2/logo-private.png', '/images/esmeralda-v2/menu/pepsi.webp/extra']) {
+  for (const path of ['/images', '/images/other-brand/menu.webp', '/images/esmeralda-v2/menu/private', '/images/esmeralda-v2/logo.png/private', '/images/esmeralda-v2/logo-private.png', '/images/esmeralda-v2/menu/pepsi.webp/extra', '/images/esmeralda-v2/combos/x.webp/extra', '/images/esmeralda-v2/combos/X.png']) {
     assert.deepEqual(run(`https://esmeralda2.orderfly.dk${path}`), {kind:'rewrite', path:`/esmeralda${path}`});
   }
 });
