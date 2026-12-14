@@ -84,7 +84,7 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [dishId, setDishId] = useState<string | null>(null);
   const [suggest, setSuggest] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null), moved = useRef(false), pointer = useRef<{ x: number; y: number } | null>(null), swiped = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null), moved = useRef(false), readAt = useRef(0), pointer = useRef<{ x: number; y: number } | null>(null), swiped = useRef(false);
   // Both languages hold the same visible sections, so the index survives a language switch.
   const view = views[language], copy = menuCardCopy[language], total = view.sections.length;
   const current = view.sections[index], following = view.sections[index + 1];
@@ -94,8 +94,8 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
   useEffect(() => {
     if (!languageInLink && initialLanguage === 'da' && navigator.language.toLowerCase().startsWith('en')) setSuggest(true);
   }, [languageInLink, initialLanguage]);
-  // Move focus to the new screen's heading after navigation (not on first load).
-  useEffect(() => { if (moved.current) heading.current?.focus(); moved.current = true; }, [screen]);
+  // Move focus to the new screen's or category's heading after navigation (not on first load).
+  useEffect(() => { if (moved.current) heading.current?.focus({ preventScroll: true }); moved.current = true; }, [screen, index]);
 
   const show = (target: number, animate: boolean) => {
     setTurn(animate ? (target > index ? 'next' : 'prev') : null);
@@ -116,7 +116,9 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
 
   const setLanguageChoice = (next: MenuCardLanguage) => { setLanguage(next); setSuggest(false); };
   const languageButton = <LanguageButton language={language} copy={copy} onToggle={() => setLanguageChoice(language === 'da' ? 'en' : 'da')} />;
-  const openContents = () => { setContentsFrom(screen); setScreen('contents'); window.scrollTo(0, 0); };
+  const openContents = () => { readAt.current = window.scrollY; setContentsFrom(screen); setScreen('contents'); window.scrollTo(0, 0); };
+  // "Tilbage" returns to where the guest was reading.
+  const closeContents = () => { setScreen(contentsFrom); requestAnimationFrame(() => window.scrollTo(0, readAt.current)); };
   const onPointerDown = (event: PointerEvent) => { pointer.current = { x: event.clientX, y: event.clientY }; swiped.current = false; };
   const onPointerUp = (event: PointerEvent) => {
     if (!pointer.current) return;
@@ -139,8 +141,9 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
         <button type="button" className="mc-suggest-yes" onClick={() => setLanguageChoice('en')}>{menuCardEnglishSuggestion.accept}</button>
         <button type="button" className="mc-icon" lang="da" aria-label={menuCardEnglishSuggestion.dismiss} onClick={() => setSuggest(false)}><Icon d={ICON.close} size={16} /></button>
       </div>}
+      {cover && !cover.cutout && <img src={cover.full} alt="" className="mc-cover-photo" />}
       <div className="mc-cover-main">
-        {cover && <img src={cover.full} alt="" className={cover.cutout ? 'mc-cover-cutout' : 'mc-cover-photo'} />}
+        {cover?.cutout && <img src={cover.full} alt="" className="mc-cover-cutout" />}
         <h1 ref={heading} tabIndex={-1} style={SERIF}>{copy.menu}</h1>
         <p className="mc-cover-meta">{locationName} · {total} {copy.categories}</p>
       </div>
@@ -151,7 +154,7 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
   } else if (screen === 'contents') {
     content = <div className="mc-screen">
       <div className="mc-bar">
-        <button type="button" className="mc-icon" aria-label={copy.back} onClick={() => setScreen(contentsFrom)}><Icon d={ICON.prev} /></button>
+        <button type="button" className="mc-icon" aria-label={copy.back} onClick={closeContents}><Icon d={ICON.prev} /></button>
         <h1 ref={heading} tabIndex={-1} className="mc-contents-title">{copy.contents}</h1>
         {languageButton}
       </div>

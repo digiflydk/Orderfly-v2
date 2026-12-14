@@ -20,7 +20,7 @@
 /* Cover: the cover dish fills the screen; the open button stays at the bottom. */
 .mc-cover { position: relative; height: 100dvh; overflow: hidden; background: radial-gradient(circle at 50% 42%, #3a3528, #111413 72%); }
 .mc-preview ~ .mc-cover { height: calc(100dvh - 34px); }
-.mc-cover > * { position: relative; z-index: 1; }
+.mc-cover > :not(.mc-cover-photo) { position: relative; z-index: 2; }
 .mc-cover[data-photo]::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(17,20,19,.55) 0%, rgba(17,20,19,0) 30%, rgba(17,20,19,.35) 55%, #111413 92%); }
 .mc-cover-top { display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 8px; }
 .mc-brand { font-weight: 700; letter-spacing: .18em; font-size: 15px; }

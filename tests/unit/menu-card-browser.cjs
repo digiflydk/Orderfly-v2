@@ -23,14 +23,16 @@ const card={brandId,locationId,published:true,coverProductId:pizzaSource.id,sect
  {id:'drikke',title:{da:'Drikkevarer',en:'Drinks'},productIds:['Cola','Fanta','Kildevand']},
 ]};
 const allergens=[{id:'gluten',allergenName:'Gluten',isActive:true,translations:{en:{allergenName:'Gluten (wheat)'}}}];
-const views=Object.fromEntries(['da','en'].map(language=>[language,buildMenuCardView(card,products,allergens,language,{isV2:true})]));
+const viewsFor=(list,isV2)=>Object.fromEntries(['da','en'].map(language=>[language,buildMenuCardView(card,list,allergens,language,{isV2})]));
+// The photo variant: a brand without cutouts whose cover dish has an ordinary photo.
+const views=viewsFor(products,true),photoViews=viewsFor(products.map((p,i)=>i?p:{...p,imageUrl:'/image.svg'}),false);
 function file(name,code){const p=path.join(dir,name+'.js');fs.writeFileSync(p,code);return p;}
 before(async()=>{
  dir=fs.mkdtempSync(path.join(os.tmpdir(),'menu-card-browser-'));
  // The server page passes the language from ?lang= and the preview flag; the fixture mirrors that contract.
  const entry=file('entry',`import React from'react';import{createRoot}from'react-dom/client';import{MenuCardReader}from ${JSON.stringify(path.join(root,'src/components/menu-card/menu-card-reader.tsx'))};
  const q=new URLSearchParams(window.location.search);
- createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
+ createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={q.has('photo')?${JSON.stringify(photoViews)}:${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
  const loader=file('loader',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
  const cssLoader=file('css-loader','module.exports=()=>"export {};";');
  await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js',publicPath:'/'},resolve:{alias:{'@':path.join(root,'src')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-browser-.*entry\.js$/,use:[loader]},{test:/\.css$/,use:[cssLoader]}]}}).run((e,s)=>e?reject(e):s.hasErrors()?reject(Error(s.toString({all:false,errors:true}))):resolve()));
@@ -102,8 +104,14 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  assert.equal((await page.locator('.mc-bar').boundingBox()).y,0,'the menu bar stays on top while scrolling');
  await page.screenshot({path:path.join(dir,`page-scrolled-${width}.png`)});
 
+ await page.getByRole('button',{name:'Kategorier'}).click();
+ await page.getByRole('button',{name:'Tilbage'}).click();
+ await page.getByRole('heading',{level:2,name:'Pizza'}).waitFor();
+ await page.waitForFunction(()=>scrollY>200);
+ assert.equal((await page.locator('.mc-bar').boundingBox()).y,0,'"Tilbage" returns to where the guest was reading');
  await page.getByRole('button',{name:'Næste Salater'}).click();
  await page.getByRole('heading',{level:2,name:'Salater'}).waitFor();
+ assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Salater','focus moves to the new category');
  assert.equal(await status.textContent(),'2 af 3');
  assert.equal(await page.evaluate(()=>scrollY),0,'a new category starts at the top');
  const stage=await page.locator('.mc-paper').boundingBox(),y=stage.y+40;
@@ -187,6 +195,15 @@ test('the language toggle switches to English and back and keeps the category',a
  await page.getByRole('button',{name:'Change language to Danish'}).click();
  await page.getByRole('button',{name:'Tilbage'}).click();
  await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
+});
+
+test('a photo cover fills the whole screen under a dark toning',async t=>{
+ const page=await open(t,{query:'?photo'});
+ const photo=await page.locator('.mc-cover-photo').boundingBox(),viewport=page.viewportSize();
+ assert.deepEqual([photo.x,photo.y,photo.width,photo.height],[0,0,viewport.width,viewport.height]);
+ assert.deepEqual(await page.evaluate(()=>document.elementsFromPoint(innerWidth/2,innerHeight*0.6).map(e=>e.className).filter(c=>/mc-cover/.test(c)).slice(0,3)),['mc-cover-main','mc-screen mc-cover','mc-cover-photo'],'the toning (::before of the cover) lies over the photo, the text over the toning');
+ assert.equal(await page.evaluate(()=>{const h=document.querySelector('h1').getBoundingClientRect();return document.elementFromPoint(h.x+h.width/2,h.y+h.height/2)?.tagName;}),'H1','the title lies over the toning');
+ await page.screenshot({path:path.join(dir,'cover-photo-390.png')});
 });
 
 test('an English phone gets a suggestion, never an automatic switch; ?lang=en opens in English',async t=>{
