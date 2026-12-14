@@ -44,10 +44,25 @@ The global catalog of all menu items across all brands.
 | `productName` | string | ✅ | |
 | `price` | number | ✅ | Base price for pickup |
 | `priceDelivery` | number | | Optional delivery-specific price |
+| `priceMenuCard` | number | | Optional dine-in price shown only on the QR menu card; absent = `price`. Never used for ordering or checkout |
+| `translations.en.productName` | string ≤ 120 | | Approved English name for the QR menu card; absent = Danish name |
+| `translations.en.description` | string ≤ 1000 | | Approved English description for the QR menu card; absent = Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |
 | `toppingGroupIds`| string[] | | Reference to `topping_groups` |
 | `allergenIds` | string[] | | Reference to `allergens` |
 | `sortOrder`| number | | Used for drag-and-drop sorting |
+
+---
+
+## Collection: `allergens`
+Global allergen list shared by all brands (edited by platform superusers).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `allergenName` | string | ✅ | Danish name |
+| `icon` | string | | Icon name |
+| `isActive` | boolean | ✅ | Inactive allergens are hidden from the public API |
+| `translations.en.allergenName` | string ≤ 60 | | English name for the QR menu card; absent = Danish name |
 
 ---
 

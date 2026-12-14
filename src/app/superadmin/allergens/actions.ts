@@ -8,12 +8,15 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import type { Allergen } from '@/types';
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
+import { FieldValue } from 'firebase-admin/firestore';
+import { MENU_CARD_LIMITS } from '@/lib/menu-card/schema';
 
 const allergenSchema = z.object({
   id: z.string().optional(),
   allergenName: z.string().min(2, { message: 'Allergen name must be at least 2 characters.' }),
   icon: z.string().optional(),
   isActive: z.preprocess((val) => val === 'on' || val === true, z.boolean()),
+  enAllergenName: z.string().trim().max(MENU_CARD_LIMITS.allergenName).optional(),
 });
 
 export type FormState = {
@@ -39,13 +42,16 @@ export async function createOrUpdateAllergen(
     };
   }
 
-  const { id, ...allergenData } = validatedFields.data;
+  const { id, enAllergenName, ...allergenData } = validatedFields.data;
+  // An emptied English name removes the translation (the Danish name is shown).
+  const translations = enAllergenName === undefined ? {}
+    : { translations: enAllergenName ? { en: { allergenName: enAllergenName } } : FieldValue.delete() };
   const db = getAdminDb();
 
   try {
     await requirePlatformSuperuser();
     const allergenRef = id ? db.collection('allergens').doc(id) : db.collection('allergens').doc();
-    await allergenRef.set({ ...allergenData, id: allergenRef.id }, { merge: true });
+    await allergenRef.set({ ...allergenData, ...translations, id: allergenRef.id }, { merge: true });
 
   } catch (e) {
     console.error(e);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const MENU_CARD_LANGUAGES = ['da', 'en'] as const;
 export type MenuCardLanguage = (typeof MENU_CARD_LANGUAGES)[number];
 
-export const MENU_CARD_LIMITS = { sections: 30, productsPerSection: 60, title: 60, productName: 120, description: 1000 } as const;
+export const MENU_CARD_LIMITS = { sections: 30, productsPerSection: 60, title: 60, productName: 120, description: 1000, allergenName: 60 } as const;
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const title = z.object({
