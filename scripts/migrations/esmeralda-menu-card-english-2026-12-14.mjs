@@ -1,8 +1,9 @@
 // English for the Esmeralda Amager QR menu card, written by Work (owner decision 2026-12-14: no AI/Gemini
-// translation). Keyed by the exact Danish text the card shows (section title, dish name, trimmed description),
+// translation). Keyed by the exact Danish text the card shows (section title, dish name, trimmed description,
+// campaign menu name, trimmed menu description and choice group name),
 // stored in the card's translation document that the public page reads (src/lib/menu-card/translations.ts).
 // Person-written English on the product or section still wins. New dishes are added by a later migration.
-export const description = 'Add Work-written English for every text on the Esmeralda Amager QR menu card (no AI).';
+export const description = 'Add Work-written English for every text on the Esmeralda Amager QR menu card and its campaign menus (no AI).';
 export const BRAND_ID = 'oeypKaMyYcQjIwaa1PtV';
 export const LOCATION_ID = 'eibiesSbluQTmp3mUqly';
 export const TARGET_PATH = `brands/${BRAND_ID}/menuCardTranslations/${LOCATION_ID}`;
@@ -112,6 +113,41 @@ export const ENGLISH = new Map([
   ["Klassisk italiensk dessert med bløde ladyfingers dyppet i espresso, lag af cremet mascarpone og et let drys kakao. En rund og fyldig afslutning på måltidet.", "Classic Italian dessert of soft ladyfingers dipped in espresso, layers of creamy mascarpone and a light dusting of cocoa. A rich, rounded end to the meal."],
   ["2 skiver nutella pizza med jordbær og flormelis.\r\n\r\nvis mere", "2 slices of Nutella pizza with strawberries and icing sugar."],
   ["Nutella pizza med jordbær og flormelis.\r\n\r\nvis mere", "Nutella pizza with strawberries and icing sugar."],
+  // Campaign menus (release 1.11.0): names, descriptions, choice groups and their dishes.
+  ["Frokost: Pizza + sodavand", "Lunch: Pizza + soft drink"],
+  ["Frokost: Burgermenu", "Lunch: Burger menu"],
+  ["Frokost: Pasta + sodavand", "Lunch: Pasta + soft drink"],
+  ["Pizza & pasta-menu – 3 retter", "Pizza & pasta menu – 3 courses"],
+  ["Steak & fries", "Steak & fries"],
+  ["Steak-menu – 3 retter", "Steak menu – 3 courses"],
+  ["Vælg en af pizzaerne nr. 1–5 og en 0,33 l sodavand.", "Choose one of pizzas no. 1–5 and a 0.33 l soft drink."],
+  ["Cheese burger eller Crispy Chicken burger med pommes frites og en 0,33 l sodavand.", "Cheese burger or Crispy Chicken burger with French fries and a 0.33 l soft drink."],
+  ["Vælg Penne al Pollo, Spaghetti Bolognese eller Carbonara og en 0,33 l sodavand.", "Choose Penne al Pollo, Spaghetti Bolognese or Carbonara and a 0.33 l soft drink."],
+  ["Forret, pizza eller pasta og hjemmelavet tiramisu. Kun i restauranten.", "Starter, pizza or pasta and homemade tiramisu. Dine-in only."],
+  ["200 g entrecote med pommes frites og sauce (champignon, peber eller bearnaise).", "200 g entrecôte with French fries and sauce (mushroom, pepper or béarnaise)."],
+  ["Forret, 200 g entrecote med pommes og sauce samt hjemmelavet tiramisu. Kun i restauranten.", "Starter, 200 g entrecôte with fries and sauce, and homemade tiramisu. Dine-in only."],
+  ["Vælg pizza", "Choose a pizza"],
+  ["Vælg sodavand 0,33 l", "Choose a 0.33 l soft drink"],
+  ["Vælg burger", "Choose a burger"],
+  ["Vælg pasta", "Choose a pasta"],
+  ["Vælg forret", "Choose a starter"],
+  ["Vælg pizza eller pasta", "Choose pizza or pasta"],
+  ["Dessert", "Dessert"],
+  ["Steak", "Steak"],
+  ["Cheese burger", "Cheese burger"],
+  ["Burger med cheddarost.", "Burger with cheddar cheese."],
+  ["Entrecote 200 g", "Entrecôte 200 g"],
+  ["200 g entrecote fra lavagrillen med pommes frites og sauce efter eget valg.", "200 g entrecôte from the lava grill with French fries and a sauce of your choice."],
+  ["Pepsi", "Pepsi"],
+  ["Pepsi Max", "Pepsi Max"],
+  ["Faxe Kondi", "Faxe Kondi"],
+  ["Faxe Kondi free", "Faxe Kondi free"],
+  ["Faxe Kondi Appelsin", "Faxe Kondi Orange"],
+  ["Faxe Kondi Eksotisk", "Faxe Kondi Exotic"],
+  ["Faxe Kondi Pink", "Faxe Kondi Pink"],
+  ["Faxe Kondi Appelsin 0,33 l", "Faxe Kondi Orange 0.33 l"],
+  ["Faxe Kondi Eksotisk 0,33 l", "Faxe Kondi Exotic 0.33 l"],
+  ["Faxe Kondi Pink 0,33 l", "Faxe Kondi Pink 0.33 l"],
 ]);
 
 const check = (ok, message) => { if (!ok) throw new Error(message); };
