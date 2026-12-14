@@ -31,7 +31,7 @@ Retter, der senere bliver inaktive, slettes eller flyttes til en anden afdeling,
 
 Panelet **Mangler** viser retter på kortet uden billede eller med en menukort-pris under afhentningsprisen.
 
-**Engelsk er automatisk** (ejerbeslutning 2026-12-14, 1.10.0; erstatter de manuelle forslag fra 1.6.0). Kategorititler, retternes navne og beskrivelser og allergenernes navne på kortet oversættes af Gemini (`src/lib/menu-card/translations.ts`, samme prompt som produktarket):
+**Engelsk er automatisk** (ejerbeslutning 2026-12-14, 1.10.0; erstatter de manuelle forslag fra 1.6.0). Kategorititler, retternes navne og beskrivelser og allergenernes navne på kortet oversættes af Gemini (`src/lib/menu-card/translations.ts`, samme prompt som produktarket; modellen er aliaset `gemini-flash-latest` i `src/ai/genkit.ts`, som Google selv flytter til den aktuelle Flash-model, så en udfaset modelversion ikke stopper oversættelserne – 1.10.1):
 
 - **Når kortet gemmes**, oversættes alle tekster på kortet, der endnu ikke har engelsk. Beskeden siger "Menukortet er gemt og oversat til engelsk." Fejler oversættelsen helt eller delvist, er kortet stadig gemt, beskeden siger det, og gæsterne ser dansk tekst, indtil det lykkes. Det sikre tidspunkt for oversættelse er gem.
 - **Når en gæst åbner kortet** og der mangler engelsk (fx en ret, der er omdøbt i kataloget), oversættes det efter svaret, højst én gang pr. kort hvert 10. minut. Det er en ekstra sikring, ikke en garanti: App Hosting kan bremse arbejde efter svaret, så det kan tage flere besøg. Indtil da vises den danske tekst.

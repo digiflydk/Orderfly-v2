@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.10.1 | 2026-12-14 | QR-menukort | The automatic English translation of the QR menu card works live: it used a Gemini model Google has retired, and now uses Google's current Flash model, which Google keeps up to date. |
 | 1.10.0 | 2026-12-14 | QR-menukort | The QR menu card is translated into English automatically: category titles, dishes, descriptions and allergens are translated when the card is saved, and new or changed dishes are picked up on their own; staff only write English to correct a translation. |
 | 1.9.0 | 2026-12-14 | QR-menukort | The QR-menukort overview in admin is a table like the other admin lists. On the QR menu card the categories, back and next buttons sit at the bottom of the screen and are always visible, the cookie banner is one slim line at the top, and the card passes the SEO check: it may be indexed and points search engines to the restaurant's webshop menu so the two never compete. |
 | 1.8.0 | 2026-12-14 | QR-menukort | The QR menu card feels like an app: the cover dish fills the screen with "Åbn menukortet" at the bottom, each category is one scrolling page with all its dishes, a menu bar stays on top with the categories icon and back/forward buttons, the page thumbnails are gone and the allergen box is hidden when a dish has no allergen information. |
