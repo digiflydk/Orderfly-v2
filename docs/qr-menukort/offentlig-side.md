@@ -44,7 +44,7 @@ På menukortet vises cookie-banneret som én smal linje (56 px) øverst i stedet
 - Dansk er standard. `?lang=en` åbner kortet på engelsk.
 - Er telefonen sat til engelsk, og er sproget ikke valgt i linket, vises forslaget "Your phone is in English. Show the menu in English?" med "Yes" og luk. Gæsten skiftes aldrig automatisk.
 - Sprogknappen (DA/EN) på forsiden og kategorioversigten skifter med det samme; man kommer tilbage til den samme kategori. Valget huskes, mens siden er åben.
-- Tekster på siden står i `menuCardCopy` (`src/lib/menu-card/presentation.ts`). Retter, kategorier og allergener vises på engelsk, hvor der er en godkendt oversættelse, ellers på dansk.
+- Tekster på siden står i `menuCardCopy` (`src/lib/menu-card/presentation.ts`). Retter, kategorier og allergener vises på engelsk: en tekst skrevet af en person, ellers den automatiske oversættelse (`brands/{brandId}/menuCardTranslations/{locationId}`, se `admin.md`), ellers den danske tekst, indtil oversættelsen er klar. Mangler der engelsk, starter siden en oversættelse efter svaret (Next `after`), højst én gang pr. kort hvert 10. minut. Test: `tests/unit/menu-card.cjs` og `tests/unit/menu-card-public.cjs`.
 - Sidens rod får `lang="da"` eller `lang="en"`.
 
 ## Tilgængelighed

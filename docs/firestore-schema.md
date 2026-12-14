@@ -78,7 +78,16 @@ One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-ca
 | `revision` | number | ✅ | Counts up on every save; a save with an older revision is rejected (two editors cannot overwrite each other) |
 | `updatedAt`, `updatedBy` | timestamp, string | ✅ | Server time and the actor ID of the last save |
 
-The menu-card module writes only the products' `translations.en` fields (listed under products), and only after the user saves them.
+The menu-card module never writes products. Person-written English lives on the products' and allergens' `translations.en` fields (product sheet, allergen sheet).
+
+## Collection: `brands/{brandId}/menuCardTranslations` (QR-menukort, automatic English)
+One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written when a card is saved and after a guest visit that found texts without English (at most once per card every 10 minutes). Read by the public page.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `brandId`, `locationId` | string | ✅ | Match the path |
+| `entries` | `{da, en}`[] | | Gemini translation of each Danish text on the card that has no person-written English (category titles, dish names and descriptions, allergen names). Keyed by the Danish text, so a changed text is translated again; entries no longer on the card are dropped on the next run |
+| `attemptedAt` | timestamp | ✅ | Start of the last translation run (the 10-minute retry limit for guest visits) |
 
 ---
 

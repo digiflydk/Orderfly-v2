@@ -10,16 +10,14 @@ before(async()=>{
  const actions=write('actions.js',`
  const query=()=>new URLSearchParams(location.search);
  const record=(name,value)=>{window.__calls=(window.__calls||[]).concat([[name,value]]);};
- const product=(id,name,extra={})=>({id,name,description:'',price:95,menuCardPrice:95,imageUrl:null,categoryId:'pizza',visible:true,en:{productName:'',description:''},...extra});
+ const product=(id,name,extra={})=>({id,name,description:'',price:95,menuCardPrice:95,imageUrl:null,categoryId:'pizza',visible:true,...extra});
  export const editor=()=>({brandId:'b1',locationId:'l1',locationName:'Amager',card:null,
-  products:[product('p1','Margherita',{description:'Tomat og ost',imageUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='}),product('p2','Pepperoni',{en:{productName:'Pepperoni',description:''}}),product('p3','Gammel pizza',{visible:false}),product('p4','Cola',{categoryId:'drinks',price:30,menuCardPrice:25,en:{productName:'Coke',description:''}})],
+  products:[product('p1','Margherita',{description:'Tomat og ost',imageUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='}),product('p2','Pepperoni'),product('p3','Gammel pizza',{visible:false}),product('p4','Cola',{categoryId:'drinks',price:30,menuCardPrice:25})],
   categories:[{id:'pizza',name:'Pizza'},{id:'drinks',name:'Drikkevarer'}],publicUrl:'https://esmeralda.orderfly.dk/menukort/amager',previewPath:'/esmeralda/menukort/amager?preview=1',
-  canEdit:!query().has('viewer'),canTranslate:true,canCreateQr:!query().has('viewer')});
+  canEdit:!query().has('viewer'),canCreateQr:!query().has('viewer')});
  export async function saveMenuCardAction(value){record('save',value);
   if(query().has('conflict'))return {ok:false,error:'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.'};
-  return {ok:true,value:{...value.card,revision:value.revision+1}};}
- export async function suggestMenuCardTranslationsAction(value){record('suggest',value);return {ok:true,value:value.productIds.map(id=>({id,productName:id==='p1'?'Margherita':'',description:id==='p1'?'Tomato and cheese':''}))};}
- export async function saveProductTranslationsAction(value){record('translations',value);return {ok:true,value:value.translations};}`);
+  return {ok:true,value:{...value.card,revision:value.revision+1,translated:!query().has('untranslated')}};}`);
  // The overview's server reads, auth errors and redirect: fixture rows chosen by the query string.
  const authority=write('authority.js',`export class AuthorityError extends Error{constructor(code,status=403){super(code);this.status=status;}}`);
  write('overview.js',`import{AuthorityError}from'@/lib/access/authority';
@@ -128,7 +126,7 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   await page.getByRole('status').filter({hasText:'Ændringerne er ikke gemt.'}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Alle menukort'}).getAttribute('href'),'/superadmin/menu-cards');
   await page.getByRole('button',{name:'Gem menukort'}).click();
-  await page.getByRole('status').filter({hasText:'Menukortet er gemt.'}).waitFor();
+  await page.getByRole('status').filter({hasText:'Menukortet er gemt og oversat til engelsk.'}).waitFor();
   await page.getByRole('status').filter({hasText:'Udgivet: gæsterne kan åbne kortet med QR-koden.'}).waitFor();
   const qr=new URL(await page.getByRole('link',{name:'Lav QR-kode'}).getAttribute('href'),origin);
   assert.equal(qr.pathname,'/superadmin/qr-codes');
@@ -142,25 +140,21 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
  }finally{await page.close();}
 });
 
-test('missing panel suggests translations into an editable table and saves only on request',async()=>{
- const page=await open(1280);
- try{
-  await page.getByRole('button',{name:'Opret menukort'}).click();
-  await page.getByLabel('Kategori fra kataloget').selectOption('pizza');
-  await page.getByRole('button',{name:'Tilføj hel kategori'}).click();
-  const gaps=page.getByRole('region',{name:'Mangler'});
-  assert.match(await gaps.innerText(),/Margherita: engelsk tekst/);assert.match(await gaps.innerText(),/Pepperoni: billede/);
-  await gaps.getByRole('button',{name:'Foreslå alle oversættelser'}).click();
-  await page.getByLabel('Engelsk navn for Margherita').waitFor();
-  assert.deepEqual((await calls(page,'suggest'))[0],{brandId:'b1',locationId:'l1',productIds:['p1']});
-  assert.equal(await page.getByLabel('Engelsk beskrivelse for Margherita').inputValue(),'Tomato and cheese');
-  await page.getByLabel('Engelsk navn for Margherita').fill('Margherita pizza');
-  assert.equal((await calls(page,'translations')).length,0);
-  await page.getByRole('button',{name:'Gem oversættelser'}).click();
-  await page.getByRole('status').filter({hasText:'Oversættelserne er gemt på produkterne.'}).waitFor();
-  assert.deepEqual((await calls(page,'translations'))[0],{brandId:'b1',translations:[{id:'p1',productName:'Margherita pizza',description:'Tomato and cheese',loaded:{productName:'',description:''}}]});
-  assert.doesNotMatch(await gaps.innerText(),/Margherita: engelsk tekst/);
- }finally{await page.close();}
+test('saving translates automatically: no manual translation step, and a failed translation is reported',async()=>{
+ for(const [query,notice] of [['','Menukortet er gemt og oversat til engelsk.'],['untranslated','Menukortet er gemt, men den engelske oversættelse fejlede.']]){
+  const page=await open(1280,query&&`?${query}`);
+  try{
+   await page.getByRole('button',{name:'Opret menukort'}).click();
+   await page.getByLabel('Kategori fra kataloget').selectOption('pizza');
+   await page.getByRole('button',{name:'Tilføj hel kategori'}).click();
+   const gaps=page.getByRole('region',{name:'Mangler'});
+   assert.match(await gaps.innerText(),/Pepperoni: billede/);assert.doesNotMatch(await gaps.innerText(),/engelsk/i);
+   assert.equal(await gaps.getByRole('button').count(),0,'no translation buttons');
+   assert.equal(await page.getByLabel('Engelsk titel').first().getAttribute('placeholder'),'Oversættes automatisk');
+   await page.getByRole('button',{name:'Gem menukort'}).click();
+   await page.getByRole(query?'alert':'status').filter({hasText:notice}).waitFor();
+  }finally{await page.close();}
+ }
 });
 
 test('a save conflict keeps the draft and a viewer gets no edit controls',async()=>{

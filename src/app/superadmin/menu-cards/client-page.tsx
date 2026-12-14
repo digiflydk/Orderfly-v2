@@ -9,9 +9,9 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import { formatDKK } from '@/lib/catalog-display';
-import { MAX_TRANSLATION_PRODUCTS, MENU_CARD_LIMITS, menuCardProductIds, type MenuCardInput, type MenuCardSection } from '@/lib/menu-card/schema';
-import type { MenuCardEditor, MenuCardEditorProduct, MenuCardSuggestion } from '@/lib/menu-card/admin';
-import { saveMenuCardAction, saveProductTranslationsAction, suggestMenuCardTranslationsAction } from './actions';
+import { MENU_CARD_LIMITS, menuCardProductIds, type MenuCardInput, type MenuCardSection } from '@/lib/menu-card/schema';
+import type { MenuCardEditor, MenuCardEditorProduct } from '@/lib/menu-card/admin';
+import { saveMenuCardAction } from './actions';
 
 type Notice = { error: boolean; text: string } | null;
 
@@ -26,12 +26,10 @@ const move = <T,>(list: T[], index: number, by: -1 | 1) => {
 };
 function missing(product: MenuCardEditorProduct) {
   return [
-    ...(!product.en.productName || product.description && !product.en.description ? ['engelsk tekst'] : []),
     ...(!product.imageUrl ? ['billede'] : []),
     ...(product.menuCardPrice < product.price ? ['menukort-pris under afhentningspris'] : []),
   ];
 }
-const missingEnglish = (product: MenuCardEditorProduct) => !product.en.productName || !!product.description && !product.en.description;
 
 function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
   return <Button type="button" variant="outline" size="icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}>{children}</Button>;
@@ -53,7 +51,6 @@ function ProductRow({ product, id, actions }: { product?: MenuCardEditorProduct;
 export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
   const [editor, setEditor] = useState<MenuCardEditor>(initial);
   const [draft, setDraft] = useState<MenuCardInput | null>(() => cardOf(initial));
-  const [suggestions, setSuggestions] = useState<Array<MenuCardSuggestion & { loaded: MenuCardEditorProduct['en'] }> | null>(null);
   const [newTitle, setNewTitle] = useState({ da: '', en: '' });
   const [categoryId, setCategoryId] = useState('');
   const [picker, setPicker] = useState<{ sectionId: string; search: string } | null>(null);
@@ -61,7 +58,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
   const [notice, setNotice] = useState<Notice>(null);
 
   const saved = cardOf(editor);
-  const cardDirty = JSON.stringify(draft) !== JSON.stringify(saved), dirty = cardDirty || suggestions !== null;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   useEffect(() => {
     if (!dirty) return;
     let confirmed = false;
@@ -107,39 +104,10 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
       if (!result.ok) { setNotice({ error: true, text: result.error }); return; }
       setEditor({ ...editor, card: { ...result.value, updatedAt: new Date().toISOString() } });
       setDraft({ published: result.value.published, coverProductId: result.value.coverProductId, sections: result.value.sections });
-      setNotice({ error: false, text: 'Menukortet er gemt.' });
+      setNotice(result.value.translated ? { error: false, text: 'Menukortet er gemt og oversat til engelsk.' } : { error: true, text: 'Menukortet er gemt, men den engelske oversættelse fejlede. Den prøves igen automatisk; indtil da vises dansk tekst.' });
     } catch { setNotice({ error: true, text: 'Vi kunne ikke bekræfte, at menukortet blev gemt. Dine ændringer er stadig i formularen.' }); }
     finally { setBusy(false); }
   };
-  const suggest = async () => {
-    const productIds = cardProducts.filter(missingEnglish).map(p => p.id);
-    setBusy(true); setNotice(null);
-    try {
-      const result = await suggestMenuCardTranslationsAction({ brandId: editor.brandId, locationId: editor.locationId, productIds: productIds.slice(0, MAX_TRANSLATION_PRODUCTS) });
-      if (!result.ok) { setNotice({ error: true, text: result.error }); return; }
-      // Existing approved English text is kept; only missing fields take the suggestion.
-      setSuggestions(productIds.flatMap(id => {
-        const product = products.get(id)!, suggestion = result.value.find(s => s.id === id);
-        return suggestion ? [{ id, productName: product.en.productName || suggestion.productName, description: product.en.description || suggestion.description, loaded: product.en }] : [];
-      }));
-      if (!result.value.length) setNotice({ error: true, text: 'Der kom ingen forslag. Prøv igen eller skriv teksterne på produktarket.' });
-    } catch { setNotice({ error: true, text: 'Oversættelsesforslagene kunne ikke laves. Prøv igen.' }); }
-    finally { setBusy(false); }
-  };
-  const saveTranslations = async () => {
-    if (!suggestions?.length) return;
-    setBusy(true); setNotice(null);
-    try {
-      const result = await saveProductTranslationsAction({ brandId: editor.brandId, translations: suggestions });
-      if (!result.ok) { setNotice({ error: true, text: result.error }); return; }
-      const saved = new Map(result.value.map(row => [row.id, row]));
-      setEditor({ ...editor, products: editor.products.map(p => saved.has(p.id) ? { ...p, en: { productName: saved.get(p.id)!.productName.trim(), description: saved.get(p.id)!.description.trim() } } : p) });
-      setSuggestions(null);
-      setNotice({ error: false, text: 'Oversættelserne er gemt på produkterne.' });
-    } catch { setNotice({ error: true, text: 'Vi kunne ikke bekræfte, at oversættelserne blev gemt. Teksterne er stadig i tabellen.' }); }
-    finally { setBusy(false); }
-  };
-
   const qrHref = editor.publicUrl && `/superadmin/qr-codes?${new URLSearchParams({ brandId: editor.brandId, locationId: editor.locationId, destination: editor.publicUrl, name: `QR-menukort ${editor.locationName}` })}`;
   const gaps = cardProducts.map(product => ({ product, missing: missing(product) })).filter(row => row.missing.length);
   const pickerResults = picker ? editor.products.filter(p => p.visible && !onCard.has(p.id) && p.name.toLocaleLowerCase('da').includes(picker.search.trim().toLocaleLowerCase('da'))).slice(0, 12) : [];
@@ -169,10 +137,10 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
         </AdminSelectField>
         <span className="flex flex-1 flex-wrap justify-end gap-2">
           {editor.previewPath && <Button asChild variant="outline"><a href={editor.previewPath} target="_blank" rel="noopener noreferrer"><ExternalLink /> Åbn forhåndsvisning</a></Button>}
-          {editor.canCreateQr && qrHref && (cardDirty ? <Button type="button" variant="outline" disabled title="Gem menukortet først"><QrCode /> Lav QR-kode</Button> : <Button asChild variant="outline"><a href={qrHref}><QrCode /> Lav QR-kode</a></Button>)}
-          {editor.canEdit && <Button type="button" disabled={!canEdit || !cardDirty || draft.sections.some(s => !s.title.da.trim())} onClick={() => void save()}>Gem menukort</Button>}
+          {editor.canCreateQr && qrHref && (dirty ? <Button type="button" variant="outline" disabled title="Gem menukortet først"><QrCode /> Lav QR-kode</Button> : <Button asChild variant="outline"><a href={qrHref}><QrCode /> Lav QR-kode</a></Button>)}
+          {editor.canEdit && <Button type="button" disabled={!canEdit || !dirty || draft.sections.some(s => !s.title.da.trim())} onClick={() => void save()}>Gem menukort</Button>}
         </span>
-        <p role="status" className="w-full text-sm">{cardDirty ? 'Ændringerne er ikke gemt. Gæsterne ser først dem, når du trykker "Gem menukort".'
+        <p role="status" className="w-full text-sm">{dirty ? 'Ændringerne er ikke gemt. Gæsterne ser først dem, når du trykker "Gem menukort".'
           : editor.card?.published ? 'Udgivet: gæsterne kan åbne kortet med QR-koden.' : 'Ikke udgivet: QR-koden viser "siden findes ikke", indtil kortet er slået til og gemt.'}</p>
         {!editor.publicUrl && <p className="w-full text-sm text-muted-foreground">Brandet eller afdelingen mangler en webadresse, så der kan ikke vises et link.</p>}
       </section>
@@ -183,7 +151,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
         {draft.sections.map((section, index) => <article key={section.id} aria-label={`Kategori ${section.title.da}`} className="space-y-3 rounded-lg border bg-white p-4">
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid flex-1 gap-1 text-sm font-medium">Dansk titel<Input value={section.title.da} maxLength={MENU_CARD_LIMITS.title} disabled={!canEdit} onChange={event => updateSection(section.id, s => ({ ...s, title: { ...s.title, da: event.target.value } }))} /></label>
-            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input value={section.title.en ?? ''} maxLength={MENU_CARD_LIMITS.title} disabled={!canEdit} onChange={event => updateSection(section.id, s => ({ ...s, title: { da: s.title.da, ...(event.target.value ? { en: event.target.value } : {}) } }))} /></label>
+            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input placeholder="Oversættes automatisk" value={section.title.en ?? ''} maxLength={MENU_CARD_LIMITS.title} disabled={!canEdit} onChange={event => updateSection(section.id, s => ({ ...s, title: { da: s.title.da, ...(event.target.value ? { en: event.target.value } : {}) } }))} /></label>
             <IconButton label={`Flyt ${section.title.da} op`} disabled={!canEdit || index === 0} onClick={() => updateSections(s => move(s, index, -1))}><ArrowUp /></IconButton>
             <IconButton label={`Flyt ${section.title.da} ned`} disabled={!canEdit || index === draft.sections.length - 1} onClick={() => updateSections(s => move(s, index, 1))}><ArrowDown /></IconButton>
             <IconButton label={`Slet kategorien ${section.title.da}`} disabled={!canEdit} onClick={() => updateSections(s => s.filter(row => row.id !== section.id))}><Trash2 /></IconButton>
@@ -207,7 +175,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
         {editor.canEdit && <div className="grid gap-4 rounded-lg border bg-white p-4 md:grid-cols-2">
           <div className="flex flex-wrap items-end gap-2">
             <label className="grid flex-1 gap-1 text-sm font-medium">Ny kategori (dansk)<Input value={newTitle.da} maxLength={MENU_CARD_LIMITS.title} onChange={event => setNewTitle({ ...newTitle, da: event.target.value })} /></label>
-            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel (valgfri)<Input value={newTitle.en} maxLength={MENU_CARD_LIMITS.title} onChange={event => setNewTitle({ ...newTitle, en: event.target.value })} /></label>
+            <label className="grid flex-1 gap-1 text-sm font-medium">Engelsk titel<Input placeholder="Oversættes automatisk" value={newTitle.en} maxLength={MENU_CARD_LIMITS.title} onChange={event => setNewTitle({ ...newTitle, en: event.target.value })} /></label>
             <Button type="button" disabled={!canEdit || !newTitle.da.trim() || draft.sections.length >= MENU_CARD_LIMITS.sections} onClick={addSection}><Plus /> Tilføj kategori</Button>
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -223,27 +191,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
       <section aria-labelledby="menu-card-gaps" className="space-y-3 rounded-lg border bg-white p-4">
         <h2 id="menu-card-gaps" className="text-lg font-semibold">Mangler</h2>
         {gaps.length ? <ul className="space-y-1 text-sm">{gaps.map(({ product, missing }) => <li key={product.id}><span className="font-medium">{product.name}</span>: {missing.join(', ')}</li>)}</ul>
-          : <p className="text-sm text-muted-foreground">Alle retter på kortet har engelsk tekst, billede og en gyldig pris.</p>}
-        {editor.canEdit && editor.canTranslate && cardProducts.some(missingEnglish) && !suggestions && <Button type="button" variant="outline" disabled={!canEdit} onClick={() => void suggest()}>Foreslå alle oversættelser</Button>}
-        {suggestions && <div className="space-y-3">
-          <p className="text-sm">Forslagene er ikke gemt. Ret teksterne og tryk “Gem oversættelser”. Tomme felter fjerner den engelske tekst.</p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead><tr className="text-left text-xs text-muted-foreground"><th className="p-2">Dansk</th><th className="p-2">Engelsk</th></tr></thead>
-              <tbody>{suggestions.map((row, index) => { const product = products.get(row.id); return <tr key={row.id} className="border-t align-top">
-                <td className="p-2"><span className="block font-medium">{product?.name}</span><span className="block text-muted-foreground">{product?.description}</span></td>
-                <td className="space-y-2 p-2">
-                  <Input aria-label={`Engelsk navn for ${product?.name}`} value={row.productName} maxLength={MENU_CARD_LIMITS.productName} disabled={busy} onChange={event => setSuggestions(suggestions.map((s, i) => i === index ? { ...s, productName: event.target.value } : s))} />
-                  {(product?.description || row.description) && <textarea aria-label={`Engelsk beskrivelse for ${product?.name}`} className="min-h-20 w-full rounded-md border bg-background px-3 py-2 text-sm" value={row.description} maxLength={MENU_CARD_LIMITS.description} disabled={busy} onChange={event => setSuggestions(suggestions.map((s, i) => i === index ? { ...s, description: event.target.value } : s))} />}
-                </td>
-              </tr>; })}</tbody>
-            </table>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={busy || !suggestions.length} onClick={() => void saveTranslations()}>Gem oversættelser</Button>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => setSuggestions(null)}>Kassér forslag</Button>
-          </div>
-        </div>}
+          : <p className="text-sm text-muted-foreground">Alle retter på kortet har billede og en gyldig pris.</p>}
       </section>
     </>}
   </div>;
