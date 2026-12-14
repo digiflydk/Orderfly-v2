@@ -61,7 +61,7 @@ function DishSheet({ dish, language, copy, onClose }: { dish: MenuCardDish; lang
         </div>
         {dish.schedule && <p className="mc-schedule">{dish.schedule}</p>}
         {dish.description && <p className="mc-sheet-description">{dish.description}</p>}
-        {!!dish.contents?.length && <ul className="mc-menu-contents" aria-label={copy.menuContents}>{dish.contents.map(line => <li key={line}>{line}</li>)}</ul>}
+        {!!dish.contents?.length && <ul className="mc-menu-contents" aria-label={copy.menuContents}>{dish.contents.map((line, index) => <li key={index}>{line}</li>)}</ul>}
         {dish.vegetarian && <div><span className="mc-badge">{copy.vegetarian}</span></div>}
         {dish.allergens.length > 0 && <section className="mc-allergens" aria-labelledby="mc-allergens">
           <h3 id="mc-allergens">{copy.allergens}</h3>

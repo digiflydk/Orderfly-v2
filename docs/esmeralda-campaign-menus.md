@@ -8,7 +8,7 @@ All documents get new deterministic ids ending in `-20261214` and `setupMigratio
 
 | Document | Content |
 |---|---|
-| `products/esmeralda-cheese-burger-20261214` | "Cheese burger", burger category, 99 kr pickup and delivery, active, also sold alone, no options or image (the owner adds text/photo in admin), sorted right after the existing burgers |
+| `products/esmeralda-cheese-burger-20261214` | "Cheese burger", burger category, 99 kr pickup and delivery, active, also sold alone, short description "Burger med cheddarost.", no options or image (the owner adjusts text and adds a photo in admin), sorted right after the existing burgers |
 | `products/esmeralda-entrecote-200g-20261214` | "Entrecote 200 g", steak category, `comboOnly` (only inside menus), 149 kr, photo of 43. Entrecote, options "Tilberedning af kød" (`hS2ETBOgQ5kPiN9PvEAn`) and "Sauce til steak" |
 | `topping_groups/esmeralda-sauce-til-steak-20261214` + three `toppings` | "Sauce til steak", choose exactly one: Champignonsauce, Pebersauce, Bearnaise (0 kr) |
 | `comboMenus/esmeralda-frokost-pizza-20261214` | "Frokost: Pizza + sodavand", 70 kr, pickup, every day 11–15: pizza 1–5 + 0,33 l soda (7 choices) |
