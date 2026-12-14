@@ -28,18 +28,18 @@ export async function readMenuCardTranslations(brandId: string, locationId: stri
 /** The texts the card shows that have neither person-written nor automatic English. */
 export function missingMenuCardTranslations(card: MenuCard, products: MenuCardProduct[], allergens: Allergen[], auto: MenuCardAutoTranslations) {
   const { names, descriptions } = menuCardUntranslated(card, products, allergens);
-  return { names: names.filter(t => !auto[t]), descriptions: descriptions.filter(t => !auto[t]), wanted: new Set([...names, ...descriptions]) };
+  return { names: names.filter(t => !Object.hasOwn(auto, t)), descriptions: descriptions.filter(t => !Object.hasOwn(auto, t)), wanted: new Set([...names, ...descriptions]) };
 }
 
 /**
  * Translates the card's missing texts and stores them with the still-used earlier ones (unused entries are
  * dropped). `retry` (guest visits) skips the run when one started within AUTO_TRANSLATION_RETRY_MS, so a busy
- * card never calls Gemini twice for the same gap. Returns the number of new translations.
+ * card never calls Gemini twice for the same gap. Returns how many texts were translated and how many are still missing.
  */
 export async function translateMenuCard(
   card: MenuCard, products: MenuCardProduct[], allergens: Allergen[],
   options: { retry?: boolean } = {}, translate?: MenuTranslator,
-): Promise<number> {
+): Promise<{ translated: number; missing: number }> {
   const db = getAdminDb(), ref = db.doc(menuCardTranslationsPath(card.brandId, card.locationId));
   const claimed = await db.runTransaction(async tx => {
     const data = (await tx.get(ref)).data() as Stored | undefined;
@@ -47,19 +47,29 @@ export async function translateMenuCard(
     if (!missing.names.length && !missing.descriptions.length) return null;
     if (options.retry && (data?.attemptedAt?.toMillis?.() ?? 0) > Date.now() - AUTO_TRANSLATION_RETRY_MS) return null;
     tx.set(ref, { brandId: card.brandId, locationId: card.locationId, attemptedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return missing;
+    return { ...missing, known: entries(data) };
   });
-  if (!claimed) return 0;
+  if (!claimed) return { translated: 0, missing: 0 };
   // Names go in the name field and descriptions in the description field, so each gets the right style and limit.
-  const texts = [...claimed.names, ...claimed.descriptions];
-  const items = texts.map((da, i) => i < claimed.names.length ? { id: String(i), productName: da, description: '' } : { id: String(i), productName: '', description: da })
-    .filter(item => item.productName.length <= MENU_CARD_LIMITS.productName && item.description.length <= MENU_CARD_LIMITS.description);
+  // A text that cannot be sent (empty or over the limit) is stored as itself, so it is shown in Danish and not retried.
+  const texts = [...claimed.names, ...claimed.descriptions], kept: MenuCardAutoTranslations = {};
+  const items = texts.flatMap((da, i) => {
+    const item = i < claimed.names.length ? { id: String(i), productName: da, description: '' } : { id: String(i), productName: '', description: da };
+    if (da.trim() && item.productName.length <= MENU_CARD_LIMITS.productName && item.description.length <= MENU_CARD_LIMITS.description) return [item];
+    kept[da] = da; return [];
+  });
   const batches = [];
   for (let i = 0; i < items.length; i += MAX_TRANSLATION_BATCH) batches.push(suggestMenuTranslations(items.slice(i, i + MAX_TRANSLATION_BATCH), translate));
-  const translated = Object.fromEntries((await Promise.all(batches)).flat().map(t => [texts[Number(t.id)], t.productName || t.description]).filter(([, en]) => en));
+  // A failed batch loses only its own texts; they stay missing and are retried.
+  const settled = await Promise.allSettled(batches);
+  settled.forEach(result => { if (result.status === 'rejected') console.error('[menu-card] Translation batch failed', result.reason); });
+  const translated: MenuCardAutoTranslations = Object.fromEntries(settled.flatMap(result => result.status === 'fulfilled' ? result.value : [])
+    .map(t => [texts[Number(t.id)], t.productName || t.description]).filter(([, en]) => en));
   await db.runTransaction(async tx => {
-    const current = entries((await tx.get(ref)).data() as Stored | undefined), merged = { ...current, ...translated };
-    tx.set(ref, { entries: [...claimed.wanted].filter(da => merged[da]).map(da => ({ da, en: merged[da] })) }, { merge: true });
+    const current = entries((await tx.get(ref)).data() as Stored | undefined), merged = { ...current, ...kept, ...translated };
+    // Drop only texts this run knew were no longer on the card; entries another run added meanwhile stay.
+    const keep = (da: string) => claimed.wanted.has(da) || !Object.hasOwn(claimed.known, da);
+    tx.set(ref, { entries: Object.keys(merged).filter(keep).map(da => ({ da, en: merged[da] })) }, { merge: true });
   });
-  return Object.keys(translated).length;
+  return { translated: Object.keys(translated).length, missing: items.length - Object.keys(translated).length };
 }

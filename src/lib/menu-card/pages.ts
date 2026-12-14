@@ -32,7 +32,7 @@ function image(product: MenuCardProduct, isV2: boolean): MenuCardImage | null {
 export type MenuCardAutoTranslations = Record<string, string>;
 
 /** English text: the person-written translation, else the automatic one, else the Danish text. */
-const english = (manual: string | undefined, danish: string, auto: MenuCardAutoTranslations) => manual?.trim() || auto[danish] || danish;
+const english = (manual: string | undefined, danish: string, auto: MenuCardAutoTranslations) => manual?.trim() || (Object.hasOwn(auto, danish) ? auto[danish] : danish);
 
 function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: Map<string, Allergen>, isV2: boolean, auto: MenuCardAutoTranslations): MenuCardDish {
   const en = language === 'en' ? product.translations?.en : undefined, description = product.description?.trim() || '';

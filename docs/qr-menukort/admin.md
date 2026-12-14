@@ -33,8 +33,9 @@ Panelet **Mangler** viser retter på kortet uden billede eller med en menukort-p
 
 **Engelsk er automatisk** (ejerbeslutning 2026-12-14, 1.10.0; erstatter de manuelle forslag fra 1.6.0). Kategorititler, retternes navne og beskrivelser og allergenernes navne på kortet oversættes af Gemini (`src/lib/menu-card/translations.ts`, samme prompt som produktarket):
 
-- **Når kortet gemmes**, oversættes alle tekster på kortet, der endnu ikke har engelsk. Beskeden siger "Menukortet er gemt og oversat til engelsk." Fejler oversættelsen, er kortet stadig gemt, beskeden siger det, og gæsterne ser dansk tekst, indtil det lykkes.
-- **Når en gæst åbner kortet** og der mangler engelsk (fx en ret, der er omdøbt i kataloget), oversættes det efter svaret, højst én gang pr. kort hvert 10. minut. Indtil da vises den danske tekst.
+- **Når kortet gemmes**, oversættes alle tekster på kortet, der endnu ikke har engelsk. Beskeden siger "Menukortet er gemt og oversat til engelsk." Fejler oversættelsen helt eller delvist, er kortet stadig gemt, beskeden siger det, og gæsterne ser dansk tekst, indtil det lykkes. Det sikre tidspunkt for oversættelse er gem.
+- **Når en gæst åbner kortet** og der mangler engelsk (fx en ret, der er omdøbt i kataloget), oversættes det efter svaret, højst én gang pr. kort hvert 10. minut. Det er en ekstra sikring, ikke en garanti: App Hosting kan bremse arbejde efter svaret, så det kan tage flere besøg. Indtil da vises den danske tekst.
+- En tekst, der ikke kan sendes (tom eller over 120/1000 tegn), gemmes som den danske og prøves ikke igen. Fejler en portion, gemmes de andre, og kun de fejlede prøves igen.
 - Oversættelserne gemmes pr. kort i `brands/{brandId}/menuCardTranslations/{locationId}`, nøglet på den danske tekst: ændres den danske tekst, oversættes den igen, og tekster, der ikke længere står på kortet, ryddes væk. Produkterne skrives aldrig.
 - **Rette en oversættelse:** skriv den engelske tekst på produktarket ("Engelsk (menukort)"), i kategoriens felt "Engelsk titel" eller på allergenet. En tekst skrevet af en person bruges altid før den automatiske.
 

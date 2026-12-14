@@ -13,7 +13,7 @@ import { MENU_CARD_ROUTE, menuCardId, menuCardInputSchema, menuCardPath, menuCar
 import { menuCardPrice, menuCardProductVisible, type MenuCardProduct } from './pages';
 import { translateMenuCard } from './translations';
 
-export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', catalogEdit: 'orderfly.catalog:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
+export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
 
 /** A rejected menu-card request with a Danish message that is safe to show. */
 export class MenuCardError extends Error {
@@ -123,8 +123,8 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
 
 /**
  * Saves the card if nobody else saved it since `revision` was read (0 = new card), then translates the texts
- * it shows that have no English yet. A failed translation does not undo the save: `translated` is false and
- * the public page retries.
+ * it shows that have no English yet. A failed translation does not undo the save: `translated` is false when
+ * any text is still without English, and the public page retries.
  */
 export async function saveMenuCard(input: unknown) {
   const { brandId, locationId, revision, card } = parse(saveSchema, input);
@@ -143,7 +143,7 @@ export async function saveMenuCard(input: unknown) {
     return { saved: { ...card, revision: current + 1 }, products };
   });
   let translated = true;
-  try { await translateMenuCard({ ...card, brandId, locationId }, products, await getPublicAllergens()); }
+  try { translated = (await translateMenuCard({ ...card, brandId, locationId }, products, await getPublicAllergens())).missing === 0; }
   catch (error) { translated = false; console.error('[menu-cards] Automatic translation failed', error); }
   return { ...saved, translated };
 }
