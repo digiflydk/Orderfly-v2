@@ -176,6 +176,19 @@ test('a failed batch keeps the others; texts that cannot be sent stay Danish and
  assert.equal(stored().Pizza,'EN Pizza');
 });
 
+test('a run that started before a newer save does not drop entries the newer card uses again',async()=>{
+ let f;
+ f=fixture({gemini:items=>{
+  // While this run translates, the card is saved again and uses Gammel ret again.
+  const cardDoc=f.store.get('brands/b1/menuCards/l1');f.store.set('brands/b1/menuCards/l1',{...cardDoc,revision:cardDoc.revision+1});
+  return items.map(item=>({id:item.id,productName:item.productName&&`EN ${item.productName}`,description:''}));
+ }});
+ f.store.set('brands/b1/menuCardTranslations/l1',{entries:[{da:'Gammel ret',en:'Old dish'}]});
+ await save(f,{card:{published:true,coverProductId:null,sections:[{id:'a',title:{da:'Pizza'},productIds:['p2']}]}});
+ const stored=Object.fromEntries(f.store.get('brands/b1/menuCardTranslations/l1').entries.map(e=>[e.da,e.en]));
+ assert.deepEqual(stored,{'Gammel ret':'Old dish',Pizza:'EN Pizza'},'the card changed meanwhile, so nothing is pruned');
+});
+
 test('the dashboard lists every viewable active location with its card status and dish count',async()=>{
  const f=fixture();
  f.store.set('brands/b1/menuCards/l1',{brandId:'b1',locationId:'l1',published:true,coverProductId:null,sections:[{id:'a',title:{da:'A'},productIds:['p1','p2']},{id:'b',title:{da:'B'},productIds:['p3']}],revision:2,updatedAt:{toDate:()=>new Date('2026-12-14T10:00:00Z')}});

@@ -67,6 +67,8 @@ test('English: person-written text first, then the automatic translation, then D
  assert.deepEqual(s1.dishes[0].allergens,['Gluten (wheat)','Milk']);
  assert.equal(s2.title,'Chicken');assert.equal(s2.dishes[0].name,'Chicken');
  assert.equal(s2.dishes[0].description,'Beskrivelse p2','without any English the Danish text is shown');
+ const onlyEnglish=product('p2',{productName:'Kylling',description:'',translations:{en:{description:'Grilled chicken'}}});
+ assert.equal(buildMenuCardView(c,[p1,onlyEnglish],allergens,'en',{isV2:false,auto}).sections[1].dishes[0].description,'Grilled chicken','person-written English is shown even without a Danish description');
  const da=buildMenuCardView(c,[p1,p2],allergens,'da',{isV2:false,auto});
  assert.equal(da.sections[1].title,'Kylling');assert.equal(da.sections[0].dishes[0].description,'Beskrivelse p1','Danish never uses translations');
  const todo=menuCardUntranslated(c,[p1,p2],allergens);

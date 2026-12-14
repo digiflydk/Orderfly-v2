@@ -39,7 +39,7 @@ function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: M
   return {
     id: product.id,
     name: language === 'en' ? english(en?.productName, product.productName, auto) : product.productName,
-    description: language === 'en' && description ? english(en?.description, description, auto) : description,
+    description: language === 'en' ? english(en?.description, description, auto) : description,
     price: menuCardPrice(product),
     image: image(product, isV2),
     vegetarian: /\(V\)/.test(product.productName),
