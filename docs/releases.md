@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.6.0 | 2026-12-14 | Esmeralda #542 | New QR menu card: guests scan a QR code and flip through the restaurant's menu on their phone in Danish or English; staff choose the dishes, menu-card prices and English texts in admin. |
 | 1.5.0 | 2026-12-13 | Esmeralda #536 | Roles can now be given Marketing rights (see, create, edit, delete and approve) for the new Marketing module in OPSFLY. |
 | 1.4.1 | 2026-12-12 | Frost pizza | The top banner on the product page shows the new photos of all four halal frost pizzas: Kylling, Pepperoni, Sucuk and Kebab. |
 | 1.4.0 | 2026-12-12 | Frost pizza | The product page shows all four halal frost pizzas: Sucuk and Kebab now have their own cards and product pages beside Pepperoni and Kylling, and all four are shown with the same kind of pack photo. |

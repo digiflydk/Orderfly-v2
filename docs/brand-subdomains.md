@@ -9,7 +9,7 @@ Every brand gets a public address under the production domain: `https://{slug}.o
   - 2–40 characters: `a–z`, `0–9` and hyphen; starts and ends with a letter or digit.
   - Unique across all brands. A taken slug is rejected with free alternatives (`esmeralda-2`, …).
   - Reserved names are rejected: `www`, `api`, `admin`, `app`, `staging`, `mail`, `support`, plus first-level app routes and middleware aliases such as `superadmin`, `merchant`, `feedback`, `games` and `m3pizza`, and `club` (the stamp card portal path).
-  - A location cannot use the slug `club`, because `/{brand}/club` is the stamp card portal (`locationSlugError`, enforced in the location form and on the server).
+  - A location cannot use the slugs `club` or `menukort`, because `/{brand}/club` is the stamp card portal and `/{brand}/menukort/{location}` is the QR menu card (`RESERVED_LOCATION_SLUGS` / `locationSlugError`, enforced in the location form and on the server).
   - New brands get a suggestion from the name. Danish letters are spelled out (`æ`→`ae`, `ø`→`oe`, `å`→`aa`); `Pizza & Pasta` → `pizza-pasta`.
 - **Administration.** The brand form shows the resulting public URL. Changing the slug of an existing brand requires an explicit confirmation, because the old subdomain and `/{old-slug}` stop working. The change is written to `auditLogs` with `action: brand_slug_changed`, `brandId`, `oldSlug`, `newSlug`, `actorId` and `createdAt`.
 - **Routing** (`src/middleware.ts`):
@@ -28,6 +28,7 @@ Every brand gets a public address under the production domain: `https://{slug}.o
   | Checkout | `/amager/checkout` | `/esmeralda/amager/checkout` |
   | Stripe return (confirmation, cancel) | `/amager/checkout/confirmation?…` | `/esmeralda/amager/checkout/confirmation?…` |
   | Stamp card | `/club` | `/esmeralda/club` |
+  | QR menu card ([docs/qr-menukort/offentlig-side.md](qr-menukort/offentlig-side.md)) | `/menukort/amager` | `/esmeralda/menukort/amager` |
 
   - One helper builds them: `storefrontPath(slug, onBrandSubdomain, ...segments)` in `src/lib/brand-subdomain.ts`, following `clubBase`. "On the brand subdomain" means `brandSlugFromHost(host) === slug`, so `www`, reserved names, `localhost` and another brand's subdomain keep the long form. The short form is used only when the middleware rewrites it back to the same page, so a location whose slug equals the brand slug (the subdomain serves `/{slug}` as the brand page) or an app-wide path such as `feedback`, `games` or `api` keeps the long form.
   - Server redirects use `storefrontHref` (`src/lib/server/storefront-path.ts`, request host). Stripe `success_url`/`cancel_url` and the pay-at-pickup confirmation in `src/app/checkout/actions.ts` use the checkout origin's host.

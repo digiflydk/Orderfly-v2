@@ -1,0 +1,58 @@
+import 'server-only';
+import { notFound } from 'next/navigation';
+import { unstable_cache } from 'next/cache';
+import { getAdminDb } from '@/lib/firebase-admin';
+import { getBrandAndLocation } from '@/lib/data/brand-location';
+import { getMenuForRender } from '@/lib/server/catalog';
+import { getPublicAllergens } from '@/lib/server/public-allergens';
+import { requireOrderflyAccess } from '@/lib/access/orderfly-session';
+import { AuthorityError } from '@/lib/access/authority';
+import { storefrontV2Enabled } from '@/lib/esmeralda-v2-host';
+import { MENU_CARD_LANGUAGES, menuCardInputSchema, menuCardPath, type MenuCard, type MenuCardLanguage } from './schema';
+import { buildMenuCardView, type MenuCardProduct, type MenuCardView } from './pages';
+
+export type PublicMenuCard = {
+  brandName: string;
+  locationName: string;
+  /** Unpublished card shown to an employee with `orderfly.menu_cards:view` (`?preview=1`). */
+  preview: boolean;
+  views: Record<MenuCardLanguage, MenuCardView>;
+};
+
+/** The stored card, or null when it is missing, invalid or not this brand's and location's. */
+async function readMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
+  const data = (await getAdminDb().doc(menuCardPath(brandId, locationId)).get()).data();
+  if (!data || data.brandId !== brandId || data.locationId !== locationId) return null;
+  const parsed = menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, sections: data.sections });
+  return parsed.success ? { ...parsed.data, brandId, locationId } : null;
+}
+const cachedMenuCard = unstable_cache(readMenuCard, ['menu-card-public-v1'], { revalidate: 60, tags: ['storefront'] });
+
+/** Uncached card for an authorized preview; null when the viewer may not see unpublished cards. */
+async function previewMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
+  try {
+    await requireOrderflyAccess(brandId, [locationId], 'orderfly.menu_cards:view');
+  } catch (error) {
+    if (error instanceof AuthorityError) return null;
+    throw error;
+  }
+  return readMenuCard(brandId, locationId);
+}
+
+/**
+ * Guest view of a location's QR menu card in every card language. Unknown, inactive or foreign
+ * locations, suspended brands and missing, invalid, unpublished or empty cards are not found.
+ */
+export async function loadPublicMenuCard(brandSlug: string, locationSlug: string, options: { preview: boolean }): Promise<PublicMenuCard> {
+  const { brand, location } = await getBrandAndLocation(brandSlug, locationSlug);
+  if (!brand || brand.status === 'suspended' || !location || location.brandId !== brand.id || location.isActive === false) notFound();
+  const draft = options.preview ? await previewMenuCard(brand.id, location.id) : null;
+  const card = draft ?? await cachedMenuCard(brand.id, location.id);
+  if (!card || !(card.published || draft)) notFound();
+  const [menu, allergens] = await Promise.all([getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens()]);
+  const products = Object.values(menu.productsByCategory).flat() as unknown as MenuCardProduct[];
+  const isV2 = storefrontV2Enabled(brand);
+  const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, { isV2 })])) as PublicMenuCard['views'];
+  if (!views.da.pages.length) notFound();
+  return { brandName: brand.name, locationName: location.name, preview: !card.published, views };
+}

@@ -9,7 +9,7 @@ test('native brand layout fetches only its brand and never forwards global marke
   // unexpected data dependencies must still fail this boundary test.
   '@/styles/storefront-v2-checkout.css':{},
   'next/headers':{headers:async()=>new Headers({host:'fixture.orderfly.dk'})},
-  '@/lib/esmeralda-v2-host':{isEsmeraldaV2Host:()=>assert.fail('V2 host check must not run for another brand')},
+  '@/lib/esmeralda-v2-host':{...loadTs('src/lib/esmeralda-v2-host.ts'),isEsmeraldaV2Host:()=>assert.fail('V2 host check must not run for another brand')},
   '@/lib/storefront-home-screen':loadTs('src/lib/storefront-home-screen.ts'),
   '@/lib/server/public-cookie-texts':{getPublicCookieTexts:()=>assert.fail('Cookie texts must not be fetched for a non-V2 brand')},
   '@/lib/cookie-texts':{STOREFRONT_COOKIE_LANGUAGE:'da'},

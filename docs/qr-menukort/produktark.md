@@ -1,0 +1,34 @@
+# QR-menukort: produktark og allergener
+
+Felterne, som QR-menukortet bruger fra produkt- og allergenarket. Rettighed: `orderfly.catalog:edit` (produkter) og platform-superbruger (allergener), som før.
+
+## Produktarket (`/superadmin/products`)
+
+| Felt | Gemmes som | Regel |
+|---|---|---|
+| Pris på menukort | `priceMenuCard` (tal ≥ 0) | Tom = afhentningsprisen (`price`) bruges. Vises kun på QR-menukortet og påvirker aldrig bestilling, kurv eller betaling. |
+| Navn på engelsk | `translations.en.productName` (højst 120 tegn) | Tom = det danske navn vises på engelsk. |
+| Beskrivelse på engelsk | `translations.en.description` (højst 1000 tegn) | Tom = den danske beskrivelse vises på engelsk. |
+
+- Et tømt felt fjerner værdien ved gem. Er begge engelske felter tomme, fjernes `translations.en` helt.
+- Et gem uden de engelske felter (fx fra et ældre skema) lader de gemte oversættelser stå.
+
+## Oversættelsesforslag
+
+- Knappen **Foreslå oversættelse** sender det danske navn og den danske beskrivelse, som de står i formularen lige nu, til serverhandlingen `suggestProductTranslation` (`src/app/superadmin/products/translation-actions.ts`).
+- Serveren kræver `orderfly.catalog:edit` på produktets brand og afdelinger og afviser tom eller for lang dansk tekst, før Gemini kaldes.
+- Forslaget udfylder kun de engelske felter, med noten "Forslag – gennemse og gem for at godkende." Intet gemmes af forslaget.
+- **Godkendelse = gem.** Først når medarbejderen gemmer produktet, er den engelske tekst godkendt og vises på kortet.
+- Fejler oversættelsen, vises "Oversættelsen kunne ikke laves. Prøv igen." og felterne er uændrede.
+
+## Allergenarket (`/superadmin/allergens/new` og `/superadmin/allergens/edit/{id}`)
+
+| Felt | Gemmes som | Regel |
+|---|---|---|
+| Engelsk navn | `translations.en.allergenName` (højst 60 tegn) | Tom = feltet slettes, og det danske navn vises. |
+
+Den offentlige allergen-API (`/api/public/allergens`) er uændret.
+
+## Test
+
+`tests/unit/menu-card-product-sheet.cjs` (gem og ryd pris og oversættelser, for lang tekst, forslagets adgangskontrol og at det aldrig skriver) og `tests/unit/product-save-browser.cjs` (produktarket i browseren). Gemini er mocket i alle tests.

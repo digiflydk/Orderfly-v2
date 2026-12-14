@@ -19,6 +19,7 @@ before(async()=>{
  const actions=file('actions',`export const createOrUpdateProduct=async(_,data)=>{await fetch('/save',{method:'POST',body:data});return {ok:false,error:{message:'Synthetic save rejection'}};};export const duplicateProducts=async()=>{throw Error('Unexpected duplicate');};export const deleteProduct=async()=>{throw Error('Unexpected delete');};export const updateProductSortOrder=async()=>{throw Error('Unexpected reorder');};`);
  const aliases={
   '@/app/superadmin/products/actions':actions,
+  '@/app/superadmin/products/translation-actions':file('translation-actions',`export const suggestProductTranslation=async()=>{throw Error('Unexpected translation');};`),
   '@/app/superadmin/toppings/actions':file('topping-actions',`export const createOrUpdateTopping=async(_,data)=>{await fetch('/topping-save',{method:'POST',body:data});return{error:true,message:'Synthetic topping rejection'};};export const deleteTopping=async()=>{throw Error('Unexpected delete');};`),
   '@/app/superadmin/locations/actions':file('locations',`export const getAllLocations=()=>{throw Error('Unexpected post-mount server action');};`),
   '@/hooks/use-toast':file('toast','const toast=()=>{};export const useToast=()=>({toast});'),

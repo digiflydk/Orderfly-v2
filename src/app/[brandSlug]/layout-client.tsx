@@ -10,7 +10,7 @@ import { Footer } from '@/components/layout/footer';
 import { MenuHeader } from '@/components/layout/menu-header';
 import { useStorefrontV2 } from '@/context/storefront-v2-context';
 import { isClubPath } from '@/lib/loyalty/portal-path';
-import { storefrontSegments } from '@/lib/brand-subdomain';
+import { MENU_CARD_ROUTE, storefrontSegments } from '@/lib/brand-subdomain';
 import { EsmeraldaClubFooter } from './club/portal-frame';
 import type { PublicCookieTexts } from '@/lib/cookie-texts';
 
@@ -58,7 +58,8 @@ export function BrandLayoutClient({
   // Location routes render their header with server-fetched location data.
   const showMenuHeader = isOrderPage && !isClub && segments[0] === 'checkout';
   const Content = isClub || (isOrderPage && !showMenuHeader) ? 'div' : 'main';
-  const showFooter = true;
+  // The QR menu card (/menukort/{location}, MENU_CARD_ROUTE) is a full-screen reader without the storefront footer.
+  const showFooter = segments[0] !== MENU_CARD_ROUTE;
 
   return (
       <div

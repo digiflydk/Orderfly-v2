@@ -1,0 +1,205 @@
+// QR menu card reader (docs/qr-menukort/offentlig-side.md): the real client component with card views
+// built by the production buildMenuCardView from loopback fixtures, under the Esmeralda storefront theme.
+const {test,before,after}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http');
+const {chromium}=require('@playwright/test');
+const {loadTs}=require('../helpers/load-ts.cjs');
+const webpackModule=require('next/dist/compiled/webpack/webpack');webpackModule.init();
+const root=process.cwd();let dir,server,browser,origin;
+const {buildMenuCardView}=loadTs('src/lib/menu-card/pages.ts');
+const pizzaSource=require('../fixtures/esmeralda-pizza-images.json')[0];
+const brandId=pizzaSource.brandId,locationId='l';
+const product=(id,extra)=>({id,brandId,categoryId:'c',productName:id,description:'Tomatsauce, mozzarella og friske råvarer.',price:89,isActive:true,locationIds:[locationId],imageUrl:'/image.svg',...extra});
+const products=[
+ {...pizzaSource,isActive:true,locationIds:[locationId],description:'Tomatsauce og mozzarella.',price:95,allergenIds:['gluten'],translations:{en:{description:'Tomato sauce and mozzarella.'}}},
+ ...Array.from({length:10},(_,i)=>product(`Pizza ${i+2}`,{price:99+i})),
+ product('Salat uden foto',{imageUrl:undefined,description:'Hjertesalat, parmesan og croutons.',translations:{en:{productName:'Salad without photo'}}}),
+ product('Cola',{description:'',price:0}),product('Fanta',{description:'',price:30}),product('Kildevand',{description:'',price:25,imageUrl:undefined}),
+];
+const card={brandId,locationId,published:true,coverProductId:pizzaSource.id,sections:[
+ {id:'pizza',title:{da:'Pizza',en:'Pizzas'},productIds:products.slice(0,11).map(p=>p.id)},
+ {id:'salat',title:{da:'Salater',en:'Salads'},productIds:['Salat uden foto']},
+ {id:'drikke',title:{da:'Drikkevarer',en:'Drinks'},productIds:['Cola','Fanta','Kildevand']},
+]};
+const allergens=[{id:'gluten',allergenName:'Gluten',isActive:true,translations:{en:{allergenName:'Gluten (wheat)'}}}];
+const views=Object.fromEntries(['da','en'].map(language=>[language,buildMenuCardView(card,products,allergens,language,{isV2:true})]));
+function file(name,code){const p=path.join(dir,name+'.js');fs.writeFileSync(p,code);return p;}
+before(async()=>{
+ dir=fs.mkdtempSync(path.join(os.tmpdir(),'menu-card-browser-'));
+ // The server page passes the language from ?lang= and the preview flag; the fixture mirrors that contract.
+ const entry=file('entry',`import React from'react';import{createRoot}from'react-dom/client';import{MenuCardReader}from ${JSON.stringify(path.join(root,'src/components/menu-card/menu-card-reader.tsx'))};
+ const q=new URLSearchParams(window.location.search);
+ createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
+ const loader=file('loader',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
+ const cssLoader=file('css-loader','module.exports=()=>"export {};";');
+ await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js',publicPath:'/'},resolve:{alias:{'@':path.join(root,'src')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-browser-.*entry\.js$/,use:[loader]},{test:/\.css$/,use:[cssLoader]}]}}).run((e,s)=>e?reject(e):s.hasErrors()?reject(Error(s.toString({all:false,errors:true}))):resolve()));
+ const css=['src/styles/commerce-ui.css','src/styles/storefront-v2.css','src/components/menu-card/menu-card.css'].map(f=>fs.readFileSync(f,'utf8')).join('\n');
+ server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  if(url.pathname==='/bundle.js'){res.setHeader('Content-Type','application/javascript; charset=utf-8');return res.end(fs.readFileSync(path.join(dir,'bundle.js')));}
+  if(url.pathname==='/style.css'){res.setHeader('Content-Type','text/css');return res.end(css);}
+  if(url.pathname.startsWith('/images/esmeralda-v2/menu/')&&fs.existsSync('public'+url.pathname)){res.setHeader('Content-Type','image/webp');return res.end(fs.readFileSync('public'+url.pathname));}
+  if(url.pathname==='/image.svg'){res.setHeader('Content-Type','image/svg+xml');return res.end('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#665137"/><circle cx="200" cy="200" r="130" fill="#a1442d"/></svg>');}
+  if(url.pathname==='/favicon.ico'){res.statusCode=204;return res.end();}
+  if(url.pathname==='/fonts/inter/inter-latin-wght-normal.woff2'){res.setHeader('Content-Type','font/woff2');return res.end(fs.readFileSync('public'+url.pathname));}
+  if(url.pathname!=='/'){res.statusCode=404;return res.end();}
+  res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');
+ });
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;
+ browser=await chromium.launch({headless:true,executablePath:process.env.CART_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
+});
+after(async()=>{await browser?.close();await new Promise(r=>server?.close(r));console.log('QA screenshots: '+dir);});
+
+async function open(t,{width=390,query='',locale='da-DK',reducedMotion='reduce'}={}){
+ const context=await browser.newContext({viewport:{width,height:width===320?568:844},locale,reducedMotion,hasTouch:false});t.after(()=>context.close());
+ const page=await context.newPage();page.setDefaultTimeout(8000);const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});t.after(()=>assert.deepEqual(errors,[]));
+ await page.goto(origin+'/'+query);await page.getByRole('heading',{level:1}).waitFor();return page;
+}
+const noOverflow=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+const orderingControls=page=>page.getByRole('button',{name:/bestil|kurv|tilføj|order|cart|add to/i}).or(page.getByRole('link',{name:/bestil|kurv|order|cart/i})).count();
+async function smallTargets(page){
+ return page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>({name:b.getAttribute('aria-label')||b.textContent.trim().slice(0,30),...b.getBoundingClientRect().toJSON()})).filter(b=>b.width<44||b.height<44));
+}
+
+for(const width of [320,390])test(`cover → categories → page reader → dish sheet at ${width}px`,async t=>{
+ const page=await open(t,{width});
+ assert.equal(await page.getByRole('heading',{level:1}).textContent(),'Menukort');
+ assert.equal(await page.getByText('Esmeralda Amager · 5 sider').count(),1);
+ assert.equal(await page.locator('.mc-cover-cutout').getAttribute('loading'),null,'the cover image is not lazy');
+ assert.equal(await page.getByText('Your phone is in English.').count(),0);
+ assert.equal(await noOverflow(page),true);assert.equal(await orderingControls(page),0);
+ await page.screenshot({path:path.join(dir,`cover-${width}.png`)});
+
+ await page.getByRole('button',{name:'Åbn menukortet'}).click();
+ await page.getByRole('heading',{level:1,name:'Kategorier'}).waitFor();
+ assert.deepEqual(await page.locator('.mc-section').evaluateAll(rows=>rows.map(r=>r.innerText.replace(/\s+/g,' ').trim())),['Pizza Side 1–3','Salater Side 4','Drikkevarer Side 5']);
+ assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Kategorier','focus moves to the new screen');
+ assert.deepEqual(await smallTargets(page),[]);
+ await page.screenshot({path:path.join(dir,`categories-${width}.png`)});
+
+ await page.getByRole('button',{name:/^Pizza/}).click();
+ const status=page.locator('.mc-bar-title p');
+ await page.getByRole('heading',{level:2,name:'Pizza'}).waitFor();
+ assert.equal(await status.textContent(),'Side 1 af 5');
+ assert.equal(await page.locator('.mc-dish').count(),5,'at most five dishes per page');
+ assert.equal(await page.getByRole('button',{name:'Forrige side'}).isDisabled(),true);
+ assert.equal(await noOverflow(page),true);assert.equal(await orderingControls(page),0);
+ assert.deepEqual(await smallTargets(page),[]);
+ assert.equal(await page.locator('.mc-dish img').first().getAttribute('loading'),'lazy');
+ assert.match(await page.locator('.mc-dish img').first().getAttribute('src'),/-192\.webp$|thumb/,'pages use the small image');
+ await page.screenshot({path:path.join(dir,`page-${width}.png`)});
+
+ await page.getByRole('button',{name:'Næste side'}).click();assert.equal(await status.textContent(),'Side 2 af 5');
+ const stage=await page.locator('.mc-stage').boundingBox(),y=stage.y+stage.height/2;
+ const swipe=async(from,to)=>{await page.mouse.move(from,y);await page.mouse.down();await page.mouse.move(to,y,{steps:5});await page.mouse.up();};
+ await swipe(stage.x+stage.width*0.8,stage.x+stage.width*0.2);assert.equal(await status.textContent(),'Side 3 af 5','swipe left turns forward');
+ await swipe(stage.x+stage.width*0.2,stage.x+stage.width*0.8);assert.equal(await status.textContent(),'Side 2 af 5','swipe right turns back');
+ assert.equal(await page.getByRole('dialog').count(),0,'a swipe never opens a dish');
+ await page.keyboard.press('ArrowRight');assert.equal(await status.textContent(),'Side 3 af 5');
+ await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');assert.equal(await status.textContent(),'Side 1 af 5');
+ assert.equal(await page.locator('.mc-progress > div').evaluate(e=>e.style.width),'20%');
+
+ const dishButton=page.locator('.mc-dish').first();
+ await dishButton.click();
+ const dialog=page.getByRole('dialog',{name:'1. Margherita (V)'});await dialog.waitFor();
+ assert.equal(await dialog.locator('img.mc-sheet-cutout').count(),1,'cutouts are contained on the dark background');
+ assert.match(await dialog.locator('img').getAttribute('src'),/pizza-.*\.webp$/);
+ assert.equal(await dialog.getByText('95 kr.').count(),1);
+ assert.equal(await dialog.getByText('Vegetar',{exact:true}).count(),1);
+ assert.equal(await dialog.getByText('Gluten',{exact:true}).count(),1);
+ assert.deepEqual(await dialog.getByRole('button').allTextContents().then(names=>names.filter(Boolean)),['Tilbage'],'one text action, no ordering');
+ assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Luk','focus moves into the sheet');
+ await page.keyboard.press('Tab');await page.keyboard.press('Tab');
+ assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('[role=dialog]')),true,'focus stays in the sheet');
+ await page.keyboard.press('ArrowRight');assert.equal(await status.textContent(),'Side 1 af 5','arrows do not turn pages behind the sheet');
+ await page.screenshot({path:path.join(dir,`dish-${width}.png`)});
+ await page.keyboard.press('Escape');
+ assert.equal(await page.getByRole('dialog').count(),0);
+ assert.equal(await dishButton.evaluate(e=>e===document.activeElement),true,'focus returns to the dish');
+
+ await page.getByRole('button',{name:'Side 4',exact:true}).click();
+ await page.getByRole('heading',{level:2,name:'Salater'}).waitFor();
+ assert.equal(await page.locator('.mc-dish img').count(),0,'a dish without photo shows no image');
+ assert.equal(await page.getByText(/Foto mangler/i).count(),0);
+ await page.locator('.mc-dish').first().click();
+ const salad=page.getByRole('dialog',{name:'Salat uden foto'});await salad.waitFor();
+ assert.equal(await salad.locator('img').count(),0);
+ assert.equal(await salad.getByText('Allergener er endnu ikke registreret for denne ret. Spørg venligst personalet.').count(),1);
+ await salad.getByRole('button',{name:'Tilbage'}).click();
+ await page.keyboard.press('ArrowRight');
+ await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
+ assert.equal(await page.locator('.mc-compact .mc-dish').count(),3);
+ assert.equal(await page.locator('.mc-dish-price').first().textContent(),'Inkl.');
+ assert.equal(await page.getByRole('button',{name:'Næste side'}).isDisabled(),true);
+ assert.equal(await noOverflow(page),true);
+
+ await page.getByRole('button',{name:'Kategorier'}).click();
+ assert.equal(await page.locator('.mc-section[data-active]').innerText().then(t=>t.split('\n')[0]),'Drikkevarer');
+ await page.getByRole('button',{name:'Tilbage'}).click();
+ await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
+ await page.getByRole('button',{name:'Luk'}).click();
+ await page.getByRole('button',{name:'Åbn menukortet'}).waitFor();
+});
+
+test('the language toggle switches to English and back without leaving the page',async t=>{
+ const page=await open(t);
+ await page.getByRole('button',{name:'Åbn menukortet'}).click();
+ await page.getByRole('button',{name:/^Pizza/}).click();
+ await page.getByRole('button',{name:'Næste side'}).click();
+ await page.getByRole('button',{name:'Skift sprog til engelsk'}).click();
+ assert.equal(await page.locator('main').getAttribute('lang'),'en');
+ await page.getByRole('heading',{level:2,name:'Pizzas'}).waitFor();
+ assert.equal(await page.locator('.mc-bar-title p').textContent(),'Page 2 of 5','the reader stays on the same page');
+ await page.getByRole('button',{name:'Previous page'}).click();
+ await page.locator('.mc-dish').first().click();
+ const dialog=page.getByRole('dialog');
+ assert.equal(await dialog.getByText('Tomato sauce and mozzarella.').count(),1);
+ assert.equal(await dialog.getByText('Gluten (wheat)').count(),1);
+ assert.equal(await dialog.getByText('Vegetarian',{exact:true}).count(),1);
+ await dialog.getByRole('button',{name:'Back'}).click();
+ await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
+ await page.locator('.mc-dish').first().click();
+ assert.equal(await page.getByRole('dialog').getByText('Allergens have not yet been registered for this dish. Please ask our staff.').count(),1);
+ await page.getByRole('dialog').getByRole('button',{name:'Back'}).click();
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await page.locator('.mc-dish-price').first().textContent(),'Incl.');
+ await page.screenshot({path:path.join(dir,'english-390.png')});
+ await page.getByRole('button',{name:'Change language to Danish'}).click();
+ await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
+});
+
+test('an English phone gets a suggestion, never an automatic switch; ?lang=en opens in English',async t=>{
+ const page=await open(t,{locale:'en-US'});
+ assert.equal(await page.getByRole('heading',{level:1}).textContent(),'Menukort','still Danish');
+ assert.equal(await page.getByText('Your phone is in English.').count(),1);
+ await page.screenshot({path:path.join(dir,'suggestion-390.png')});
+ await page.getByRole('button',{name:'Luk forslag'}).click();
+ assert.equal(await page.getByText('Your phone is in English.').count(),0);
+ assert.equal(await page.getByRole('heading',{level:1}).textContent(),'Menukort');
+
+ const accepted=await open(t,{locale:'en-GB'});
+ await accepted.getByRole('button',{name:'Yes',exact:true}).click();
+ await accepted.getByRole('button',{name:'Open the menu'}).waitFor();
+ assert.equal(await accepted.getByText('Your phone is in English.').count(),0);
+
+ const linked=await open(t,{locale:'en-US',query:'?lang=en'});
+ assert.equal(await linked.getByRole('heading',{level:1}).textContent(),'Menu');
+ assert.equal(await linked.getByText('Your phone is in English.').count(),0);
+ const danishLink=await open(t,{locale:'en-US',query:'?lang=da'});
+ assert.equal(await danishLink.getByText('Your phone is in English.').count(),0,'a language chosen in the link is respected');
+});
+
+test('preview banner, and the page turn animates only without reduced motion',async t=>{
+ const preview=await open(t,{query:'?preview=1'});
+ assert.equal(await preview.getByRole('status').textContent(),'Forhåndsvisning – ikke publiceret');
+ const reduced=await open(t);
+ assert.equal(await reduced.getByRole('status').count(),0);
+ await reduced.getByRole('button',{name:'Åbn menukortet'}).click();await reduced.getByRole('button',{name:/^Pizza/}).click();
+ await reduced.getByRole('button',{name:'Næste side'}).click();
+ assert.equal(await reduced.locator('.mc-paper').evaluate(e=>getComputedStyle(e).animationName),'none');
+ const motion=await open(t,{reducedMotion:'no-preference'});
+ await motion.getByRole('button',{name:'Åbn menukortet'}).click();await motion.getByRole('button',{name:/^Pizza/}).click();
+ await motion.getByRole('button',{name:'Næste side'}).click();
+ assert.equal(await motion.locator('.mc-paper').evaluate(e=>getComputedStyle(e).animationName),'mc-turn-next');
+});

@@ -44,10 +44,41 @@ The global catalog of all menu items across all brands.
 | `productName` | string | ✅ | |
 | `price` | number | ✅ | Base price for pickup |
 | `priceDelivery` | number | | Optional delivery-specific price |
+| `priceMenuCard` | number | | Optional dine-in price shown only on the QR menu card; absent = `price`. Never used for ordering or checkout |
+| `translations.en.productName` | string ≤ 120 | | Approved English name for the QR menu card; absent = Danish name |
+| `translations.en.description` | string ≤ 1000 | | Approved English description for the QR menu card; absent = Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |
 | `toppingGroupIds`| string[] | | Reference to `topping_groups` |
 | `allergenIds` | string[] | | Reference to `allergens` |
 | `sortOrder`| number | | Used for drag-and-drop sorting |
+
+---
+
+## Collection: `allergens`
+Global allergen list shared by all brands (edited by platform superusers).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `allergenName` | string | ✅ | Danish name |
+| `icon` | string | | Icon name |
+| `isActive` | boolean | ✅ | Inactive allergens are hidden from the public API |
+| `translations.en.allergenName` | string ≤ 60 | | English name for the QR menu card; absent = Danish name |
+
+---
+
+## Collection: `brands/{brandId}/menuCards` (QR-menukort)
+One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-card/schema.ts`). Server-only like every collection; written by `/superadmin/menu-cards` (`src/lib/menu-card/admin.ts`) and read by the public page `/menukort/{location}`. It stores product IDs only, never copies of names, prices or images. No index is needed (direct document read).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `brandId`, `locationId` | string | ✅ | Match the path; the location is an active location of the brand when saved |
+| `published` | boolean | ✅ | Unpublished = the public page is 404 (except the admin preview) |
+| `coverProductId` | string \| null | ✅ | Dish on the cover |
+| `sections` | `{id, title: {da, en?}, productIds[]}`[] | ✅ | At most 30 sections of 60 products; a product appears once on the card. Every ID was a product of the brand sold at the location when saved |
+| `revision` | number | ✅ | Counts up on every save; a save with an older revision is rejected (two editors cannot overwrite each other) |
+| `updatedAt`, `updatedBy` | timestamp, string | ✅ | Server time and the actor ID of the last save |
+
+The menu-card module writes only the products' `translations.en` fields (listed under products), and only after the user saves them.
 
 ---
 

@@ -49,6 +49,7 @@ import {
   ScanLine,
   Printer,
   QrCode,
+  BookOpen,
   Mail,
 } from 'lucide-react'
 import { getSuperadminUserContext, type SuperadminUser } from '@/lib/auth/superadmin-context'
@@ -136,6 +137,7 @@ export function SuperAdminSidebarClient({
         { href: '/superadmin/marketing', label: 'Newsletter & Omnisend', icon: Bookmark },
         { href: '/superadmin/games', label: 'Games', icon: Gamepad2 },
         { href: '/superadmin/qr-codes', label: 'QR-koder', icon: QrCode },
+        { href: '/superadmin/menu-cards', label: 'QR-menukort', icon: BookOpen },
         { href: '/merchant/redeem', label: 'Indløs kode', icon: TicketCheck },
         { href: '/superadmin/standard-discounts', label: 'Standard Discounts', icon: Percent },
       ],

@@ -2,6 +2,8 @@
 
 The server page `/superadmin/qr-codes` calls `loadQrWorkspace()` before rendering its client workspace. It is dynamic, uses the Node runtime and is noindex. A verified 401 redirects to `/admin-login`; a verified 403 renders the existing access-denied page. An unavailable or unexpected runtime error renders a generic unavailable pane without a catalogue, provider messages or credentials. This pane is an application error state, not a claim that a Next page can set an arbitrary HTTP 503 status.
 
+Optional query parameters `brandId`, `locationId`, `destination` and `name` (used by the QR-menukort module, `docs/qr-menukort/admin.md`) open the create form once with those values. They only prefill: a brand or location outside the user's own choices is ignored, nothing is saved, and the form is not opened without create permission. Saving validates exactly as a manual entry.
+
 `QrWorkspace` receives the server snapshot: `brands`, `codes`, `capabilities`, `analytics` and `truncated`. Initial mount does not fetch the catalogue again. Truncation remains visible because search and filters apply only to loaded codes. Client flags never replace server authorization.
 
 ## Transport and mutations

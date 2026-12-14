@@ -17,6 +17,7 @@ before(async()=>{
  const actions=file('actions',`export const createOrUpdateProduct=async()=>{throw Error('Unexpected save');};export const duplicateProducts=async()=>{throw Error('Unexpected duplicate');};export const deleteProduct=async()=>{throw Error('Unexpected delete');};export const updateProductSortOrder=async()=>{throw Error('Unexpected reorder');};`);
  const aliases={
   '@/app/superadmin/products/actions':actions,
+  '@/app/superadmin/products/translation-actions':file('translation-actions',`export const suggestProductTranslation=async()=>{throw Error('Unexpected translation');};`),
   '@/app/superadmin/locations/actions':file('locations',`export const getAllLocations=()=>{throw Error('Unexpected post-mount server action');};`),
   '@/hooks/use-toast':file('toast','const toast=()=>{};export const useToast=()=>({toast});'),
   'next/navigation':file('navigation',`const router={push:href=>location.assign(href),refresh:()=>location.reload()};export const useRouter=()=>router;`),

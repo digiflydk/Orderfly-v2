@@ -26,7 +26,7 @@ All routes live under `src/app`. Shared code lives in `src/lib`, `src/components
 - **Products:** `src/app/superadmin/products/page.tsx` (List) / `.../new` (Create) / `.../edit/[productId]` (Edit)
 - **Categories:** `src/app/superadmin/categories/page.tsx` (List) / `.../new` (Create) / `.../edit/[categoryId]` (Edit)
 - **Toppings:** `src/app/superadmin/toppings/page.tsx` (List)
-- **Allergens:** `src/app/superadmin/allergens/page.tsx` (List)
+- **Allergens:** `src/app/superadmin/allergens/page.tsx` (List), `new/page.tsx`, `edit/[allergenId]/page.tsx`, `allergen-form.tsx` (English name for the QR menu card)
 
 ## Promotions
 - **Games / Scratch Card:** `src/app/superadmin/games/*`, `src/components/games/*`, `src/lib/games/scratch-card.ts`
@@ -34,6 +34,13 @@ All routes live under `src/app`. Shared code lives in `src/lib`, `src/components
 - **Voucher Codes:** `src/app/superadmin/discounts/page.tsx`
 - **Combo Menus:** `src/app/superadmin/combos/page.tsx`
 - **Upsells:** `src/app/superadmin/upsells/page.tsx`
+
+## QR-menukort
+- **Admin:** `src/app/superadmin/menu-cards/*` (`page.tsx`, `client-page.tsx`, `actions.ts`); server logic `src/lib/menu-card/admin.ts`
+- **Shared model and pages:** `src/lib/menu-card/schema.ts`, `src/lib/menu-card/pages.ts`; translation suggestions `src/ai/flows/translate-menu-text.ts`
+- **Public page:** `src/app/[brandSlug]/menukort/[locationSlug]/page.tsx`, loader `src/lib/menu-card/public.ts`, texts `src/lib/menu-card/presentation.ts`, reader `src/components/menu-card/`; allergens `src/lib/server/public-allergens.ts`
+- **Product sheet:** menu-card price and English texts in `src/components/superadmin/product-form-page.tsx`; suggestion action `src/app/superadmin/products/translation-actions.ts`
+- **Documentation:** `docs/qr-menukort/` (plan, `admin.md`, `produktark.md`, `offentlig-side.md`)
 
 ## Loyalty (stempelkort)
 - **Backend:** `src/lib/loyalty/stamp-card/*` (rules, counter, membership, admin; standard texts in `texts.ts` (pure) and `program-texts.ts` (server)), routes `src/app/api/merchant/loyalty/*` and `src/app/api/loyalty/[brandSlug]/*`
