@@ -16,7 +16,8 @@ Rettigheden `orderfly.menu_cards` er ikke tildelt nogen ved udrulning. En admini
 
 ## Sådan bruges modulet
 
-1. Vælg **Brand** og **Afdeling**. Kun aktive afdelinger, du har adgang til, vises.
+1. **Oversigten** (`/superadmin/menu-cards`) viser et kort pr. aktiv afdeling, du har adgang til, med status: **Udgivet**, **Ikke udgivet** (QR-koden viser "siden findes ikke") eller **Ikke oprettet**, antal retter og hvornår kortet sidst blev gemt. Klik på afdelingen.
+   Afdelingens side (`/superadmin/menu-cards/{brandId}/{locationId}`) hentes på serveren, så kortet er klar, når siden åbner. **Alle menukort** fører tilbage til oversigten.
 2. Har afdelingen intet kort, står der "Intet menukort for denne afdeling endnu". Tryk **Opret menukort**.
 3. Byg kortet:
    - **Tilføj kategori**: dansk titel og valgfri engelsk titel.
@@ -24,7 +25,7 @@ Rettigheden `orderfly.menu_cards` er ikke tildelt nogen ved udrulning. En admini
    - I en kategori: **Tilføj retter** åbner en søgning i afdelingens synlige retter med navn, afhentningspris, menukort-pris og billede. Retter kan flyttes op og ned og fjernes. Kategorier kan omdøbes, flyttes og slettes.
    - En ret kan kun stå ét sted på kortet.
 4. Vælg **Ret på forsiden** og slå **Publicér menukortet** til eller fra.
-5. Tryk **Gem menukort**. Intet gemmes før. Forlader du siden eller skifter afdeling med ændringer, der ikke er gemt, spørger browseren først.
+5. Tryk **Gem menukort**. Intet gemmes før. Under knapperne står, om kortet er udgivet, eller om der er ændringer, der ikke er gemt. Forlader du siden med ændringer, der ikke er gemt, spørger siden først.
 
 Retter, der senere bliver inaktive, slettes eller flyttes til en anden afdeling, står med mærket "Vises ikke". De bliver i opsætningen, men vises ikke for gæsterne. De kan fjernes og gemmes som normalt.
 
@@ -37,7 +38,7 @@ Panelet **Mangler** viser retter på kortet uden engelsk navn eller beskrivelse,
 ## Links
 
 - **Åbn forhåndsvisning** åbner `/{brand}/menukort/{afdeling}?preview=1` på admin-domænet (orderfly.dk) i en ny fane, fordi login-cookien kun gælder dér og ikke på brandets underdomæne. Forhåndsvisningen viser også et kort, der ikke er publiceret, for brugere med adgang.
-- **Lav QR-kode** åbner QR-modulet med adresse (`https://{brand}.orderfly.dk/menukort/{afdeling}`), navn ("QR-menukort {afdeling}"), brand og afdeling udfyldt. Koden gemmes først, når man trykker Gem i QR-modulet. Lav én kode pr. bord, hvis der skal måles pr. bord.
+- **Lav QR-kode** kan først bruges, når kortet er gemt. Den åbner QR-modulet med adresse (`https://{brand}.orderfly.dk/menukort/{afdeling}`), navn ("QR-menukort {afdeling}"), brand og afdeling udfyldt. Koden gemmes først, når man trykker Gem i QR-modulet. Lav én kode pr. bord, hvis der skal måles pr. bord.
 - Mangler brandet eller afdelingen en webadresse (slug), vises ingen links.
 
 ## Data og samtidige ændringer

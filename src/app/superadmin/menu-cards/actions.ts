@@ -2,7 +2,7 @@
 
 import { revalidateTag } from 'next/cache';
 import { AuthorityError } from '@/lib/access/authority';
-import { MenuCardError, readMenuCardEditor, saveMenuCard, saveProductTranslations, suggestMenuCardTranslations } from '@/lib/menu-card/admin';
+import { MenuCardError, saveMenuCard, saveProductTranslations, suggestMenuCardTranslations } from '@/lib/menu-card/admin';
 
 export type MenuCardActionResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -21,7 +21,6 @@ async function run<T>(operation: () => Promise<T>, refresh = false): Promise<Men
   }
 }
 
-export async function loadMenuCardEditorAction(input: unknown) { return run(() => readMenuCardEditor(input)); }
 export async function saveMenuCardAction(input: unknown) { return run(() => saveMenuCard(input), true); }
 export async function suggestMenuCardTranslationsAction(input: unknown) { return run(() => suggestMenuCardTranslations(input)); }
 export async function saveProductTranslationsAction(input: unknown) { return run(() => saveProductTranslations(input), true); }

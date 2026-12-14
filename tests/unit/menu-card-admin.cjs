@@ -25,9 +25,12 @@ function seed(){
  }));
 }
 
+// Deep copy that keeps Firestore-like timestamps (objects with toDate) as they are.
+const clone=value=>!value||typeof value!=='object'||typeof value.toDate==='function'?value:Array.isArray(value)?value.map(clone):Object.fromEntries(Object.entries(value).map(([key,item])=>[key,clone(item)]));
+
 function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3']},[CATALOG]:{b1:null},[QR]:{b1:['l1']}},batch=2}={}){
  const store=seed(),writes=[],authorized=[],batches=[];let transactions=0;
- const snap=(path)=>({id:path.split('/').pop(),exists:store.has(path),data:()=>store.get(path)&&structuredClone(store.get(path))});
+ const snap=(path)=>({id:path.split('/').pop(),exists:store.has(path),data:()=>store.get(path)&&clone(store.get(path))});
  const ref=path=>({path,get:async()=>snap(path)});
  const query=(name,filters=[])=>({
   where:(field,op,value)=>query(name,[...filters,[field,op,value]]),
@@ -47,6 +50,14 @@ function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3
    requireOrderflyAccess:async(brandId,locationIds,permission)=>{if(!can(permission,brandId,locationIds))throw new AuthorityError('forbidden');},
    orderflySession:async()=>({actorId:'actor-1'}),verifiedOrderflyIdentity:async()=>({provider:'opsfly',subject:'actor-1'}),
   },
+  '@/lib/access/native-catalog':{nativeCatalog:async permission=>{
+   if(!grants[permission])throw new AuthorityError('forbidden');
+   const brands=Object.keys(grants[permission]).map(id=>({id,name:store.get(`brands/${id}`).name,status:'active'}));
+   const locations=[...store.keys()].filter(key=>key.startsWith('locations/')).map(key=>({id:key.split('/')[1],...store.get(key)}))
+    .filter(row=>grants[permission][row.brandId]!==undefined&&(grants[permission][row.brandId]===null||grants[permission][row.brandId].includes(row.id)))
+    .map(row=>({id:row.id,name:row.name,brandId:row.brandId,isActive:row.isActive===true}));
+   return {brands,locations};
+  }},
   '@/lib/access/scoped-data':{authorizeTransaction:async(_tx,_identity,data,permission,kind)=>{
    authorized.push([data.brandId,permission,kind]);
    if(!can(permission,data.brandId,data.locationIds?.length?data.locationIds:null))throw new AuthorityError('forbidden');
@@ -144,4 +155,17 @@ test('saving translations writes only translations.en on own-brand products with
  await assert.rejects(limited.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p2',productName:'Coke',description:'',loaded:{productName:'Coke',description:''}}]}),AuthorityError,'a brand-wide product needs brand-wide catalogue edit');
  await rejectsWith(f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p2',productName:'Cola',description:'',loaded:{productName:'',description:''}}]}),'conflict','English text changed since loading is not overwritten');
  assert.equal(f.writes.length+limited.writes.length,2);
+});
+
+test('the dashboard lists every viewable active location with its card status and dish count',async()=>{
+ const f=fixture();
+ f.store.set('brands/b1/menuCards/l1',{brandId:'b1',locationId:'l1',published:true,coverProductId:null,sections:[{id:'a',title:{da:'A'},productIds:['p1','p2']},{id:'b',title:{da:'B'},productIds:['p3']}],revision:2,updatedAt:{toDate:()=>new Date('2026-12-14T10:00:00Z')}});
+ f.store.set('brands/b1/menuCards/l3',{brandId:'b1',locationId:'l3',published:false,coverProductId:null,sections:[],revision:1});
+ f.store.set('locations/l4',{brandId:'b1',name:'Ny',slug:'ny',isActive:true});
+ assert.deepEqual(await f.admin.readMenuCardOverview(),[
+  {brandId:'b1',brandName:'Esmeralda',locationId:'l1',locationName:'Amager',status:'published',dishes:3,updatedAt:'2026-12-14T10:00:00.000Z'},
+  {brandId:'b1',brandName:'Esmeralda',locationId:'l3',locationName:'Østerbro',status:'draft',dishes:0,updatedAt:null},
+ ],'inactive locations and locations outside the grant are not listed');
+ assert.equal(f.writes.length,0);
+ await assert.rejects(fixture({grants:{}}).admin.readMenuCardOverview(),AuthorityError,'no view grant, no dashboard');
 });

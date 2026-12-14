@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ExternalLink, Plus, QrCode, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Plus, QrCode, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -10,15 +11,13 @@ import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import { formatDKK } from '@/lib/catalog-display';
 import { MAX_TRANSLATION_PRODUCTS, MENU_CARD_LIMITS, menuCardProductIds, type MenuCardInput, type MenuCardSection } from '@/lib/menu-card/schema';
 import type { MenuCardEditor, MenuCardEditorProduct, MenuCardSuggestion } from '@/lib/menu-card/admin';
-import { loadMenuCardEditorAction, saveMenuCardAction, saveProductTranslationsAction, suggestMenuCardTranslationsAction } from './actions';
+import { saveMenuCardAction, saveProductTranslationsAction, suggestMenuCardTranslationsAction } from './actions';
 
-export type MenuCardBrandChoice = { id: string; name: string; locations: Array<{ id: string; name: string }> };
 type Notice = { error: boolean; text: string } | null;
 
 const EMPTY_CARD: MenuCardInput = { published: false, coverProductId: null, sections: [] };
-const DISCARD = 'Du har ændringer, som ikke er gemt. Vil du kassere dem?';
 const newSectionId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const cardOf = (editor: MenuCardEditor | null): MenuCardInput | null => editor?.card ? { published: editor.card.published, coverProductId: editor.card.coverProductId, sections: editor.card.sections } : null;
+const cardOf = (editor: MenuCardEditor): MenuCardInput | null => editor.card ? { published: editor.card.published, coverProductId: editor.card.coverProductId, sections: editor.card.sections } : null;
 const move = <T,>(list: T[], index: number, by: -1 | 1) => {
   const next = [...list], target = index + by;
   if (target < 0 || target >= list.length) return list;
@@ -51,19 +50,15 @@ function ProductRow({ product, id, actions }: { product?: MenuCardEditorProduct;
 }
 
 /** Edits one location's QR menu card. The server rechecks every permission, product and revision. */
-export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] }) {
-  const [brandId, setBrandId] = useState(brands[0]?.id ?? '');
-  const brand = brands.find(b => b.id === brandId);
-  const [locationId, setLocationId] = useState(brand?.locations[0]?.id ?? '');
-  const [editor, setEditor] = useState<MenuCardEditor | null>(null);
-  const [draft, setDraft] = useState<MenuCardInput | null>(null);
+export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
+  const [editor, setEditor] = useState<MenuCardEditor>(initial);
+  const [draft, setDraft] = useState<MenuCardInput | null>(() => cardOf(initial));
   const [suggestions, setSuggestions] = useState<Array<MenuCardSuggestion & { loaded: MenuCardEditorProduct['en'] }> | null>(null);
   const [newTitle, setNewTitle] = useState({ da: '', en: '' });
   const [categoryId, setCategoryId] = useState('');
   const [picker, setPicker] = useState<{ sectionId: string; search: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
-  const request = useRef(0);
 
   const saved = cardOf(editor);
   const cardDirty = JSON.stringify(draft) !== JSON.stringify(saved), dirty = cardDirty || suggestions !== null;
@@ -83,30 +78,10 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
     return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', leave, true); };
   }, [dirty]);
 
-  const load = async (nextBrand: string, nextLocation: string) => {
-    const current = ++request.current;
-    setEditor(null); setDraft(null); setSuggestions(null); setPicker(null); setNotice(null);
-    if (!nextBrand || !nextLocation) return;
-    setBusy(true);
-    try {
-      const result = await loadMenuCardEditorAction({ brandId: nextBrand, locationId: nextLocation });
-      if (current !== request.current) return;
-      if (!result.ok) { setNotice({ error: true, text: result.error }); return; }
-      setEditor(result.value); setDraft(cardOf(result.value));
-    } catch { if (current === request.current) setNotice({ error: true, text: 'Menukortet kunne ikke hentes. Prøv igen.' }); }
-    finally { if (current === request.current) setBusy(false); }
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void load(brandId, locationId); }, []);
-  const select = (nextBrand: string, nextLocation: string) => {
-    if (dirty && !window.confirm(DISCARD)) return;
-    setBrandId(nextBrand); setLocationId(nextLocation); void load(nextBrand, nextLocation);
-  };
-
-  const products = useMemo(() => new Map((editor?.products ?? []).map(p => [p.id, p])), [editor]);
+  const products = useMemo(() => new Map(editor.products.map(p => [p.id, p])), [editor]);
   const onCard = useMemo(() => new Set(draft ? menuCardProductIds({ ...draft, coverProductId: null }) : []), [draft]);
   const cardProducts = [...onCard].flatMap(id => products.get(id) ? [products.get(id)!] : []);
-  const canEdit = editor?.canEdit === true && !busy;
+  const canEdit = editor.canEdit && !busy;
   const updateSections = (update: (sections: MenuCardSection[]) => MenuCardSection[]) => setDraft(card => card && { ...card, sections: update(card.sections) });
   const updateSection = (id: string, update: (section: MenuCardSection) => MenuCardSection) => updateSections(sections => sections.map(s => s.id === id ? update(s) : s));
 
@@ -117,15 +92,15 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
     setNewTitle({ da: '', en: '' });
   };
   const addCategory = () => {
-    const category = editor?.categories.find(c => c.id === categoryId);
+    const category = editor.categories.find(c => c.id === categoryId);
     if (!category) return;
-    const productIds = (editor?.products ?? []).filter(p => p.visible && p.categoryId === category.id && !onCard.has(p.id)).map(p => p.id).slice(0, MENU_CARD_LIMITS.productsPerSection);
+    const productIds = editor.products.filter(p => p.visible && p.categoryId === category.id && !onCard.has(p.id)).map(p => p.id).slice(0, MENU_CARD_LIMITS.productsPerSection);
     updateSections(sections => [...sections, { id: newSectionId(), title: { da: category.name.slice(0, MENU_CARD_LIMITS.title) }, productIds }]);
     setCategoryId('');
   };
 
   const save = async () => {
-    if (!editor || !draft || !canEdit) return;
+    if (!draft || !canEdit) return;
     setBusy(true); setNotice(null);
     try {
       const result = await saveMenuCardAction({ brandId: editor.brandId, locationId: editor.locationId, revision: editor.card?.revision ?? 0, card: draft });
@@ -137,7 +112,6 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
     finally { setBusy(false); }
   };
   const suggest = async () => {
-    if (!editor) return;
     const productIds = cardProducts.filter(missingEnglish).map(p => p.id);
     setBusy(true); setNotice(null);
     try {
@@ -153,7 +127,7 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
     finally { setBusy(false); }
   };
   const saveTranslations = async () => {
-    if (!editor || !suggestions?.length) return;
+    if (!suggestions?.length) return;
     setBusy(true); setNotice(null);
     try {
       const result = await saveProductTranslationsAction({ brandId: editor.brandId, translations: suggestions });
@@ -166,33 +140,24 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
     finally { setBusy(false); }
   };
 
-  const qrHref = editor?.publicUrl && `/superadmin/qr-codes?${new URLSearchParams({ brandId: editor.brandId, locationId: editor.locationId, destination: editor.publicUrl, name: `QR-menukort ${editor.locationName}` })}`;
+  const qrHref = editor.publicUrl && `/superadmin/qr-codes?${new URLSearchParams({ brandId: editor.brandId, locationId: editor.locationId, destination: editor.publicUrl, name: `QR-menukort ${editor.locationName}` })}`;
   const gaps = cardProducts.map(product => ({ product, missing: missing(product) })).filter(row => row.missing.length);
-  const pickerResults = picker ? (editor?.products ?? []).filter(p => p.visible && !onCard.has(p.id) && p.name.toLocaleLowerCase('da').includes(picker.search.trim().toLocaleLowerCase('da'))).slice(0, 12) : [];
+  const pickerResults = picker ? editor.products.filter(p => p.visible && !onCard.has(p.id) && p.name.toLocaleLowerCase('da').includes(picker.search.trim().toLocaleLowerCase('da'))).slice(0, 12) : [];
 
   return <div className="space-y-6">
     <header className="space-y-1">
-      <h1 className="text-2xl font-bold">QR-menukort</h1>
+      <Link href="/superadmin/menu-cards" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:underline"><ArrowLeft className="h-4 w-4" /> Alle menukort</Link>
+      <h1 className="text-2xl font-bold">QR-menukort · {editor.locationName}</h1>
       <p className="text-sm text-muted-foreground">Byg afdelingens menukort af retter fra produktkataloget. Gæsterne åbner det med en QR-kode på bordet.</p>
     </header>
-    <div className="flex flex-wrap items-end gap-3">
-      <AdminSelectField label="Brand" value={brandId} disabled={busy} onChange={event => { const next = brands.find(b => b.id === event.target.value); select(event.target.value, next?.locations[0]?.id ?? ''); }}>
-        {brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
-      </AdminSelectField>
-      <AdminSelectField label="Afdeling" value={locationId} disabled={busy} onChange={event => select(brandId, event.target.value)}>
-        {brand?.locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-      </AdminSelectField>
-    </div>
-    {!brands.length && <p>Du har ikke adgang til nogen aktive afdelinger.</p>}
     {notice && <p role={notice.error ? 'alert' : 'status'} className={notice.error ? 'rounded-md border border-destructive p-3 text-sm' : 'rounded-md border p-3 text-sm'}>{notice.text}</p>}
-    {busy && !editor && <p role="status">Henter menukortet …</p>}
 
-    {editor && !draft && <section className="space-y-3 rounded-lg border bg-white p-6 text-center">
+    {!draft && <section className="space-y-3 rounded-lg border bg-white p-6 text-center">
       <h2 className="text-lg font-semibold">Intet menukort for denne afdeling endnu</h2>
       {editor.canEdit ? <Button type="button" onClick={() => setDraft(EMPTY_CARD)}><Plus /> Opret menukort</Button> : <p className="text-sm text-muted-foreground">Du kan se menukort, men ikke oprette dem.</p>}
     </section>}
 
-    {editor && draft && <>
+    {draft && <>
       <section aria-label="Opsætning" className="flex flex-wrap items-end gap-4 rounded-lg border bg-white p-4">
         <label className="flex items-center gap-2 text-sm font-medium">
           <Switch checked={draft.published} disabled={!canEdit} aria-label="Publicér menukortet" onCheckedChange={published => setDraft({ ...draft, published })} />
@@ -204,9 +169,11 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
         </AdminSelectField>
         <span className="flex flex-1 flex-wrap justify-end gap-2">
           {editor.previewPath && <Button asChild variant="outline"><a href={editor.previewPath} target="_blank" rel="noopener noreferrer"><ExternalLink /> Åbn forhåndsvisning</a></Button>}
-          {editor.canCreateQr && qrHref && <Button asChild variant="outline"><a href={qrHref}><QrCode /> Lav QR-kode</a></Button>}
+          {editor.canCreateQr && qrHref && (cardDirty ? <Button type="button" variant="outline" disabled title="Gem menukortet først"><QrCode /> Lav QR-kode</Button> : <Button asChild variant="outline"><a href={qrHref}><QrCode /> Lav QR-kode</a></Button>)}
           {editor.canEdit && <Button type="button" disabled={!canEdit || !cardDirty || draft.sections.some(s => !s.title.da.trim())} onClick={() => void save()}>Gem menukort</Button>}
         </span>
+        <p role="status" className="w-full text-sm">{cardDirty ? 'Ændringerne er ikke gemt. Gæsterne ser først dem, når du trykker "Gem menukort".'
+          : editor.card?.published ? 'Udgivet: gæsterne kan åbne kortet med QR-koden.' : 'Ikke udgivet: QR-koden viser "siden findes ikke", indtil kortet er slået til og gemt.'}</p>
         {!editor.publicUrl && <p className="w-full text-sm text-muted-foreground">Brandet eller afdelingen mangler en webadresse, så der kan ikke vises et link.</p>}
       </section>
 

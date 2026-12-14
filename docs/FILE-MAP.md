@@ -36,7 +36,7 @@ All routes live under `src/app`. Shared code lives in `src/lib`, `src/components
 - **Upsells:** `src/app/superadmin/upsells/page.tsx`
 
 ## QR-menukort
-- **Admin:** `src/app/superadmin/menu-cards/*` (`page.tsx`, `client-page.tsx`, `actions.ts`); server logic `src/lib/menu-card/admin.ts`
+- **Admin:** `src/app/superadmin/menu-cards/page.tsx` (dashboard of locations), `[brandId]/[locationId]/page.tsx` + `client-page.tsx` (one location's editor), `actions.ts`; server logic `src/lib/menu-card/admin.ts`
 - **Shared model and pages:** `src/lib/menu-card/schema.ts`, `src/lib/menu-card/pages.ts`; translation suggestions `src/ai/flows/translate-menu-text.ts`
 - **Public page:** `src/app/[brandSlug]/menukort/[locationSlug]/page.tsx`, loader `src/lib/menu-card/public.ts`, texts `src/lib/menu-card/presentation.ts`, reader `src/components/menu-card/`; allergens `src/lib/server/public-allergens.ts`
 - **Product sheet:** menu-card price and English texts in `src/components/superadmin/product-form-page.tsx`; suggestion action `src/app/superadmin/products/translation-actions.ts`
