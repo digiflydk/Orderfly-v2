@@ -17,8 +17,8 @@
 .mc-primary { height: 54px; border-radius: 10px; border: 0; background: #e8bf69; color: #111413; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .mc-secondary { height: 52px; border-radius: 10px; border: 1px solid #3a3d3b; background: transparent; font-weight: 600; font-size: 15px; }
 
-/* Cover: the cover dish fills the screen; the open button stays at the bottom (the cover scrolls only on very short screens). */
-.mc-cover { position: relative; height: 100dvh; overflow-y: auto; background: radial-gradient(circle at 50% 42%, #3a3528, #111413 72%); }
+/* Cover: the cover dish fills the screen; the open button stays at the bottom. */
+.mc-cover { position: relative; height: 100dvh; overflow: hidden; background: radial-gradient(circle at 50% 42%, #3a3528, #111413 72%); }
 .mc-preview ~ .mc-cover { height: calc(100dvh - 34px); }
 .mc-cover > :not(.mc-cover-photo) { position: relative; z-index: 2; }
 .mc-cover[data-photo]::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(17,20,19,.55) 0%, rgba(17,20,19,0) 30%, rgba(17,20,19,.35) 55%, #111413 92%); }
