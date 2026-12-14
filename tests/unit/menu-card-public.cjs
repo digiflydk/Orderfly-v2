@@ -19,7 +19,7 @@ function setup({card=storedCard(),place={brand,location},allowed=false,accessErr
  const mod=loadTs('src/lib/menu-card/public.ts',{
   'server-only':{},
   'next/navigation':{notFound:()=>{throw new Error(NOT_FOUND);}},
-  'next/cache':{unstable_cache:(fn,key,options)=>{assert.ok(['menu-card-public-v1','menu-card-translations-v1'].includes(key[0]));assert.ok(options.revalidate<=60);assert.deepEqual(options.tags,['storefront']);return(...args)=>{calls.cached++;return fn(...args);};}},
+  'next/cache':{unstable_cache:(fn,key,options)=>{assert.deepEqual(key,['menu-card-public-v1']);assert.ok(options.revalidate<=60);assert.deepEqual(options.tags,['storefront']);return(...args)=>{calls.cached++;return fn(...args);};}},
   '@/lib/firebase-admin':{getAdminDb:()=>db},
   'firebase-admin/firestore':{FieldValue:{serverTimestamp:()=>({toMillis:()=>Date.now()})}},
   '@/ai/flows/translate-menu-text':{MAX_TRANSLATION_BATCH:40,suggestMenuTranslations:async items=>{calls.gemini++;return gemini(items);}},
@@ -42,7 +42,7 @@ test('a published card renders in Danish and English from the cached read',async
  assert.equal(card.preview,false);
  assert.deepEqual([card.brandName,card.locationName],['Esmeralda Pizza','Esmeralda Pizza Amager']);
  assert.deepEqual(calls.reads,['brands/b1/menuCards/l1','brands/b1/menuCardTranslations/l1']);
- assert.equal(calls.cached,2);
+ assert.equal(calls.cached,1,'the card is cached; the translations are read fresh');
  assert.deepEqual(calls.access,[],'public visits never check a session');
  assert.equal(card.views.da.sections[0].dishes[0].description,'Tomat og mozzarella');
  assert.equal(card.views.en.sections[0].dishes[0].description,'Tomato and mozzarella');
@@ -101,7 +101,7 @@ test('an authorized preview reads the card uncached and is marked as preview',as
  const {load,calls}=setup({card:storedCard({published:false}),allowed:true});
  const card=await load(true);
  assert.equal(card.preview,true);
- assert.equal(calls.cached,1,'preview bypasses the public card cache; only the shared translations are cached');
+ assert.equal(calls.cached,0,'preview bypasses the public card cache');
  assert.deepEqual(calls.access,[['b1',['l1'],'orderfly.menu_cards:view']]);
 });
 

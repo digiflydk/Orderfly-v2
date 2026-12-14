@@ -51,7 +51,7 @@ Kortet gemmes i `brands/{brandId}/menuCards/{locationId}` (se `docs/firestore-sc
 
 Hver gem tæller `revision` op. Har en anden gemt kortet, siden du åbnede det, afvises din gem med "Menukortet er ændret af en anden …". Dine ændringer bliver i formularen; genindlæs for at se den nyeste version.
 
-Gem rydder ikke storefront-cachen: en revalidering inde i en server action sender hele den genberegnede side med tilbage i svaret, og det gav "network error" i produktion (1.6.0). Den offentlige side viser derfor ændringerne og nye oversættelser senest efter et minut.
+Gem rydder ikke storefront-cachen: en revalidering inde i en server action sender hele den genberegnede side med tilbage i svaret, og det gav "network error" i produktion (1.6.0). Den offentlige side viser derfor ændringerne senest efter et minut; nye oversættelser vises straks, fordi siden læser dem uden cache.
 
 ## Test
 

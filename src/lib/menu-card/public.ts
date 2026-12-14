@@ -29,7 +29,6 @@ async function readMenuCard(brandId: string, locationId: string): Promise<(MenuC
   return parsed.success ? { ...parsed.data, brandId, locationId, revision: Number(data.revision) || 0 } : null;
 }
 const cachedMenuCard = unstable_cache(readMenuCard, ['menu-card-public-v1'], { revalidate: 60, tags: ['storefront'] });
-const cachedTranslations = unstable_cache(readMenuCardTranslations, ['menu-card-translations-v1'], { revalidate: 60, tags: ['storefront'] });
 
 /** Uncached card for an authorized preview; null when the viewer may not see unpublished cards. */
 async function previewMenuCard(brandId: string, locationId: string) {
@@ -47,7 +46,8 @@ const TRANSLATION_WAIT_MS = 8000;
 
 /**
  * Texts without English (a dish added or renamed in the catalogue) are translated while the page loads: App Hosting
- * stops work once the response is sent, so it cannot run afterwards. At most once per card per retry period, and
+ * stops work once the response is sent, so it cannot run afterwards (and the stored translations are read uncached
+ * on every visit, because a background cache refresh is cut off the same way). At most once per card per retry period, and
  * never longer than TRANSLATION_WAIT_MS; until it is done, and if Gemini fails, the guest sees the Danish text.
  * Saving the card also translates (admin.ts).
  */
@@ -55,13 +55,13 @@ async function translateMissing(card: MenuCard & { revision: number }, products:
   const missing = missingMenuCardTranslations(card, products, allergens, auto);
   if (!missing.names.length && !missing.descriptions.length) return auto;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const run = translateMenuCard(card, products, allergens, { retry: true }).then(result => result.translated > 0, error => {
+  const run = translateMenuCard(card, products, allergens, { retry: true }).then(result => result.entries ?? auto, error => {
     console.error('[menu-card] Automatic translation failed', error);
-    return false;
+    return auto;
   });
-  const done = await Promise.race([run, new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), TRANSLATION_WAIT_MS); })]);
+  const translated = await Promise.race([run, new Promise<MenuCardAutoTranslations>(resolve => { timer = setTimeout(() => resolve(auto), TRANSLATION_WAIT_MS); })]);
   clearTimeout(timer);
-  return done ? readMenuCardTranslations(card.brandId, card.locationId) : auto;
+  return translated;
 }
 
 /**
@@ -74,9 +74,9 @@ export async function loadPublicMenuCard(brandSlug: string, locationSlug: string
   const draft = options.preview ? await previewMenuCard(brand.id, location.id) : null;
   const card = draft ?? await cachedMenuCard(brand.id, location.id);
   if (!card || !(card.published || draft)) notFound();
-  const [menu, allergens, cached] = await Promise.all([getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens(), cachedTranslations(brand.id, location.id)]);
+  const [menu, allergens, stored] = await Promise.all([getMenuForRender({ brandId: brand.id, locationId: location.id }), getPublicAllergens(), readMenuCardTranslations(brand.id, location.id)]);
   const products = Object.values(menu.productsByCategory).flat() as unknown as MenuCardProduct[];
-  const auto = await translateMissing(card, products, allergens, cached);
+  const auto = await translateMissing(card, products, allergens, stored);
   const isV2 = storefrontV2Enabled(brand);
   const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, { isV2, auto })])) as PublicMenuCard['views'];
   if (!views.da.sections.length) notFound();

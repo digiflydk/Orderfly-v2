@@ -39,7 +39,7 @@ export function missingMenuCardTranslations(card: MenuCard, products: MenuCardPr
 export async function translateMenuCard(
   card: MenuCard & { revision: number }, products: MenuCardProduct[], allergens: Allergen[],
   options: { retry?: boolean } = {}, translate?: MenuTranslator,
-): Promise<{ translated: number; missing: number }> {
+): Promise<{ translated: number; missing: number; entries?: MenuCardAutoTranslations }> {
   const db = getAdminDb(), ref = db.doc(menuCardTranslationsPath(card.brandId, card.locationId));
   const cardRef = db.doc(menuCardPath(card.brandId, card.locationId));
   const claimed = await db.runTransaction(async tx => {
@@ -66,13 +66,15 @@ export async function translateMenuCard(
   settled.forEach(result => { if (result.status === 'rejected') console.error('[menu-card] Translation batch failed', result.reason); });
   const translated: MenuCardAutoTranslations = Object.fromEntries(settled.flatMap(result => result.status === 'fulfilled' ? result.value : [])
     .map(t => [texts[Number(t.id)], t.productName || t.description]).filter(([, en]) => en));
-  await db.runTransaction(async tx => {
+  const stored = await db.runTransaction(async tx => {
     const current = entries((await tx.get(ref)).data() as Stored | undefined), merged = { ...current, ...kept, ...translated };
     // Drop only texts this run knew were no longer on the card, and only while the stored card is the one this run
     // translated: a newer save may use them again. Entries another run added meanwhile stay.
     const prune = (Number((await tx.get(cardRef)).data()?.revision) || 0) === card.revision;
     const keep = (da: string) => !prune || claimed.wanted.has(da) || !Object.hasOwn(claimed.known, da);
-    tx.set(ref, { entries: Object.keys(merged).filter(keep).map(da => ({ da, en: merged[da] })) }, { merge: true });
+    const retained: MenuCardAutoTranslations = Object.fromEntries(Object.keys(merged).filter(keep).map(da => [da, merged[da]]));
+    tx.set(ref, { entries: Object.entries(retained).map(([da, en]) => ({ da, en })) }, { merge: true });
+    return entries({ entries: Object.entries(retained).map(([da, en]) => ({ da, en })) });
   });
-  return { translated: Object.keys(translated).length, missing: items.filter(item => !Object.hasOwn(translated, texts[Number(item.id)])).length };
+  return { translated: Object.keys(translated).length, missing: items.filter(item => !Object.hasOwn(translated, texts[Number(item.id)])).length, entries: stored };
 }
