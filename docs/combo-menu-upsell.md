@@ -10,6 +10,8 @@ Product group `productPriceAdjustments` maps product IDs to nonnegative DKK supp
 
 Optional `storefrontVersions` controls merchandising visibility: absent or empty means both storefronts, while `['v2']` exposes the deal and upgrade only in V2 browsing. This is not an authorization restriction or a separate catalog.
 
+Optional `dineInOnly: true` (admin checkbox "Kun i restauranten") makes a deal restaurant-only: it is shown on the QR menu card but never offered online. `comboEligible` (`src/lib/combo-eligibility.ts`) rejects it for every online use, so the storefront list, product upgrades, upsell pricing, cart restoration and checkout leave it out or reject it server-side, whatever its `orderTypes`. The QR menu card (`menuCardComboVisible`) is the only reader that ignores the flag. `orderTypes` and `pickupPrice` are still saved as usual; the card shows `pickupPrice` as the restaurant price.
+
 Validation: real-component Chromium suites `combo-modifiers-browser.cjs` and `tilvalg-storefront-browser.cjs` cover modifier continuity, editing, required-choice rejection, option-load failure, V1 legacy behavior, mobile pinned actions, surcharge totals, independent same-dish groups and clearing optional choices. These use local synthetic catalogs and create no real orders or payments. Release/live verification is recorded separately in issue #780.
 
 ## Dish-origin upgrade correction

@@ -154,6 +154,7 @@ const comboMenuSchema = z
       .optional()
       .default([]),
     isTestData: z.boolean().default(false),
+    dineInOnly: z.boolean().default(false),
     storefrontVersions: z.array(z.enum(['v1', 'v2'])).min(1).optional(),
     upgradeProductIds: z.array(z.string()).default([]),
     productGroups: z
@@ -458,6 +459,7 @@ export function ComboFormPage({
           storefrontVersions: combo.storefrontVersions || ['v1', 'v2'],
           upgradeProductIds: combo.upgradeProductIds || [],
           isTestData: combo.isTestData || false,
+          dineInOnly: combo.dineInOnly === true,
           activeTimeSlots:
             combo.activeTimeSlots || [],
         }
@@ -477,6 +479,7 @@ export function ComboFormPage({
           storefrontVersions: ['v1', 'v2'],
           upgradeProductIds: [],
           isTestData: false,
+          dineInOnly: false,
           tags: [],
         },
   });
@@ -524,6 +527,7 @@ export function ComboFormPage({
         storefrontVersions: combo.storefrontVersions || ['v1', 'v2'],
           upgradeProductIds: combo.upgradeProductIds || [],
           isTestData: combo.isTestData || false,
+          dineInOnly: combo.dineInOnly === true,
         activeTimeSlots:
           combo.activeTimeSlots || [],
       } as any);
@@ -1020,6 +1024,7 @@ export function ComboFormPage({
               <CardHeader>
                 <FormField control={control} name="storefrontVersions" render={({field}) => <div className="space-y-2 rounded-lg border p-4"><FormLabel>Vis menuen på</FormLabel><FormDescription>Styrer synlighed i menukortet og ved menuopgradering. Eksisterende kurve bevares.</FormDescription>{(['v1', 'v2'] as const).map(version => <label key={version} className="flex items-center gap-3"><Checkbox checked={(field.value || ['v1', 'v2']).includes(version)} onCheckedChange={checked => field.onChange(checked ? [...(field.value || []), version] : (field.value || []).filter((value: string) => value !== version))} /><span>{version === 'v1' ? 'Eksisterende bestillingsside (V1)' : 'Ny bestillingsside (V2)'}</span></label>)}<FormMessage /></div>} />
                 <FormField control={control} name="isTestData" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><Checkbox checked={field.value===true} onCheckedChange={field.onChange} /><span>Testdata: skjul i den offentlige menu og afvis i checkout</span></label>} />
+                <FormField control={control} name="dineInOnly" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><Checkbox checked={field.value===true} onCheckedChange={field.onChange} aria-label="Kun i restauranten" /><span><span className="block font-medium">Kun i restauranten</span><span className="block text-sm text-muted-foreground">Vises på QR-menukortet, kan ikke bestilles online.</span></span></label>} />
               <Card><CardHeader><CardTitle>Opgradering fra produkt</CardTitle><CardDescription>Vis denne menu som en opgradering på de valgte produkter. Produktet skal indgå i en af menuens grupper.</CardDescription></CardHeader><CardContent>
                 <FormField control={control} name="upgradeProductIds" render={({field}) => <div className="space-y-2">{Array.from(new Set<string>(watchedProductGroups.flatMap((g: any)=>g.productIds || []))).map(id => <label key={id} className="flex items-center gap-3 p-2"><Checkbox checked={(field.value || []).includes(id)} onCheckedChange={checked => field.onChange(checked ? [...(field.value || []),id] : (field.value || []).filter((value: string)=>value !== id))} /><span>{brandProducts.find(p=>p.id===id)?.productName || id}</span></label>)}</div>} />
               </CardContent></Card>

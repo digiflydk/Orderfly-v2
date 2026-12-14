@@ -94,3 +94,19 @@ test('combo admin preserves supplements, upgrade links and V2 visibility while r
   assert.equal((await api.createOrUpdateCombo(null, invalidVersion)).error, true);
   assert.equal(JSON.stringify([...saved]), before);
 });
+
+test('restaurant-only flag and bundled combo images save, reopen and clear; foreign local paths are rejected', async () => {
+  const {api, form, saved} = fixture();
+  const input = form('/images/esmeralda-v2/combos/frokost-pizza.webp');
+  input.set('dineInOnly', 'true');
+  await assert.rejects(api.createOrUpdateCombo(null, input), /REDIRECT/);
+  const reopened = await api.getComboById('new');
+  assert.equal(reopened.dineInOnly, true); assert.equal(reopened.imageUrl, '/images/esmeralda-v2/combos/frokost-pizza.webp');
+  const cleared = form('/images/esmeralda-v2/combos/frokost-pizza.webp', 'new'); cleared.set('dineInOnly', 'false');
+  await assert.rejects(api.createOrUpdateCombo(null, cleared), /REDIRECT/);
+  assert.equal((await api.getComboById('new')).dineInOnly, false);
+  const before = JSON.stringify([...saved]);
+  for (const image of ['/images/other/x.webp', '/images/esmeralda-v2/combos/../x.webp', '/images/esmeralda-v2/combos/x.png'])
+    assert.equal((await api.createOrUpdateCombo(null, form(image, 'new'))).error, true, image);
+  assert.equal(JSON.stringify([...saved]), before);
+});

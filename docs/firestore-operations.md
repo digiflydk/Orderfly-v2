@@ -19,6 +19,7 @@ Each workflow has its own concurrency group (`firestore-rules`, `firestore-index
 ## Runbooks for one-time migrations
 
 - [test-order-cleanup-2026-10-18.md](test-order-cleanup-2026-10-18.md): sletning af testordrerne fra live-testen 2026-10-18.
+- [esmeralda-campaign-menus.md](esmeralda-campaign-menus.md): Esmeraldas kampagnemenuer i Amager (`esmeralda-campaign-menus-2026-12-14`), oprettes automatisk efter merge.
 
 ## Writing a migration
 

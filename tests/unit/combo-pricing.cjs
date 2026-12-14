@@ -45,6 +45,19 @@ test('changed or invalid catalog supplement invalidates checkout and malformed r
  c.combos[0].productGroups[0].productPriceAdjustments.pizza=-1;
  assert.equal(f.restoreCartItems([f.comboChoice],c,f.scope).removed,1);
 });
+test('a restaurant-only menu is rejected by cart restore, checkout validation and the real checkout',async()=>{
+ const {checkout}=require('../helpers/checkout-fixture.cjs');const c=catalog();
+ const items=checkoutItems(f.restoreCartItems([f.comboChoice],c,f.scope).items);
+ assert.equal(validateCheckoutItems(items,c,f.scope).items.length,1);
+ const seed=()=>[['products/pizza',c.products[0]],['comboMenus/combo',structuredClone(c.combos[0])],['toppings/t',c.toppings[0]],['topping_groups/g',c.groups[0]]];
+ const accepted=await checkout({items,seed:seed(),paymentOverrides:{subtotal:items[0].totalPrice}});
+ assert.equal(accepted.result.success,true,JSON.stringify(accepted.result));
+ c.combos[0].dineInOnly=true;
+ assert.equal(f.restoreCartItems([f.comboChoice],c,f.scope).removed,1);
+ assert.throws(()=>validateCheckoutItems(items,c,f.scope));
+ const rejected=await checkout({items,seed:seed(),paymentOverrides:{subtotal:items[0].totalPrice}});
+ assert.equal(rejected.result.success,false);assert.equal(rejected.writes.length,0);
+});
 test('real checkout persists authoritative surcharge plus modifiers and rejects underpayment',async()=>{
  const {checkout}=require('../helpers/checkout-fixture.cjs');const c=catalog();const choice=structuredClone(f.comboChoice);choice.quantity=2;
  choice.comboSelections[0].products[0].modifiers=[{id:'t',quantity:1}];

@@ -30,6 +30,7 @@ test('a menu is shown regardless of weekday and time, but only when active, own 
  const sundayNight=new Date('2026-12-13T22:30:00Z'),c=card([]);
  assert.equal(menuCardComboVisible(combo(),c,sundayNight),true,'a Monday lunch menu is shown on Sunday night');
  assert.equal(menuCardComboVisible(combo({startDate:'2026-12-01T00:00:00Z',endDate:{toDate:()=>new Date('2026-12-31T22:59:59Z')}}),c,sundayNight),true);
+ assert.equal(menuCardComboVisible(combo({dineInOnly:true,orderTypes:['pickup']}),c,sundayNight),true,'a restaurant-only menu is shown on the card');
  for(const extra of [{isActive:false},{brandId:'other'},{locationIds:['l2']},{locationIds:[]},{isTestData:true},{endDate:'2026-12-01T00:00:00Z'},{startDate:'2027-01-01T00:00:00Z'}])
   assert.equal(menuCardComboVisible(combo(extra),c,sundayNight),false,JSON.stringify(extra));
 });

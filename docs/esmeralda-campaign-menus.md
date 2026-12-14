@@ -1,0 +1,32 @@
+# Esmeralda campaign menus (Amager, 2026-12-14)
+
+Migration: `scripts/migrations/esmeralda-campaign-menus-2026-12-14.mjs`, released with 1.11.0. It runs automatically after the merge through **Firestore data migration** (`firestore-migration.yml`, see `firestore-operations.md`). Scope: brand `oeypKaMyYcQjIwaa1PtV`, location Amager `eibiesSbluQTmp3mUqly`. Owner answers A–M (project chat, 2026-12-14) define the contents.
+
+## What it creates
+
+All documents get new deterministic ids ending in `-20261214` and `setupMigration: 'esmeralda-campaign-menus-2026-12-14'`. Nothing existing is changed.
+
+| Document | Content |
+|---|---|
+| `products/esmeralda-cheese-burger-20261214` | "Cheese burger", burger category, 99 kr pickup and delivery, active, also sold alone, no options or image (the owner adds text/photo in admin), sorted right after the existing burgers |
+| `products/esmeralda-entrecote-200g-20261214` | "Entrecote 200 g", steak category, `comboOnly` (only inside menus), 149 kr, photo of 43. Entrecote, options "Tilberedning af kød" (`hS2ETBOgQ5kPiN9PvEAn`) and "Sauce til steak" |
+| `topping_groups/esmeralda-sauce-til-steak-20261214` + three `toppings` | "Sauce til steak", choose exactly one: Champignonsauce, Pebersauce, Bearnaise (0 kr) |
+| `comboMenus/esmeralda-frokost-pizza-20261214` | "Frokost: Pizza + sodavand", 70 kr, pickup, every day 11–15: pizza 1–5 + 0,33 l soda (7 choices) |
+| `comboMenus/esmeralda-frokost-burger-20261214` | "Frokost: Burgermenu", 90 kr, pickup, 11–15: Cheese burger or Crispy Fried Chicken burger + Pommes frites + soda |
+| `comboMenus/esmeralda-frokost-pasta-20261214` | "Frokost: Pasta + sodavand", 90 kr, pickup, 11–15: Penne al Pollo, Bolognese or Carbonara + soda |
+| `comboMenus/esmeralda-pizza-pasta-3-retter-20261214` | "Pizza & pasta-menu – 3 retter", 149 kr, **Kun i restauranten**, from 15: Zuppa del Giorno or Bruschetta, any of the 14 pizzas or 3 pastas, Hjemmelavet Tiramisu |
+| `comboMenus/esmeralda-steak-fries-20261214` | "Steak & fries", 149 kr, pickup, from 15: Entrecote 200 g with fries and sauce |
+| `comboMenus/esmeralda-steak-3-retter-20261214` | "Steak-menu – 3 retter", 199 kr, **Kun i restauranten**, from 15: starter, Entrecote 200 g, Tiramisu |
+
+Menus: every day (`activeDays` all seven), lunch `11:00–15:00`, evening `15:00–23:59` (the QR menu card reads it as "fra kl. 15"), `orderTypes: ['pickup']` and no delivery price (delivery was not agreed), `storefrontVersions: ['v1','v2']`, no tags, no upgrades, no supplements, every group "choose 1". The restaurant price is the pickup price (owner answer F). `calculatedNormalPrice*` and `priceDifferencePickup` use the combo admin rule (dearest choice per group × minimum). Pictures are bundled files under `public/images/esmeralda-v2/combos/` (`frokost-pizza|burger|pasta.webp`, 1200 px, and `pizza-pasta-3-retter.webp`); the steak menus use the Entrecote photo. The combo admin accepts these local paths (`optionalComboImageUrl`), so the menus can be edited and saved as usual.
+
+The menus are not placed on the QR menu card automatically; staff add them under "Tilføj menuer" and may pick one as the cover.
+
+## Safety
+
+- `plan` reads only and verifies every source: location, seven categories, name, brand, Amager, active, not test data, not combo-only, price (delivery price equal or absent) and category of all 31 source products, the Entrecote photo and its cooking group (1/1). Drinks may be named with or without " 0,33 l". Any difference stops the run with a clear error.
+- It returns nothing when all eleven targets exist from this migration (later merchant edits and deactivation are kept). A target from another origin, or only some targets, stops the run; nothing is ever overwritten.
+- `applyItem` re-reads targets and sources in one transaction, rejects any change since the preview (source hash and rebuilt manifest) and creates all eleven documents atomically.
+- The plan holds catalog ids, names and prices only, no personal data.
+
+Tests: `node --test tests/unit/esmeralda-campaign-menus-migration.cjs` (creates everything once, prices and normal prices, images exist, rerun plans nothing, changed/missing/foreign sources, foreign or partial targets, stale preview, tampered manifest, no personal data).

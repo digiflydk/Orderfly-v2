@@ -235,8 +235,8 @@ Defines automatic discounts (e.g., "2-for-1 Tuesdays").
 
 ---
 
-## Collection: `combos`
-Defines combo meal deals.
+## Collection: `comboMenus`
+Defines combo meal deals (Combo Deals).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -245,6 +245,8 @@ Defines combo meal deals.
 | `comboName` | string | ✅ | |
 | `pickupPrice`| number | ✅ | |
 | `productGroups`| array | ✅ | Defines the structure of the combo |
+| `orderTypes` | (`pickup` \| `delivery`)[] | ✅ | Online fulfillment types; ignored when `dineInOnly` is true |
+| `dineInOnly` | boolean | | "Kun i restauranten": shown on the QR menu card only, never offered or accepted online (storefront, cart restore, checkout). Absent = false |
 
 ---
 

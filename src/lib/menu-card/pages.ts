@@ -40,11 +40,12 @@ export function menuCardProductVisible(product: MenuCardProduct, card: Scope): b
 /**
  * A menu is shown when it is active, this brand's, offered at this location (explicitly, as in the storefront),
  * not test data and within its start and end dates. Weekdays and time slots do not hide it (owner decision
- * 2026-12-14: shown all day); the card describes them instead (`menuCardComboSchedule`).
+ * 2026-12-14: shown all day); the card describes them instead (`menuCardComboSchedule`). Restaurant-only menus
+ * (dineInOnly) are shown here although they cannot be ordered online.
  */
 export function menuCardComboVisible(combo: MenuCardCombo, card: Scope, now = new Date()): boolean {
   return !!combo.locationIds?.includes(card.locationId)
-    && comboEligible({ ...combo, locationIds: combo.locationIds!, orderTypes: [], activeDays: [], activeTimeSlots: [] }, { brandId: card.brandId, locationId: card.locationId, now });
+    && comboEligible({ ...combo, locationIds: combo.locationIds!, orderTypes: [], activeDays: [], activeTimeSlots: [], dineInOnly: false }, { brandId: card.brandId, locationId: card.locationId, now });
 }
 
 /** The menu's product groups with the components sold here; groups without any are left out. */
