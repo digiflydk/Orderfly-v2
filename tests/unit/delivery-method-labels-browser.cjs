@@ -24,6 +24,7 @@ before(async () => {
   const loader = file('ts-loader', `const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
   const aliases = {
     '@/app/superadmin/locations/actions': file('actions', `export const createOrUpdateLocation=async(_,form)=>{const r=await fetch('/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify([...form])});const result=await r.json();if(result.redirect)location.assign('/done');return result;}`),
+    '@/app/superadmin/payments/worldline-actions': file('worldline-actions', `export const loadWorldlineSettings=async()=>{throw new Error('forbidden');};export const saveWorldlineSettings=async()=>{throw new Error('not used in these tests');};`),
     '@/hooks/use-toast': file('toast', `const toast=()=>{};export const useToast=()=>({toast});`),
     '@/context/cart-context': file('cart', `export const useCart=()=>({location:window.testLocation,setDeliveryType:mode=>{window.selectedMode=mode;},deliveryFee:39,freeDeliveryDiscountApplied:false});`),
     '@/context/analytics-context': file('analytics', `export const useAnalytics=()=>({trackEvent:()=>{}});`),
