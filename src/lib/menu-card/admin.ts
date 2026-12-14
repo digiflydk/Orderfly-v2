@@ -10,7 +10,7 @@ import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { storefrontMedia } from '@/lib/storefront-media';
 import { getPublicAllergens } from '@/lib/server/public-allergens';
 import { MENU_CARD_ROUTE, menuCardComboIds, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, parseStoredMenuCard, type MenuCardInput } from './schema';
-import { menuCardComboVisible, menuCardPrice, menuCardProductVisible, type MenuCardCombo, type MenuCardProduct } from './pages';
+import { menuCardComboShown, menuCardPrice, menuCardProductVisible, type MenuCardCombo, type MenuCardProduct } from './pages';
 import { translateMenuCard } from './translations';
 
 export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
@@ -116,12 +116,13 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
     card = { ...stored.data, revision: Number(data.revision) || 0, updatedAt: data.updatedAt?.toDate?.().toISOString() ?? null };
   }
   const brandSlug = text(brand.data()?.slug), locationSlug = text(location.slug);
+  const brandProducts = products.docs.map(doc => ({ ...doc.data(), id: doc.id } as Row));
   return {
     brandId, locationId, locationName: text(location.name) || locationId, card, canEdit, canCreateQr,
     publicUrl: brandSlug && locationSlug ? brandSubdomainUrl(brandSlug) + storefrontPath(brandSlug, true, MENU_CARD_ROUTE, locationSlug) : null,
     // The admin session cookie belongs to the admin host, so the preview opens the long path there, not the brand subdomain.
     previewPath: brandSlug && locationSlug ? `${storefrontPath(brandSlug, false, MENU_CARD_ROUTE, locationSlug)}?preview=1` : null,
-    products: products.docs.map(doc => ({ ...doc.data(), id: doc.id } as Row))
+    products: brandProducts
       .filter(product => !isSyntheticProduct(product) && soldAt(product, locationId)).sort((a, b) => sortOrder(a) - sortOrder(b))
       .map(product => ({
         id: product.id, name: text(product.productName), description: text(product.description), price: Number(product.price) || 0,
@@ -133,7 +134,7 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
       .map(combo => ({
         id: combo.id, name: text(combo.comboName), price: Number(combo.pickupPrice ?? combo.deliveryPrice) || 0,
         imageUrl: typeof combo.imageUrl === 'string' && combo.imageUrl ? storefrontMedia(combo.imageUrl, 'comboMenus', combo.id, ['imageUrl']) : null,
-        visible: menuCardComboVisible(combo as MenuCardCombo, { brandId, locationId }),
+        visible: menuCardComboShown(combo as MenuCardCombo, { brandId, locationId }, brandProducts as never),
       })),
     categories: categories.docs.filter(doc => doc.data().isActive === true && (!doc.data().brandId || doc.data().brandId === brandId))
       .sort((a, b) => sortOrder(a.data()) - sortOrder(b.data())).map(doc => ({ id: doc.id, name: text(doc.data().categoryName) || doc.id })),

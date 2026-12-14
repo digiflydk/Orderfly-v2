@@ -32,6 +32,11 @@ function offered(product: MenuCardProduct, card: Scope): boolean {
     && (!product.locationIds?.length || product.locationIds.includes(card.locationId));
 }
 
+/** Shown on this location's card: a visible menu whose every dish is sold here (combo-only components included). */
+export function menuCardComboShown(combo: MenuCardCombo, card: Scope, products: MenuCardProduct[]): boolean {
+  return menuCardComboVisible(combo, card) && comboProductsAvailable(combo, products.filter(p => offered(p, card)));
+}
+
 /** Visible on this location's card: same rules as the storefront plus no combo-only components. */
 export function menuCardProductVisible(product: MenuCardProduct, card: Scope): boolean {
   return offered(product, card) && product.comboOnly !== true;
@@ -122,7 +127,7 @@ export function buildMenuCardView(
   const auto = options.auto ?? {};
   const byId = new Map(products.filter(p => menuCardProductVisible(p, card)).map(p => [p.id, p]));
   const components = new Map(products.filter(p => offered(p, card)).map(p => [p.id, p])), sold = [...components.values()];
-  const combos = new Map((options.combos ?? []).filter(c => menuCardComboVisible(c, card) && comboProductsAvailable(c, sold)).map(c => [c.id, c]));
+  const combos = new Map((options.combos ?? []).filter(c => menuCardComboShown(c, card, sold)).map(c => [c.id, c]));
   const allergens = new Map(allergenList.map(a => [a.id, a]));
   const productDish = (id: string) => byId.has(id) ? [dish(byId.get(id)!, language, allergens, options.isV2, auto)] : [];
   const menuDish = (id: string) => combos.has(id) ? [comboDish(combos.get(id)!, language, components, auto, options.openingHours)] : [];

@@ -119,11 +119,13 @@ test('every product and the cover must exist, belong to the brand and be sold at
 
 test('the editor offers the brand\'s menus that name the location, with pickup price, image and visibility',async()=>{
  const f=withCombos(fixture());
+ f.store.set('comboMenus/m5',combo({comboName:'Udsolgt menu',productGroups:[{id:'g',groupName:'Vælg',productIds:['missing']}]}));
  const editor=await f.admin.readMenuCardEditor({brandId:'b1',locationId:'l1'});
  assert.deepEqual(editor.combos,[
   {id:'m2',name:'Frokostmenu',price:89,imageUrl:null,visible:false},
   {id:'m1',name:'Pizzamenu',price:149,imageUrl:'https://img/m1.jpg',visible:true},
- ],'other brands, other locations and menus without an explicit location are not offered; an expired menu is not visible');
+  {id:'m5',name:'Udsolgt menu',price:149,imageUrl:null,visible:false},
+ ],'other brands, other locations and menus without an explicit location are not offered; an expired menu and a menu with a dish not sold here are not visible');
 });
 
 test('every menu and a menu cover must exist, belong to the brand and name the location; a menu stands once on the card',async()=>{
