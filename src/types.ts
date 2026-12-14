@@ -615,6 +615,8 @@ export type ComboSelection = {
 export type ComboMenu = {
   /** Merchandising visibility only; absent means both storefront versions. */
   storefrontVersions?: ('v1' | 'v2')[];
+  /** Restaurant only: shown on the QR menu card, never offered or accepted online (overrides orderTypes). */
+  dineInOnly?: boolean;
   isTestData?: boolean;
   upgradeProductIds?: string[];
   id: string;

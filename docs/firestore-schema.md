@@ -67,14 +67,15 @@ Global allergen list shared by all brands (edited by platform superusers).
 ---
 
 ## Collection: `brands/{brandId}/menuCards` (QR-menukort)
-One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-card/schema.ts`). Server-only like every collection; written by `/superadmin/menu-cards` (`src/lib/menu-card/admin.ts`) and read by the public page `/menukort/{location}`. It stores product IDs only, never copies of names, prices or images. No index is needed (direct document read).
+One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-card/schema.ts`). Server-only like every collection; written by `/superadmin/menu-cards` (`src/lib/menu-card/admin.ts`) and read by the public page `/menukort/{location}`. It stores product and menu (Combo Deal) IDs only, never copies of names, prices or images. No index is needed (direct document read).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path; the location is an active location of the brand when saved |
 | `published` | boolean | ✅ | Unpublished = the public page is 404 (except the admin preview) |
 | `coverProductId` | string \| null | ✅ | Dish on the cover |
-| `sections` | `{id, title: {da, en?}, productIds[]}`[] | ✅ | At most 30 sections of 60 products; a product appears once on the card. Every ID was a product of the brand sold at the location when saved |
+| `coverComboId` | string \| null | | Menu (`comboMenus`) on the cover instead of a dish; at most one of the two is set. Absent on cards saved before 1.11.0 (= null) |
+| `sections` | `{id, title: {da, en?}, productIds[], comboIds[]}`[] | ✅ | At most 30 sections of 60 products and 30 menus; a product and a menu appear once on the card. Every product ID was a product of the brand sold at the location when saved; every `comboIds` entry was a `comboMenus` document of the brand whose `locationIds` contains the location. `comboIds` is absent on cards saved before 1.11.0 (= none) |
 | `revision` | number | ✅ | Counts up on every save; a save with an older revision is rejected (two editors cannot overwrite each other) |
 | `updatedAt`, `updatedBy` | timestamp, string | ✅ | Server time and the actor ID of the last save |
 
@@ -86,7 +87,7 @@ One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path |
-| `entries` | `{da, en}`[] | | Gemini translation of each Danish text on the card that has no person-written English (category titles, dish names and descriptions, allergen names). Keyed by the Danish text, so a changed text is translated again; entries no longer on the card are dropped on the next run |
+| `entries` | `{da, en}`[] | | Gemini translation of each Danish text on the card that has no person-written English (category titles, dish names and descriptions, allergen names, menu names, descriptions and group names, and the names of the menus' dishes). Keyed by the Danish text, so a changed text is translated again; entries no longer on the card are dropped on the next run |
 | `attemptedAt` | timestamp | ✅ | Start of the last translation run (the 10-minute retry limit for guest visits) |
 
 ---
@@ -234,8 +235,8 @@ Defines automatic discounts (e.g., "2-for-1 Tuesdays").
 
 ---
 
-## Collection: `combos`
-Defines combo meal deals.
+## Collection: `comboMenus`
+Defines combo meal deals (Combo Deals).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
@@ -244,6 +245,8 @@ Defines combo meal deals.
 | `comboName` | string | ✅ | |
 | `pickupPrice`| number | ✅ | |
 | `productGroups`| array | ✅ | Defines the structure of the combo |
+| `orderTypes` | (`pickup` \| `delivery`)[] | ✅ | Online fulfillment types; ignored when `dineInOnly` is true |
+| `dineInOnly` | boolean | | "Kun i restauranten": shown on the QR menu card only, never offered or accepted online (storefront, cart restore, checkout). Absent = false |
 
 ---
 

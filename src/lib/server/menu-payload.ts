@@ -4,7 +4,7 @@ import type { MenuPayload } from '@/lib/menu-payload';
 
 const productFields = ['id', 'brandId', 'locationIds', 'categoryId', 'productName', 'description', 'price', 'priceDelivery', 'imageUrl', 'comboOnly', 'isActive', 'allergenIds', 'toppingGroupIds', 'toppingGroupConditions', 'isFeatured', 'isNew', 'isPopular', 'sortOrder'] as const;
 const categoryFields = ['id', 'brandId', 'locationIds', 'categoryName', 'description', 'isActive', 'sortOrder', 'icon'] as const;
-const comboFields = ['id', 'brandId', 'locationIds', 'comboName', 'description', 'pickupPrice', 'deliveryPrice', 'calculatedNormalPricePickup', 'calculatedNormalPriceDelivery', 'priceDifferencePickup', 'priceDifferenceDelivery', 'imageUrl', 'activeDays', 'activeTimeSlots', 'orderTypes', 'tags', 'productGroups', 'startDate', 'endDate', 'isActive', 'createdAt', 'updatedAt', 'upgradeProductIds', 'storefrontVersions', 'isTestData'] as const;
+const comboFields = ['id', 'brandId', 'locationIds', 'comboName', 'description', 'pickupPrice', 'deliveryPrice', 'calculatedNormalPricePickup', 'calculatedNormalPriceDelivery', 'priceDifferencePickup', 'priceDifferenceDelivery', 'imageUrl', 'activeDays', 'activeTimeSlots', 'orderTypes', 'tags', 'productGroups', 'startDate', 'endDate', 'isActive', 'createdAt', 'updatedAt', 'upgradeProductIds', 'storefrontVersions', 'dineInOnly', 'isTestData'] as const;
 
 function pick<T extends object, K extends keyof T>(value: T, fields: readonly K[]): Pick<T, K> {
   return Object.fromEntries(fields.filter(key => Object.hasOwn(value, key)).map(key => [key, value[key]])) as Pick<T, K>;

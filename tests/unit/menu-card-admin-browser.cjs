@@ -13,9 +13,11 @@ before(async()=>{
  const product=(id,name,extra={})=>({id,name,description:'',price:95,menuCardPrice:95,imageUrl:null,categoryId:'pizza',visible:true,...extra});
  export const editor=()=>({brandId:'b1',locationId:'l1',locationName:'Amager',card:null,
   products:[product('p1','Margherita',{description:'Tomat og ost',imageUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='}),product('p2','Pepperoni'),product('p3','Gammel pizza',{visible:false}),product('p4','Cola',{categoryId:'drinks',price:30,menuCardPrice:25})],
+  combos:[{id:'m1',name:'Pizzamenu',price:149,imageUrl:null,visible:true},{id:'m2',name:'Frokostmenu',price:89,imageUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw=',visible:true},{id:'m3',name:'Udløbet menu',price:99,imageUrl:null,visible:false}],
   categories:[{id:'pizza',name:'Pizza'},{id:'drinks',name:'Drikkevarer'}],publicUrl:'https://esmeralda.orderfly.dk/menukort/amager',previewPath:'/esmeralda/menukort/amager?preview=1',
   canEdit:!query().has('viewer'),canCreateQr:!query().has('viewer')});
  export async function saveMenuCardAction(value){record('save',value);
+  if(query().has('foreign-menu'))return {ok:false,error:'En valgt menu findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.'};
   if(query().has('conflict'))return {ok:false,error:'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.'};
   return {ok:true,value:{...value.card,revision:value.revision+1,translated:!query().has('untranslated')}};}`);
  // The overview's server reads, auth errors and redirect: fixture rows chosen by the query string.
@@ -112,7 +114,7 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   await page.getByRole('button',{name:'Tilføj kategori',exact:true}).click();
   await page.getByRole('button',{name:'Flyt Desserter op'}).click();
   await page.getByRole('switch',{name:'Publicér menukortet'}).click();
-  await page.getByLabel('Ret på forsiden').selectOption('p1');
+  await page.getByLabel('Forsidebillede').selectOption('p:p1');
   assert.equal((await calls(page,'save')).length,0,'nothing is saved before the user presses save');
   // A client-side link like the admin sidebar's Next.js Link: it navigates with pushState, so beforeunload never fires.
   await page.evaluate(()=>{const a=document.createElement('a');a.href='/superadmin/products';a.textContent='Produkter';
@@ -132,11 +134,63 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   assert.equal(qr.pathname,'/superadmin/qr-codes');
   assert.deepEqual(Object.fromEntries(qr.searchParams),{brandId:'b1',locationId:'l1',destination:'https://esmeralda.orderfly.dk/menukort/amager',name:'QR-menukort Amager'});
   const [saved]=await calls(page,'save');
-  assert.deepEqual({...saved,card:{...saved.card,sections:saved.card.sections.map(({id,...rest})=>(assert.match(id,/^[a-z0-9-]{1,40}$/),rest))}},{brandId:'b1',locationId:'l1',revision:0,card:{published:true,coverProductId:'p1',sections:[
-   {title:{da:'Desserter'},productIds:[]},{title:{da:'Pizza'},productIds:['p1','p4']}]}});
+  assert.deepEqual({...saved,card:{...saved.card,sections:saved.card.sections.map(({id,...rest})=>(assert.match(id,/^[a-z0-9-]{1,40}$/),rest))}},{brandId:'b1',locationId:'l1',revision:0,card:{published:true,coverProductId:'p1',coverComboId:null,sections:[
+   {title:{da:'Desserter'},productIds:[],comboIds:[]},{title:{da:'Pizza'},productIds:['p1','p4'],comboIds:[]}]}});
   assert.equal(await page.getByRole('button',{name:'Gem menukort'}).isDisabled(),true);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
   assert.ok(overflow<=1,`no horizontal page overflow (${overflow}px)`);
+ }finally{await page.close();}
+});
+
+for(const width of [390,1440])test(`menus are added from the location's Combo Deals, moved, removed and used as the cover at ${width}px`,async()=>{
+ const page=await open(width);
+ try{
+  await page.getByRole('button',{name:'Opret menukort'}).click();
+  await page.getByLabel('Ny kategori (dansk)').fill('Menuer');
+  await page.getByRole('button',{name:'Tilføj kategori',exact:true}).click();
+  await section(page,'Menuer').getByRole('button',{name:'Tilføj menuer'}).click();
+  const picker=page.getByRole('list',{name:'Menuer du kan tilføje'});
+  assert.deepEqual(await names(picker),['Pizzamenu','Frokostmenu'],'hidden (expired or inactive) menus are not offered');
+  assert.match(await picker.locator('li').first().innerText(),/Afhentning 149\s*kr\./,'the pickup price is shown');
+  await page.getByLabel('Søg efter menu').fill('pizza');
+  assert.deepEqual(await names(picker),['Pizzamenu']);
+  await page.getByRole('button',{name:'Tilføj Pizzamenu'}).click();
+  await page.getByLabel('Søg efter menu').fill('');
+  assert.deepEqual(await names(picker),['Frokostmenu'],'a menu stands only once on the card');
+  await page.getByRole('button',{name:'Tilføj Frokostmenu'}).click();
+  await page.getByRole('button',{name:'Luk'}).click();
+  const menus=page.getByRole('list',{name:'Menuer i Menuer'});
+  assert.deepEqual(await names(menus),['Pizzamenu','Frokostmenu']);
+  await page.getByRole('button',{name:'Flyt Frokostmenu op'}).click();
+  assert.deepEqual(await names(menus),['Frokostmenu','Pizzamenu']);
+  await page.getByRole('button',{name:'Fjern Frokostmenu'}).click();
+  assert.deepEqual(await names(menus),['Pizzamenu']);
+  assert.match(await page.getByRole('region',{name:'Mangler'}).innerText(),/Pizzamenu: billede/,'a menu without an image is listed as missing one');
+  await page.getByLabel('Forsidebillede').selectOption('c:m1');
+  await page.getByRole('button',{name:'Gem menukort'}).click();
+  await page.getByRole('status').filter({hasText:'Menukortet er gemt og oversat til engelsk.'}).waitFor();
+  const [saved]=await calls(page,'save');
+  assert.deepEqual({...saved.card,sections:saved.card.sections.map(({id,...rest})=>rest)},{published:false,coverProductId:null,coverComboId:'m1',sections:[{title:{da:'Menuer'},productIds:[],comboIds:['m1']}]});
+  await page.getByLabel('Forsidebillede').selectOption('');
+  await page.getByLabel('Forsidebillede').selectOption('c:m1');
+  assert.equal(await page.getByRole('button',{name:'Gem menukort'}).isDisabled(),true,'choosing the same cover again is not a change');
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+  assert.ok(overflow<=1,`no horizontal page overflow (${overflow}px)`);
+ }finally{await page.close();}
+});
+
+test('a menu the server rejects keeps the draft and shows the Danish error',async()=>{
+ const page=await open(1280,'?foreign-menu');
+ try{
+  await page.getByRole('button',{name:'Opret menukort'}).click();
+  await page.getByLabel('Ny kategori (dansk)').fill('Menuer');
+  await page.getByRole('button',{name:'Tilføj kategori',exact:true}).click();
+  await section(page,'Menuer').getByRole('button',{name:'Tilføj menuer'}).click();
+  await page.getByRole('button',{name:'Tilføj Pizzamenu'}).click();
+  await page.getByRole('button',{name:'Gem menukort'}).click();
+  await page.getByRole('alert').filter({hasText:'En valgt menu findes ikke længere eller sælges ikke i denne afdeling.'}).waitFor();
+  assert.deepEqual(await names(page.getByRole('list',{name:'Menuer i Menuer'})),['Pizzamenu']);
+  assert.equal(await page.getByRole('button',{name:'Gem menukort'}).isEnabled(),true);
  }finally{await page.close();}
 });
 

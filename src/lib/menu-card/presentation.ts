@@ -1,9 +1,10 @@
+import type { Location } from '@/types';
 import type { MenuCardLanguage } from './schema';
 
 /** Guest-facing texts of the QR menu card. Product, section and allergen texts come from the card view. */
 export const menuCardCopy = {
-  da: { menu: 'Menukort', categories: 'kategorier', open: 'Åbn menukortet', contents: 'Kategorier', pick: 'Vælg en kategori, eller swipe dig videre til den næste.', close: 'Luk', back: 'Tilbage', of: 'af', dish: 'ret', dishes: 'retter', tap: 'Tryk på en ret for billede og detaljer', prev: 'Forrige kategori', nextUp: 'Næste', browse: 'Bladr i menukortet', allergens: 'Allergener', vegetarian: 'Vegetar', language: 'Skift sprog til engelsk', included: 'Inkl.' },
-  en: { menu: 'Menu', categories: 'categories', open: 'Open the menu', contents: 'Categories', pick: 'Pick a category, or swipe on to the next one.', close: 'Close', back: 'Back', of: 'of', dish: 'dish', dishes: 'dishes', tap: 'Tap a dish for photo and details', prev: 'Previous category', nextUp: 'Next', browse: 'Browse the menu', allergens: 'Allergens', vegetarian: 'Vegetarian', language: 'Change language to Danish', included: 'Incl.' },
+  da: { menu: 'Menukort', categories: 'kategorier', open: 'Åbn menukortet', contents: 'Kategorier', pick: 'Vælg en kategori, eller swipe dig videre til den næste.', close: 'Luk', back: 'Tilbage', of: 'af', dish: 'ret', dishes: 'retter', tap: 'Tryk på en ret for billede og detaljer', prev: 'Forrige kategori', nextUp: 'Næste', browse: 'Bladr i menukortet', allergens: 'Allergener', vegetarian: 'Vegetar', language: 'Skift sprog til engelsk', included: 'Inkl.', menuContents: 'Menuen indeholder' },
+  en: { menu: 'Menu', categories: 'categories', open: 'Open the menu', contents: 'Categories', pick: 'Pick a category, or swipe on to the next one.', close: 'Close', back: 'Back', of: 'of', dish: 'dish', dishes: 'dishes', tap: 'Tap a dish for photo and details', prev: 'Previous category', nextUp: 'Next', browse: 'Browse the menu', allergens: 'Allergens', vegetarian: 'Vegetarian', language: 'Change language to Danish', included: 'Incl.', menuContents: 'The menu includes' },
 } satisfies Record<MenuCardLanguage, Record<string, string>>;
 
 /** Shown in Danish only, when the phone prefers English and no language was chosen in the link. */
@@ -26,4 +27,61 @@ export function menuCardDishCount(count: number, language: MenuCardLanguage): st
 export function menuCardTitle(brandName: string, locationName: string): string {
   const brand = brandName.trim(), location = locationName.trim();
   return `Menukort – ${location.includes(brand) ? location : `${brand} ${location}`}`;
+}
+
+const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const SCHEDULE = {
+  da: { days: ['man', 'tir', 'ons', 'tor', 'fre', 'lør', 'søn'], everyDay: 'Alle dage', and: ' og ', at: (s: string, e: string) => `kl. ${s}–${e}`, from: (s: string) => `fra kl. ${s}`, until: (e: string) => `til kl. ${e}` },
+  en: { days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], everyDay: 'Every day', and: ' and ', at: (s: string, e: string) => `${s}–${e}`, from: (s: string) => `from ${s}`, until: (e: string) => `until ${e}` },
+};
+const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+/** "15" or "11.30" in Danish, "15:00" in English. */
+const clock = (time: string, language: MenuCardLanguage) => language === 'en' ? time : time.endsWith(':00') ? String(Number(time.slice(0, 2))) : `${Number(time.slice(0, 2))}.${time.slice(3)}`;
+
+/** "Alle dage", "Fre–søn" or "Man, ons–fre": consecutive days (also across Sunday) are shown as a range. */
+function scheduleDays(activeDays: string[], language: MenuCardLanguage): string {
+  const copy = SCHEDULE[language], on = WEEK.map(day => activeDays.includes(day));
+  if (on.every(Boolean) || !on.some(Boolean)) return copy.everyDay;
+  const first = on.findIndex((day, i) => day && !on[(i + 6) % 7]), runs: string[] = [];
+  for (let i = 0; i < 7;) {
+    const day = (first + i) % 7;
+    if (!on[day]) { i++; continue; }
+    let length = 1;
+    while (i + length < 7 && on[(day + length) % 7]) length++;
+    runs.push(length === 1 ? copy.days[day] : `${copy.days[day]}–${copy.days[(day + length - 1) % 7]}`);
+    i += length;
+  }
+  const text = runs.join(', ');
+  return text[0].toUpperCase() + text.slice(1);
+}
+
+/**
+ * The short "when" line of a menu on the card, e.g. "Alle dage kl. 11–15", "Fre–søn fra kl. 15" or "Every day from 15:00".
+ * Weekdays and time slots never hide a menu on the card (owner decision 2026-12-14); they are only described here.
+ * A slot that ends at 23:59 or at (or after) the location's latest closing time on those days reads "fra kl. 15";
+ * one that starts at 00:00 reads "til kl. 15". An all-day, every-day menu has no line ('').
+ */
+export function menuCardComboSchedule(
+  combo: { activeDays?: string[]; activeTimeSlots?: Array<{ start: string; end: string }> },
+  language: MenuCardLanguage, openingHours?: Location['openingHours'],
+): string {
+  const copy = SCHEDULE[language], activeDays = combo.activeDays ?? [];
+  const closes = (activeDays.length ? activeDays : WEEK).flatMap(day => {
+    const hours = openingHours?.[day];
+    if (!hours?.isOpen || !TIME.test(hours.open) || !TIME.test(hours.close)) return [];
+    const close = minutes(hours.close);
+    return [close <= minutes(hours.open) ? close + 24 * 60 : close];
+  });
+  const closing = closes.length ? Math.max(...closes) : null;
+  const slots = (combo.activeTimeSlots ?? []).filter(slot => TIME.test(slot.start) && TIME.test(slot.end)).sort((a, b) => a.start.localeCompare(b.start));
+  const phrases = slots.map(slot => {
+    const fromStart = slot.start === '00:00', toClose = slot.end === '23:59' || (closing !== null && minutes(slot.end) >= closing);
+    if (fromStart && toClose) return null;
+    if (toClose) return copy.from(clock(slot.start, language));
+    return fromStart ? copy.until(clock(slot.end, language)) : copy.at(clock(slot.start, language), clock(slot.end, language));
+  });
+  const days = scheduleDays(activeDays, language), times = phrases.includes(null) ? '' : phrases.join(copy.and);
+  if (!times) return days === copy.everyDay ? '' : days;
+  return `${days} ${times}`;
 }
