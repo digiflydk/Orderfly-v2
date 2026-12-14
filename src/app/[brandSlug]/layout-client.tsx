@@ -58,8 +58,9 @@ export function BrandLayoutClient({
   // Location routes render their header with server-fetched location data.
   const showMenuHeader = isOrderPage && !isClub && segments[0] === 'checkout';
   const Content = isClub || (isOrderPage && !showMenuHeader) ? 'div' : 'main';
-  // The QR menu card (/menukort/{location}, MENU_CARD_ROUTE) is a full-screen reader without the storefront footer.
-  const showFooter = segments[0] !== MENU_CARD_ROUTE;
+  // The QR menu card (/menukort/{location}, MENU_CARD_ROUTE) is a full-screen reader without the storefront footer
+  // and with the cookie banner as one slim line at the top, so its bottom controls stay visible.
+  const isMenuCard = segments[0] === MENU_CARD_ROUTE;
 
   return (
       <div
@@ -71,7 +72,7 @@ export function BrandLayoutClient({
         <Content className="flex-1 w-full">
             <RouteContent>{children}</RouteContent>
         </Content>
-        {isClub && brand.slug === 'esmeralda' ? <EsmeraldaClubFooter onOpenCookieSettings={() => setIsCookieModalOpen(true)} /> : showFooter && (
+        {isClub && brand.slug === 'esmeralda' ? <EsmeraldaClubFooter onOpenCookieSettings={() => setIsCookieModalOpen(true)} /> : !isMenuCard && (
           <Footer
             brand={brand}
             location={location ?? undefined}
@@ -80,7 +81,7 @@ export function BrandLayoutClient({
           />
         )}
         <CookieConsent brandId={brand.id} isModalOpen={isCookieModalOpen} setIsModalOpen={setIsCookieModalOpen}
-          compact={isV2} initialTexts={cookieBanner?.texts} initialShowBanner={cookieBanner?.show} />
+          compact={isV2} bar={isMenuCard} initialTexts={cookieBanner?.texts} initialShowBanner={cookieBanner?.show} />
       </div>
   );
 }

@@ -17,7 +17,7 @@ None. If a test ever needs an external service that local CI cannot reach (a rea
 | File | Reason |
 |---|---|
 
-## Release 1.8.1: unrun tests brought back into CI
+## Release 1.9.1: unrun tests brought back into CI
 
 A survey found 206 of the 516 files in `tests/unit` that no CI step ran. These covered delivery, Wolt, Worldline, kitchen display, terminal, tilvalg, upsell, promotions, checkout, feedback, games and loyalty. All of them now run in the domain steps added before **Build**.
 

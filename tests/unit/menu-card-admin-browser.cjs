@@ -20,32 +20,77 @@ before(async()=>{
   return {ok:true,value:{...value.card,revision:value.revision+1}};}
  export async function suggestMenuCardTranslationsAction(value){record('suggest',value);return {ok:true,value:value.productIds.map(id=>({id,productName:id==='p1'?'Margherita':'',description:id==='p1'?'Tomato and cheese':''}))};}
  export async function saveProductTranslationsAction(value){record('translations',value);return {ok:true,value:value.translations};}`);
+ // The overview's server reads, auth errors and redirect: fixture rows chosen by the query string.
+ const authority=write('authority.js',`export class AuthorityError extends Error{constructor(code,status=403){super(code);this.status=status;}}`);
+ write('overview.js',`import{AuthorityError}from'@/lib/access/authority';
+ export async function readMenuCardOverview(){const q=new URLSearchParams(location.search);
+  if(q.has('login'))throw new AuthorityError('unauthenticated',401);if(q.has('denied'))throw new AuthorityError('forbidden');if(q.has('broken'))throw Error('firestore down');if(q.has('empty'))return [];
+  return [{brandId:'b1',brandName:'Esmeralda',locationId:'l1',locationName:'Amager',status:'published',dishes:3,updatedAt:'2026-12-14T10:00:00.000Z'},
+   {brandId:'b1',brandName:'Esmeralda',locationId:'øst/1',locationName:'Østerbro',status:'draft',dishes:1,updatedAt:null},
+   {brandId:'b 2',brandName:'Andet',locationId:'l4',locationName:'Ny',status:'missing',dishes:0,updatedAt:null}];}`);
+ const navigation=write('navigation.js',`export function redirect(url){window.__redirect=url;throw Error('NEXT_REDIRECT');}`);
  const entry=write('entry.js',`import React from 'react';import{createRoot}from'react-dom/client';
  import{MenuCardEditorPage}from ${JSON.stringify(path.join(root,'src/app/superadmin/menu-cards/client-page'))};
+ import MenuCardsPage from ${JSON.stringify(path.join(root,'src/app/superadmin/menu-cards/page'))};
  import{editor}from ${JSON.stringify(path.join(dir,'actions.js'))};
- createRoot(document.getElementById('root')).render(React.createElement(MenuCardEditorPage,{initial:editor()}));`);
- const link=write('link.js',`import React from'react';export default function Link(props){return React.createElement('a',props);}`);
+ const view=createRoot(document.getElementById('root'));
+ if(location.pathname==='/overview')MenuCardsPage().then(page=>view.render(page),()=>{});
+ else view.render(React.createElement(MenuCardEditorPage,{initial:editor()}));`);
+ const link=write('link.js',`import React from'react';export default function Link(props){return React.createElement('a',props);}export const useLinkStatus=()=>({pending:false});`);
  const loader=write('loader.js',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
- await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js'},resolve:{alias:{'./actions$':actions,'next/link$':link,'@':path.join(root,'src'),'react$':require.resolve('next/dist/compiled/react'),'react/jsx-runtime$':require.resolve('next/dist/compiled/react/jsx-runtime'),'react-dom$':require.resolve('next/dist/compiled/react-dom'),'react-dom/client$':require.resolve('next/dist/compiled/react-dom/client')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-admin-.*[\\/](entry|actions|link)\.js$/,use:[loader]}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js'},resolve:{alias:{'./actions$':actions,'next/link$':link,'next/navigation$':navigation,'@/lib/access/authority$':authority,'@/lib/menu-card/admin$':path.join(dir,'overview.js'),'@':path.join(root,'src'),'react$':require.resolve('next/dist/compiled/react'),'react/jsx-runtime$':require.resolve('next/dist/compiled/react/jsx-runtime'),'react-dom$':require.resolve('next/dist/compiled/react-dom'),'react-dom/client$':require.resolve('next/dist/compiled/react-dom/client')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-admin-.*[\\/](entry|actions|link|authority|overview|navigation)\.js$/,use:[loader]}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
  execFileSync(path.join(root,'node_modules/.bin/tailwindcss'),['-c',path.join(root,'tailwind.config.ts'),'-i',path.join(root,'src/app/globals.css'),'-o',path.join(dir,'styles.css'),'--minify'],{stdio:'pipe'});
  server=http.createServer((req,res)=>{
   if(req.url==='/bundle.js'){res.setHeader('content-type','application/javascript');return res.end(fs.readFileSync(path.join(dir,'bundle.js')));}
-  if(req.url==='/styles.css'){res.setHeader('content-type','text/css');return res.end(fs.readFileSync(path.join(dir,'styles.css')));}
-  res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root" style="padding:16px"></div><script src="/bundle.js"></script></body></html>');
+  if(req.url==='/styles.css'){res.setHeader('content-type','text/css');return res.end(fs.readFileSync(path.join(dir,'styles.css'))+fs.readFileSync(path.join(root,'src/styles/admin-ui.css')));}
+  res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><div id="root" class="admin-shell" style="padding:16px"></div><script src="/bundle.js"></script></body></html>');
  });
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({executablePath:process.env.CART_CHROMIUM_PATH,args:['--no-sandbox']});
 });
 after(async()=>{await browser?.close();await new Promise(resolve=>server?.close(resolve));if(dir)fs.rmSync(dir,{recursive:true,force:true});});
 const calls=(page,name)=>page.evaluate(name=>(window.__calls||[]).filter(([n])=>n===name).map(([,v])=>v),name);
-async function open(width,search=''){
+async function open(width,search='',route='/'){
  const page=await browser.newPage({viewport:{width,height:1000}});page.setDefaultTimeout(5000);
  page.on('pageerror',error=>console.error('PAGE ERROR',error.message));
- await page.goto(origin+'/'+search);return page;
+ await page.goto(origin+route+search);return page;
 }
 const section=(page,name)=>page.getByRole('article',{name:`Kategori ${name}`});
 const names=list=>list.locator('li').evaluateAll(items=>items.map(item=>item.innerText.split('\n')[0]));
 const productNames=(page,name)=>names(section(page,name));
+
+for(const width of [390,1440])test(`the overview is a table with one row per location, its status and an editor link at ${width}px`,async()=>{
+ const page=await open(width,'','/overview');
+ try{
+  const table=page.getByRole('table',{name:'Afdelinger'});
+  await table.waitFor();
+  assert.deepEqual(await table.locator('thead th').allInnerTexts(),['Afdeling','Brand','Status','Retter','Sidst gemt','Handlinger'],'one shared column header row');
+  const rows=table.locator('tbody tr');
+  assert.equal(await rows.count(),3,'one row per location');
+  const cells=await rows.evaluateAll(trs=>trs.map(tr=>[...tr.cells].slice(0,5).map(td=>td.innerText.trim().split(/\n+/).join(' | '))));
+  assert.match(cells[0][4],/^14\.12\.2026,? 11\.00$/,'last save in Copenhagen time (ICU may add a comma)');cells[0][4]='SAVED';
+  assert.deepEqual(cells,[
+   ['Amager','Esmeralda','Udgivet | Gæsterne kan åbne kortet med QR-koden.','3','SAVED'],
+   ['Østerbro','Esmeralda','Ikke udgivet | QR-koden viser "siden findes ikke", indtil kortet udgives.','1','–'],
+   ['Ny','Andet','Ikke oprettet | Der er intet menukort for afdelingen endnu.','–','–'],
+  ],'status with its hint, dish count and last save in Copenhagen time');
+  assert.equal(await page.getByRole('link',{name:'Åbn menukortet for Amager'}).getAttribute('href'),'/superadmin/menu-cards/b1/l1');
+  assert.equal(await page.getByRole('link',{name:'Åbn menukortet for Østerbro'}).getAttribute('href'),'/superadmin/menu-cards/b1/%C3%B8st%2F1','ids are URL-encoded');
+  assert.equal(await page.getByRole('link',{name:'Åbn menukortet for Ny'}).getAttribute('href'),'/superadmin/menu-cards/b%202/l4');
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+  assert.ok(overflow<=1,`the table scrolls inside its card, not the page (${overflow}px)`);
+  if(process.env.MENU_CARD_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.MENU_CARD_SCREENSHOT_DIR,`menu-card-overview-${width}.png`),fullPage:true});
+ }finally{await page.close();}
+});
+
+test('the overview shows the empty state, access denied, the login redirect and a read error',async()=>{
+ for(const [search,check] of [
+  ['?empty',async page=>{await page.getByRole('cell',{name:'Du har ikke adgang til nogen aktive afdelinger.'}).waitFor();assert.equal(await page.getByRole('link',{name:/^Åbn menukortet/}).count(),0);}],
+  ['?denied',async page=>{await page.getByText('Access Denied').waitFor();assert.equal(await page.getByRole('table').count(),0);}],
+  ['?login',async page=>{await page.waitForFunction(()=>window.__redirect);assert.equal(await page.evaluate(()=>window.__redirect),'/admin-login');}],
+  ['?broken',async page=>{await page.getByRole('alert').filter({hasText:'QR-menukort er midlertidigt utilgængeligt'}).waitFor();assert.equal(await page.getByRole('table').count(),0);}],
+ ]){const page=await open(1280,search,'/overview');try{await check(page);}finally{await page.close();}}
+});
 
 for(const width of [390,1440])test(`create a card from a category, edit dishes, publish and save explicitly at ${width}px`,async()=>{
  const page=await open(width);
