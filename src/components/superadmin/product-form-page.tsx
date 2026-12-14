@@ -65,6 +65,8 @@ import {
 } from '@/app/superadmin/products/actions';
 import { useToast } from '@/hooks/use-toast';
 import { safeImage } from '@/lib/images';
+import { MENU_CARD_LIMITS, productTranslationSchema } from '@/lib/menu-card/schema';
+import { suggestProductTranslation } from '@/app/superadmin/products/translation-actions';
 
 type ProductFlag =
   | 'isTestData'
@@ -134,6 +136,14 @@ const baseFields = {
       'Delivery price must be a non-negative number.',
     )
     .optional(),
+
+  priceMenuCard: z.coerce
+    .number()
+    .min(0, 'Menukort-prisen skal være 0 eller mere.')
+    .optional(),
+
+  enProductName: productTranslationSchema.shape.productName.default(''),
+  enDescription: productTranslationSchema.shape.description.default(''),
 
   allergenIds: z
     .array(z.string())
@@ -263,6 +273,33 @@ export function ProductFormPage({
   const imageReadVersion = useRef(0);
   const [selectedImageName, setSelectedImageName] = useState<string | null>(null);
 
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggested, setSuggested] = useState(false);
+
+  // Fills the English inputs from the current Danish text; saving the product approves it.
+  async function suggestEnglish() {
+    const { brandId, locationIds, productName, description } = form.getValues();
+    if (!productName?.trim() && !description?.trim()) {
+      toast({ variant: 'destructive', title: 'Udfyld dansk navn eller beskrivelse først.' });
+      return;
+    }
+    setSuggesting(true);
+    try {
+      const result = await suggestProductTranslation({ brandId, locationIds, productName: productName ?? '', description: description ?? '' });
+      if (!result.ok) {
+        toast({ variant: 'destructive', title: result.error });
+        return;
+      }
+      form.setValue('enProductName', result.suggestion.productName, { shouldDirty: true });
+      form.setValue('enDescription', result.suggestion.description, { shouldDirty: true });
+      setSuggested(true);
+    } catch {
+      toast({ variant: 'destructive', title: 'Oversættelsen kunne ikke laves. Prøv igen.' });
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   function clearSelectedImage() {
     imageReadVersion.current++;
     if (imageInput.current) imageInput.current.value = '';
@@ -290,7 +327,7 @@ export function ProductFormPage({
       data.delete(key);
       if (key === 'toppingGroupConditions' || key === 'toppingOverrides') data.set(key, JSON.stringify(value));
       else if (Array.isArray(value)) value.forEach(item => data.append(key, String(item)));
-      else if (key === 'priceDelivery' && value === undefined) data.set(key, '');
+      else if ((key === 'priceDelivery' || key === 'priceMenuCard') && value === undefined) data.set(key, '');
       else if (value !== undefined && value !== null) data.set(key, String(value));
     }
     if (isEditing) data.set('originalBrandId', product!.brandId);
@@ -347,6 +384,9 @@ export function ProductFormPage({
           price: product.price ?? 0,
           priceDelivery:
             product.priceDelivery,
+          priceMenuCard: product.priceMenuCard,
+          enProductName: product.translations?.en?.productName ?? '',
+          enDescription: product.translations?.en?.description ?? '',
           isActive:
             product.isActive ?? false,
           isTestData: product.isTestData || false,
@@ -376,6 +416,9 @@ export function ProductFormPage({
           description: '',
           price: 0,
           priceDelivery: undefined,
+          priceMenuCard: undefined,
+          enProductName: '',
+          enDescription: '',
           isActive: true,
           isTestData: false,
           isFeatured: false,
@@ -972,6 +1015,31 @@ export function ProductFormPage({
                         </FormItem>
                       )}
                     />
+
+                    <FormField
+                      control={form.control}
+                      name="priceMenuCard"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Pris på menukort</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              step="0.01"
+                              min="0"
+                              name="priceMenuCard"
+                              value={field.value ?? ''}
+                              onBlur={field.onBlur}
+                              ref={field.ref}
+                              onChange={event => field.onChange(event.target.value === '' ? undefined : Number(event.target.value))}
+                            />
+                          </FormControl>
+                          <FormDescription>Tom = afhentningsprisen bruges. Vises kun på QR-menukortet.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                   </div>
 
                   <FormItem>
@@ -1052,6 +1120,44 @@ export function ProductFormPage({
 
                     <FormMessage />
                   </FormItem>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Engelsk (menukort)</CardTitle>
+                  <CardDescription>Vises når gæsten vælger engelsk på QR-menukortet. Tomt felt = den danske tekst vises.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <FormField
+                    control={form.control}
+                    name="enProductName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Navn på engelsk</FormLabel>
+                        <FormControl><Input {...field} maxLength={MENU_CARD_LIMITS.productName} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="enDescription"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Beskrivelse på engelsk</FormLabel>
+                        <FormControl><Textarea {...field} maxLength={MENU_CARD_LIMITS.description} /></FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button type="button" variant="outline" disabled={suggesting} onClick={suggestEnglish}>
+                      {suggesting && <Loader2 className="animate-spin" />}
+                      Foreslå oversættelse
+                    </Button>
+                    {suggested && <p className="text-sm text-muted-foreground" role="status">Forslag – gennemse og gem for at godkende.</p>}
+                  </div>
                 </CardContent>
               </Card>
 

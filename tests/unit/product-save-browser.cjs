@@ -5,7 +5,11 @@ const {chromium}=require('@playwright/test');
 const {fixture,image}=require('../helpers/product-save-fixture.cjs');
 process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET='orderfly-test.invalid';
 const webpackModule=require('next/dist/compiled/webpack/webpack');webpackModule.init();
+const {loadTs}=require('../helpers/load-ts.cjs');
 const root=process.cwd();let dir,server,browser,origin,f,lastId;
+// The real suggestion action with Gemini and access mocked; it never touches the product fixture.
+const suggest=loadTs('src/app/superadmin/products/translation-actions.ts',{'server-only':{},'@/lib/access/orderfly-session':{requireOrderflyAccess:async()=>{}},
+ '@/ai/genkit':{ai:{definePrompt:()=>async({items})=>({output:{items:items.map(i=>({id:i.id,productName:i.productName&&'Still water',description:i.description&&'Cold'}))}})}}}).suggestProductTranslation;
 function file(name,code){const target=path.join(dir,name+'.js');fs.writeFileSync(target,code);return target;}
 before(async()=>{
  dir=fs.mkdtempSync(path.join(os.tmpdir(),'product-save-browser-'));
@@ -18,6 +22,7 @@ before(async()=>{
  const actions=file('actions',`export const createOrUpdateProduct=async(_,data)=>{const response=await fetch('/save',{method:'POST',body:data});if(!response.ok)throw Error('Request failed');return response.json();};export const duplicateProducts=async()=>{throw Error('Unexpected duplicate');};export const deleteProduct=async()=>{throw Error('Unexpected delete');};export const updateProductSortOrder=async()=>{throw Error('Unexpected reorder');};`);
  const aliases={
   '@/app/superadmin/products/actions':actions,
+  '@/app/superadmin/products/translation-actions':file('translation-actions',`export const suggestProductTranslation=async input=>(await fetch('/suggest',{method:'POST',body:JSON.stringify(input)})).json();`),
   '@/context/cart-context':file('cart',`export const useCart=()=>({deliveryType:'pickup',location:{id:'l'},cartReady:true,cartItems:[],addToCart:()=>{}});`),
   '@/context/analytics-context':file('analytics',`export const useAnalytics=()=>({trackEvent:()=>{}});`),
   'next/dynamic':file('dynamic',`export default ()=>()=>null;`),
@@ -45,6 +50,10 @@ before(async()=>{
    const data=await new Request('http://localhost/save',{method:'POST',headers:{'content-type':req.headers['content-type']},body:Buffer.concat(chunks)}).formData();
    const result=await f.actions.createOrUpdateProduct(null,data);if(result.ok)lastId=result.id;
    res.setHeader('content-type','application/json');return res.end(JSON.stringify(result));
+  }
+  if(url.pathname==='/suggest'){
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);
+   res.setHeader('content-type','application/json');return res.end(JSON.stringify(await suggest(JSON.parse(Buffer.concat(chunks)))));
   }
   res.setHeader('content-type','text/html');res.end('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');
  });
@@ -121,6 +130,22 @@ test('clearing an existing delivery price removes the override',async t=>{
  const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');
  await page.locator('input[name="priceDelivery"]').fill('');await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(Object.hasOwn(f.records.get('products/hellerup'),'priceDelivery'),false);
+});
+test('menu card price and English text are suggested, saved on approval and cleared',async t=>{
+ const page=await setup(t);
+ await page.getByLabel('Pris på menukort',{exact:true}).fill('35');
+ await page.getByRole('button',{name:'Foreslå oversættelse',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'Forslag – gennemse og gem for at godkende.'}).waitFor();
+ assert.equal(await page.getByLabel('Navn på engelsk',{exact:true}).inputValue(),'Still water');assert.equal(f.writes.length,0);
+ await page.getByLabel('Beskrivelse på engelsk',{exact:true}).fill('Served cold');
+ await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ let saved=f.records.get('products/'+lastId);assert.equal(saved.priceMenuCard,35);assert.equal(saved.price,20);
+ assert.deepEqual(saved.translations,{en:{productName:'Still water',description:'Served cold'}});
+ await page.goto(origin+'/superadmin/products/edit/'+lastId);await page.reload();
+ assert.equal(await page.getByLabel('Pris på menukort',{exact:true}).inputValue(),'35');
+ await page.getByLabel('Pris på menukort',{exact:true}).fill('');await page.getByLabel('Navn på engelsk',{exact:true}).fill('');await page.getByLabel('Beskrivelse på engelsk',{exact:true}).fill('');
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ saved=f.records.get('products/'+lastId);assert.equal(Object.hasOwn(saved,'priceMenuCard'),false);assert.equal(Object.hasOwn(saved,'translations'),false);assert.equal(saved.priceDelivery,20);
 });
 
 test('editing can move a product to another brand and reload its valid selections',async t=>{

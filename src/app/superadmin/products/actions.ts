@@ -18,6 +18,7 @@ import type { Product, ProductForMenu } from '@/types';
 import * as admin from 'firebase-admin';
 import { menuProduct, publicMenuProducts } from '@/lib/server/menu-products';
 import { upsellClientData } from '@/lib/upsell-serialization';
+import { productTranslationSchema, type ProductTranslation } from '@/lib/menu-card/schema';
 
 const asBool = (v: unknown) => {
   if (v === true || v === false) return v;
@@ -28,7 +29,7 @@ const asBool = (v: unknown) => {
 
 const optionalNonNegativePrice = z.preprocess(
   value => value === '' || value == null ? undefined : value,
-  z.coerce.number().min(0, 'Delivery price must be a non-negative number.').optional(),
+  z.coerce.number().min(0, 'Price must be a non-negative number.').optional(),
 );
 
 const baseFields = {
@@ -42,6 +43,9 @@ const baseFields = {
   description: z.string().optional(),
   price: z.coerce.number().min(0, 'Price must be a non-negative number.'),
   priceDelivery: optionalNonNegativePrice,
+  priceMenuCard: optionalNonNegativePrice,
+  enProductName: productTranslationSchema.shape.productName.optional(),
+  enDescription: productTranslationSchema.shape.description.optional(),
   allergenIds: z.array(z.string()).optional().default([]),
   toppingGroupIds: z.array(catalogIdentifier).max(100).optional().default([]),
   toppingOverrides: z.preprocess(value => {
@@ -102,6 +106,14 @@ async function fingerprintCreationRequest(
   return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
 }
 
+/** Merges submitted English text into the stored translations; empty text removes a key, null removes the map. */
+function mergeEnglish(stored: Product['translations'], english: Partial<ProductTranslation>): Product['translations'] | null {
+  const en = Object.fromEntries(Object.entries({ ...stored?.en, ...english }).filter(([, value]) => value));
+  const { en: _previous, ...others } = stored ?? {};
+  const next = Object.keys(en).length ? { ...others, en } : others;
+  return Object.keys(next).length ? next : null;
+}
+
 
 export async function createOrUpdateProduct(prevState: FormState | null, formData: FormData): Promise<FormState> {
     const id = formData.get('id')?.toString();
@@ -125,8 +137,11 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       };
     }
     
-    const { id: validatedId, creationKey, originalBrandId, imageUrl: _imageUrl, ...productData } = parsed.data;
-    const clearPriceDelivery = Boolean(id) && formData.has('priceDelivery') && formData.get('priceDelivery') === '';
+    const { id: validatedId, creationKey, originalBrandId, imageUrl: _imageUrl, enProductName, enDescription, ...productData } = parsed.data;
+    // An emptied optional price removes the stored override on edit.
+    const clearedPrices = id ? (['priceDelivery', 'priceMenuCard'] as const).filter(key => formData.get(key) === '') : [];
+    const english: Partial<ProductTranslation> | undefined = enProductName === undefined && enDescription === undefined ? undefined
+      : Object.fromEntries(Object.entries({ productName: enProductName, description: enDescription }).filter(([, value]) => value !== undefined));
     
     // For updates, filter out undefined values to prevent overwriting existing data.
     const toWrite: Partial<Product> = Object.fromEntries(
@@ -162,7 +177,7 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       const existing = await ref.get();
       const image = formData.get('imageUrl');
       const creationFingerprint = !id && creationKey
-        ? await fingerprintCreationRequest(productData, image)
+        ? await fingerprintCreationRequest({ ...productData, english }, image)
         : undefined;
       if (id && !existing.exists) throw new Error('The product no longer exists.');
       if (id) {
@@ -268,14 +283,21 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
           if (!current.exists || !current.updateTime?.isEqual(existing.updateTime!)) throw Object.assign(new Error('The product changed while saving.'), { code: 'failed-precondition' });
           await authorizeTransaction(tx, identity, current.data()!, 'orderfly.catalog:edit', 'locations');
           await authorizeTransaction(tx, identity, { ...current.data(), ...toWrite }, 'orderfly.catalog:edit', 'locations');
-          tx.update(ref, { ...toWrite, ...(clearPriceDelivery ? { priceDelivery: admin.firestore.FieldValue.delete() } : {}), updatedAt: now });
+          const translations = english && mergeEnglish(current.data()?.translations, english);
+          tx.update(ref, {
+            ...toWrite,
+            ...Object.fromEntries(clearedPrices.map(key => [key, admin.firestore.FieldValue.delete()])),
+            ...(english ? { translations: translations ?? admin.firestore.FieldValue.delete() } : {}),
+            updatedAt: now,
+          });
         } else {
           await authorizeTransaction(tx, identity, productData, 'orderfly.catalog:create', 'locations');
           if (current.exists) {
             if (!creationKey || current.data()?.creationKey !== creationKey || current.data()?.brandId !== productData.brandId || current.data()?.creationFingerprint !== creationFingerprint) throw new Error('Creation reference was already saved with different values.');
             return;
           }
-          tx.create(ref, { ...toWrite, id: ref.id, ...(creationKey ? { creationKey } : {}), ...(creationFingerprint ? { creationFingerprint } : {}), isActive: toWrite.isActive ?? false, createdAt: now, updatedAt: now });
+          const translations = english && mergeEnglish(undefined, english);
+          tx.create(ref, { ...toWrite, ...(translations ? { translations } : {}), id: ref.id, ...(creationKey ? { creationKey } : {}), ...(creationFingerprint ? { creationFingerprint } : {}), isActive: toWrite.isActive ?? false, createdAt: now, updatedAt: now });
         }
       });
       } catch (error) {
