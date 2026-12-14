@@ -34,8 +34,8 @@ test('deleted/inactive/wrong-brand/wrong-location, combo-only or restaurant-only
   assert.equal(restore([{ ...f.choice, toppings: ['unknown'] }]).removed, 1);
 });
 
-test('expired or no-longer-valid combo selections are removed, including native Firestore dates', () => {
-  for (const mutation of [c => c.combos[0].endDate = { toDate: () => new Date('2026-09-06') }, c => c.combos[0].orderTypes = ['delivery'], c => c.combos[0].productGroups[0].productIds = ['other']]) {
+test('expired or no-longer-valid combo selections, including a restaurant-only component, are removed, including native Firestore dates', () => {
+  for (const mutation of [c => c.combos[0].endDate = { toDate: () => new Date('2026-09-06') }, c => c.combos[0].orderTypes = ['delivery'], c => c.combos[0].productGroups[0].productIds = ['other'], c => c.products.find(p => p.id === 'pizza').dineInOnly = true]) {
     const catalog = f.catalog(); mutation(catalog);
     assert.equal(restore([f.comboChoice], catalog).removed, 1);
   }

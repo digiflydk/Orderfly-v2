@@ -62,7 +62,7 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
         const ids = matches[0]?.products.map(p => p.id) || [];
         if (ids.length < group.minSelection || (group.maxSelection > 0 && ids.length > group.maxSelection) || new Set(ids).size !== ids.length) valid = false;
         const products = ids.flatMap(id => {
-          const selectedProduct = catalog.products.find(p => p.id === id && scoped(p) && group.productIds.includes(id));
+          const selectedProduct = catalog.products.find(p => p.id === id && scoped(p) && p.dineInOnly !== true && group.productIds.includes(id));
           if (!selectedProduct) { valid = false; return []; }
           const modifiers = matches[0]?.products.find(p => p.id === id)?.modifiers;
           // Absence is the legacy plain-combo contract: no component customization.

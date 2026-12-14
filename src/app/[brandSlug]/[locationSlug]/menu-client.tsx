@@ -82,7 +82,8 @@ export function MenuClient({
   const mode = deliveryType || initialDeliveryType;
   const activeCombos = useMemo(() => initialActiveCombos.filter(combo =>
     (!combo.storefrontVersions?.length || combo.storefrontVersions.includes(isV2 ? 'v2' : 'v1')) &&
-    comboProductsAvailable(combo, initialProducts) &&
+    // A restaurant-only component is unavailable online, so its combo is too (like an inactive one).
+    comboProductsAvailable(combo, initialProducts.filter(product => product.dineInOnly !== true)) &&
     comboEligible(combo, {brandId: brand.id, locationId: location.id, deliveryType: mode, now})
   ), [initialActiveCombos, initialProducts, brand.id, location.id, mode, now, isV2]);
   const visibleProducts = useMemo(() => searchMenu(initialProducts, search), [initialProducts, search]);
