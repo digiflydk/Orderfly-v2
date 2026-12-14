@@ -118,7 +118,7 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
   const languageButton = <LanguageButton language={language} copy={copy} onToggle={() => setLanguageChoice(language === 'da' ? 'en' : 'da')} />;
   const openContents = () => { readAt.current = window.scrollY; setContentsFrom(screen); setScreen('contents'); window.scrollTo(0, 0); };
   // "Tilbage" returns to where the guest was reading.
-  const closeContents = () => { setScreen(contentsFrom); requestAnimationFrame(() => window.scrollTo(0, readAt.current)); };
+  const closeContents = () => { setTurn(null); setScreen(contentsFrom); requestAnimationFrame(() => window.scrollTo(0, readAt.current)); };
   const onPointerDown = (event: PointerEvent) => { pointer.current = { x: event.clientX, y: event.clientY }; swiped.current = false; };
   const onPointerUp = (event: PointerEvent) => {
     if (!pointer.current) return;
