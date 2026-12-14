@@ -418,7 +418,7 @@ export const STEPS = [
   "source": "ui-tests",
   "run": "node scripts/local-qa/run-browser.cjs",
   "needs": ["qa-tools"],
-  "domains": ["local-qa", "access"]
+  "domains": ["local-qa", "access", "printing"]
  },
  {
   "name": "Real isolated credential metadata and native persistence proof",

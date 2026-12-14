@@ -25,6 +25,7 @@ export const FULL_RUN = [
   ['src/{types.ts,types/**,lib/utils/**,lib/http/**,lib/next/**}', 'shared runtime library'],
   ['src/lib/{access/**,auth/**,terminal-auth/**,permissions.ts,integrations/platform-access.ts,loyalty/stamp-card/portal-http.ts,marketing/auth.ts,feedback/access.ts,printing/device-auth*.ts,printing/cloudprnt-http-auth.ts}', 'authentication, access or session'],
   ['{src/**/*{session,auth,login,logout,credential,password,token}*{,/**},src/lib/loyalty/stamp-card/{membership,http}.ts}', 'authentication, login or session entry point'],
+  ['{src/app/api/loyalty/*/{verify,discount-invitation}/**,src/app/api/admin/**,src/app/api/integrations/mpanel/**,src/lib/integrations/esmeralda-customer-contract.ts,src/app/superadmin/{roles,users}/**,src/components/superadmin/{role-form-page,user-form}.tsx}', 'session issuing, machine secret or role and permission change'],
   ['{firestore.access.rules,firebase.json,firebase.access.json,docs/*-firestore-indexes.json,scripts/migrations/**,scripts/firestore-*.mjs,scripts/prepare-platform-firestore-rules.mjs,supabase/**}', 'database rules, indexes or migrations'],
   ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'], // except a steps.mjs change that only adds steps or changes commands (stepsChangedOnly)
 ];
@@ -54,8 +55,7 @@ export const RULES = [
   ['src/components/receipts/**', ['receipts', 'printing']],
   ['{src/app/superadmin/{printers,print-log}/**,src/app/api/{cloudprnt,cloudprnt-pilot,epson-sdp,epson-sdp-pilot}/**,src/app/api/superadmin/{printers,print-log}/**,src/app/{api/,}merchant/printers/**,src/lib/printing/**,src/components/superadmin/automatic-print-settings.tsx}', ['printing']],
   ['{src/app/superadmin/qr-codes/**,src/app/api/qr/**,src/app/q/**,src/app/R/**,src/lib/qr/**}', ['qr']],
-  ['src/app/club-session-actions.ts', ['loyalty', 'access']],
-  ['{src/app/superadmin/loyalty/**,src/app/[[]brandSlug]/club/**,src/app/api/loyalty/**,src/app/{api/,}merchant/{loyalty,stamp-card,redeem}/**,src/hooks/use-club-session.ts,src/components/superadmin/loyalty/**,src/lib/loyalty/**}', ['loyalty']],
+  ['{src/app/superadmin/loyalty/**,src/app/[[]brandSlug]/club/**,src/app/api/loyalty/**,src/app/{api/,}merchant/{loyalty,stamp-card,redeem}/**,src/components/superadmin/loyalty/**,src/lib/loyalty/**}', ['loyalty']],
   ['{src/app/superadmin/games/**,src/app/games/**,src/app/api/{public,integrations}/games/**,src/app/merchant/merchant-games.tsx,src/components/games/**,src/lib/games/**}', ['games']],
   ['{src/app/superadmin/feedback/**,src/app/{feedback,feedback-admin}/**,src/app/api/{feedback-admin,reviews}/**,src/app/api/internal/feedback/**,src/app/api/integrations/esmeralda/{feedback,notifications}/**,src/components/feedback/**,src/components/superadmin/{feedback-*,pending-feedback}.tsx,src/lib/feedback/**,src/lib/schemas/feedback.ts,src/lib/integrations/esmeralda-feedback-*.ts}', ['feedback']],
   ['{src/lib/notifications/**,src/lib/templates/**,src/lib/integrations/order-mail-diagnostics.ts}', ['mail']],
@@ -67,7 +67,7 @@ export const RULES = [
   ['src/lib/server/settle-checkout.ts', ['payments', 'checkout']],
   ['{src/app/superadmin/payments/**,src/app/api/{payments,stripe}/**,src/app/merchant/payments/**,src/api/{payments,stripe}/**,src/lib/payments/**,src/lib/{merchant-payment-methods,payment-gateway-secrets,stripe-checkout-failure,paid-order}.ts,src/lib/server/{merchant-payment-settings,payment-settings}.ts,src/components/superadmin/{worldline-*,order-payment-actions}.tsx}', ['payments']],
   ['src/lib/server/{accept-pickup-checkout,pickup-orders}.ts', ['orders', 'checkout']],
-  ['{src/app/{kasse,kds,terminal,merchant}/**,src/app/api/{kds,terminal,orders,merchant}/**,src/api/orders/**,src/lib/orders/**,src/lib/{order-id,order-invoice}.ts,src/components/superadmin/location-terminal-login.tsx}', ['orders']],
+  ['{src/app/{kasse,kds,terminal,merchant}/**,src/app/api/{kds,terminal,orders,merchant}/**,src/api/orders/**,src/lib/orders/**,src/lib/{order-id,order-invoice}.ts}', ['orders']],
   ['{src/components/cart/**,src/app/cart-actions.ts,src/context/cart-context.tsx,src/styles/storefront-v2-checkout.css}', ['storefront', 'checkout']],
   ['{src/app/[[]brandSlug]/checkout/**,src/app/checkout/**,src/app/api/{checkout,delivery}/**,src/app/api/internal/delivery/**,src/app/superadmin/{delivery,discounts,standard-discounts,discount-validation,offers-combos-validation}/**,src/components/{checkout,delivery,modals}/**,src/components/superadmin/{discount-form-page,standard-discount-form-page}.tsx,src/context/delivery-price-context.tsx,src/hooks/{use-checkout-keyboard,use-menu-checkout}.ts,src/lib/delivery/**,src/lib/{checkout-*,cart-*,basket-totals,commerce-*,countries,delivery-*,discount-*,promotion-*,automatic-discounts,standard-discount-schema,legacy-promotion-form,optional-checkout,time-slots,fulfillment-time}.ts,src/lib/server/{checkout-discounts,discount-capacity,stale-discount-holds,promotion-timestamp,record-commerce-metric}.ts}', ['checkout']],
   ['{src/app/[[]brandSlug]/**,src/app/m3/**,src/app/storefront-actions.ts,src/app/{robots.txt,sitemap.xml}/**,src/app/icon.png}', ['storefront']],
@@ -78,7 +78,7 @@ export const RULES = [
   ['src/lib/{storefront-*,menu-*,product-*,catalog-display,combo-*,topping-*,option-presentation,upsell-*,relevant-upsell-products,handled-upsells,images,esmeralda-menu-images,esmeralda-v2-host,synthetic-product,brand-*,brands.server,locations.server,location-header,resolve-active-location,m3pizza-order-flow}.ts', ['storefront']],
   ['src/ai/**', ['storefront', 'admin']],
   ['{src/app/api/health/**,src/components/common/release-version.tsx}', ['release', 'admin']],
-  ['{src/app/superadmin/{roles,users}/**,src/app/{login,admin-login,mapp}/**,src/app/api/admin/**,src/app/api/integrations/mpanel/**,src/components/superadmin/{role-form-page,user-form,access-denied-page,logout-button}.tsx}', ['access', 'admin']],
+  ['{src/app/{admin-login,mapp}/**,src/components/superadmin/access-denied-page.tsx}', ['access', 'admin']],
   ['{src/app/superadmin/**,src/app/admin/**,src/app/{brand-safe,superadmin-safe,(diag),(smoke),env-debug,verify}/**,src/app/openapi.json/**,src/app/api/{superadmin,debug,diag,env,docs,redoc,ok,ping,home-probe}/**}', ['admin']],
   ['{src/components/{admin,superadmin,common,qa}/**,src/lib/{superadmin,Admin,cms-admin,debug,openapi}/**,src/lib/{kpis.server,code-review-mock-data,order-mock-data,mpanel-admin-cutover}.ts,src/lib/integrations/mpanel-platform-admin.ts,src/config/**,src/diag/**,src/hooks/use-sa-filters.ts,src/styles/admin-ui.css}', ['admin']],
 ];
@@ -120,7 +120,9 @@ export function stepDependencies(steps, tracked, root) {
     return folders.get(dir);
   };
   const resolve = (from, spec) => {
-    const base = spec.startsWith('@/') ? `src/${spec.slice(2)}` : spec.startsWith('.') ? path.posix.join(path.posix.dirname(from), spec) : spec;
+    // A bare script name (path.join(__dirname, 'child.cjs')) is a sibling of the file that names it.
+    const sibling = !spec.includes('/') && /\.(c|m)?[jt]s$/.test(spec);
+    const base = spec.startsWith('@/') ? `src/${spec.slice(2)}` : spec.startsWith('.') || sibling ? path.posix.join(path.posix.dirname(from), spec) : spec;
     // Tests also build source paths from a src-relative string, e.g. src('app/[brandSlug]/club/portal-frame').
     const roots = (/^[.@]/.test(spec) ? [base] : [base, `src/${base}`]).map(r => path.posix.normalize(r).replace(/\/$/, ''));
     for (const r of roots)
@@ -137,7 +139,7 @@ export function stepDependencies(steps, tracked, root) {
     const specs = [...source.matchAll(/['"`]([^'"`\s${}]+)['"`]/g)].map(m => m[1])
       .concat([...source.matchAll(/`([^`\s$]*\/)[^`\s/]*\$\{/g)].map(m => m[1]));
     for (const spec of specs) {
-      if (!/^(@\/|\.\.?\/|[\w-]+\/)/.test(spec)) continue;
+      if (!/^(@\/|\.\.?\/|[\w-]+\/)|^[\w.-]+\.(c|m)?[jt]s$/.test(spec)) continue;
       for (const hit of resolve(file, spec)) out.add(hit);
     }
     return out;

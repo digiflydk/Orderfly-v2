@@ -72,21 +72,23 @@ test('a source file selects every step whose tests load it, whatever its domain'
   for (const name of loaders) assert.ok(names(p).includes(name), name);
 });
 
-test('paths a test builds from a src-relative string, a folder or a template prefix are dependencies too', () => {
+test('paths a test builds from a src-relative string, a folder, a template prefix or a sibling script name are dependencies too', () => {
   // tests/unit/loyalty-benefits-browser.cjs loads src('app/[brandSlug]/club/portal-frame'), which imports brand-styles.
   assert.ok(names(run(['src/lib/feedback/brand-styles.ts'])).includes('Club campaign service and browser regressions'));
   const repo = mkdtempSync(path.join(os.tmpdir(), 'ci-deps-'));
   try {
-    const files = { 'tests/unit/a.cjs': "const dir = 'src/app/x'; const route = k => `src/lib/routes/${k}/route.ts`;", 'src/app/x/page.tsx': '', 'src/lib/routes/kds/route.ts': '', 'src/lib/other.ts': '' };
+    const files = { 'tests/unit/a.cjs': "const dir = 'src/app/x'; const route = k => `src/lib/routes/${k}/route.ts`; spawn(path.join(__dirname, 'child.cjs'));", 'tests/unit/child.cjs': "require('../../src/lib/settle.ts');", 'src/lib/settle.ts': '', 'src/app/x/page.tsx': '', 'src/lib/routes/kds/route.ts': '', 'src/lib/other.ts': '' };
     for (const [file, text] of Object.entries(files)) { execFileSync('mkdir', ['-p', path.dirname(path.join(repo, file))]); writeFileSync(path.join(repo, file), text); }
     const [seen] = stepDependencies([{ name: 'A', run: 'node tests/unit/a.cjs', domains: ['admin'] }], Object.keys(files), repo);
-    assert.deepEqual([...seen].sort(), ['src/app/x/page.tsx', 'src/lib/routes/kds/route.ts', 'tests/unit/a.cjs']);
+    assert.deepEqual([...seen].sort(), ['src/app/x/page.tsx', 'src/lib/routes/kds/route.ts', 'src/lib/settle.ts', 'tests/unit/a.cjs', 'tests/unit/child.cjs']);
   } finally { rmSync(repo, { recursive: true, force: true }); }
 });
 
 test('authentication, login and session entry points anywhere in src force a full run', () => {
   for (const file of ['src/app/api/admin/session/route.ts', 'src/lib/loyalty/stamp-card/membership.ts', 'src/app/[brandSlug]/club/login/page.tsx', 'src/lib/printing/device-credentials-service.ts'])
     assert.match(run([file]).reasons.join(), /authentication, login or session entry point/, file);
+  for (const file of ['src/app/api/loyalty/[brandSlug]/verify/route.ts', 'src/app/api/loyalty/[brandSlug]/discount-invitation/accept/route.ts', 'src/app/api/admin/mpanel/route.ts', 'src/app/api/integrations/mpanel/launch/route.ts', 'src/lib/integrations/esmeralda-customer-contract.ts', 'src/app/superadmin/roles/actions.ts'])
+    assert.match(run([file]).reasons.join(), /session issuing, machine secret or role and permission change/, file);
 });
 
 test('unknown paths, shared runtime and release infrastructure force a full run', () => {
