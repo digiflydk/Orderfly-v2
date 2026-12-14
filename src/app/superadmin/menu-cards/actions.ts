@@ -1,16 +1,16 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
 import { AuthorityError } from '@/lib/access/authority';
-import { MenuCardError, readMenuCardEditor, saveMenuCard, saveProductTranslations, suggestMenuCardTranslations } from '@/lib/menu-card/admin';
+import { MenuCardError, saveMenuCard, saveProductTranslations, suggestMenuCardTranslations } from '@/lib/menu-card/admin';
 
 export type MenuCardActionResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
-async function run<T>(operation: () => Promise<T>, refresh = false): Promise<MenuCardActionResult<T>> {
+// No revalidateTag here: revalidating inside a server action makes Next stream the whole re-rendered page
+// (every product of the location) back with the action result, which broke in production as "network error".
+// The public card and catalogue caches expire within 60 seconds instead.
+async function run<T>(operation: () => Promise<T>): Promise<MenuCardActionResult<T>> {
   try {
     const value = await operation();
-    // The public card reads the cached storefront catalogue.
-    if (refresh) { try { revalidateTag('storefront'); } catch (error) { console.error('[menu-cards] Cache refresh failed', error); } }
     return { ok: true, value };
   } catch (error) {
     if (error instanceof MenuCardError) return { ok: false, error: error.message };
@@ -21,7 +21,6 @@ async function run<T>(operation: () => Promise<T>, refresh = false): Promise<Men
   }
 }
 
-export async function loadMenuCardEditorAction(input: unknown) { return run(() => readMenuCardEditor(input)); }
-export async function saveMenuCardAction(input: unknown) { return run(() => saveMenuCard(input), true); }
+export async function saveMenuCardAction(input: unknown) { return run(() => saveMenuCard(input)); }
 export async function suggestMenuCardTranslationsAction(input: unknown) { return run(() => suggestMenuCardTranslations(input)); }
-export async function saveProductTranslationsAction(input: unknown) { return run(() => saveProductTranslations(input), true); }
+export async function saveProductTranslationsAction(input: unknown) { return run(() => saveProductTranslations(input)); }

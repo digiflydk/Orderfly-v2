@@ -11,20 +11,22 @@ before(async()=>{
  const query=()=>new URLSearchParams(location.search);
  const record=(name,value)=>{window.__calls=(window.__calls||[]).concat([[name,value]]);};
  const product=(id,name,extra={})=>({id,name,description:'',price:95,menuCardPrice:95,imageUrl:null,categoryId:'pizza',visible:true,en:{productName:'',description:''},...extra});
- export async function loadMenuCardEditorAction(value){record('load',value);return {ok:true,value:{brandId:value.brandId,locationId:value.locationId,locationName:'Amager',card:null,
+ export const editor=()=>({brandId:'b1',locationId:'l1',locationName:'Amager',card:null,
   products:[product('p1','Margherita',{description:'Tomat og ost',imageUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='}),product('p2','Pepperoni',{en:{productName:'Pepperoni',description:''}}),product('p3','Gammel pizza',{visible:false}),product('p4','Cola',{categoryId:'drinks',price:30,menuCardPrice:25,en:{productName:'Coke',description:''}})],
   categories:[{id:'pizza',name:'Pizza'},{id:'drinks',name:'Drikkevarer'}],publicUrl:'https://esmeralda.orderfly.dk/menukort/amager',previewPath:'/esmeralda/menukort/amager?preview=1',
-  canEdit:!query().has('viewer'),canTranslate:true,canCreateQr:!query().has('viewer')}};}
+  canEdit:!query().has('viewer'),canTranslate:true,canCreateQr:!query().has('viewer')});
  export async function saveMenuCardAction(value){record('save',value);
   if(query().has('conflict'))return {ok:false,error:'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.'};
   return {ok:true,value:{...value.card,revision:value.revision+1}};}
  export async function suggestMenuCardTranslationsAction(value){record('suggest',value);return {ok:true,value:value.productIds.map(id=>({id,productName:id==='p1'?'Margherita':'',description:id==='p1'?'Tomato and cheese':''}))};}
  export async function saveProductTranslationsAction(value){record('translations',value);return {ok:true,value:value.translations};}`);
  const entry=write('entry.js',`import React from 'react';import{createRoot}from'react-dom/client';
- import{MenuCardsClientPage}from ${JSON.stringify(path.join(root,'src/app/superadmin/menu-cards/client-page'))};
- createRoot(document.getElementById('root')).render(React.createElement(MenuCardsClientPage,{brands:[{id:'b1',name:'Esmeralda',locations:[{id:'l1',name:'Amager'},{id:'l3',name:'Østerbro'}]}]}));`);
+ import{MenuCardEditorPage}from ${JSON.stringify(path.join(root,'src/app/superadmin/menu-cards/client-page'))};
+ import{editor}from ${JSON.stringify(path.join(dir,'actions.js'))};
+ createRoot(document.getElementById('root')).render(React.createElement(MenuCardEditorPage,{initial:editor()}));`);
+ const link=write('link.js',`import React from'react';export default function Link(props){return React.createElement('a',props);}`);
  const loader=write('loader.js',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
- await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js'},resolve:{alias:{'./actions$':actions,'@':path.join(root,'src'),'react$':require.resolve('next/dist/compiled/react'),'react/jsx-runtime$':require.resolve('next/dist/compiled/react/jsx-runtime'),'react-dom$':require.resolve('next/dist/compiled/react-dom'),'react-dom/client$':require.resolve('next/dist/compiled/react-dom/client')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-admin-.*[\\/](entry|actions)\.js$/,use:[loader]}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
+ await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js'},resolve:{alias:{'./actions$':actions,'next/link$':link,'@':path.join(root,'src'),'react$':require.resolve('next/dist/compiled/react'),'react/jsx-runtime$':require.resolve('next/dist/compiled/react/jsx-runtime'),'react-dom$':require.resolve('next/dist/compiled/react-dom'),'react-dom/client$':require.resolve('next/dist/compiled/react-dom/client')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-admin-.*[\\/](entry|actions|link)\.js$/,use:[loader]}]}}).run((error,stats)=>error?reject(error):stats.hasErrors()?reject(Error(stats.toString({all:false,errors:true}))):resolve()));
  execFileSync(path.join(root,'node_modules/.bin/tailwindcss'),['-c',path.join(root,'tailwind.config.ts'),'-i',path.join(root,'src/app/globals.css'),'-o',path.join(dir,'styles.css'),'--minify'],{stdio:'pipe'});
  server=http.createServer((req,res)=>{
   if(req.url==='/bundle.js'){res.setHeader('content-type','application/javascript');return res.end(fs.readFileSync(path.join(dir,'bundle.js')));}
@@ -77,11 +79,15 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   assert.deepEqual(asked,['confirm'],'an in-app link asks before unsaved changes are discarded');
   assert.equal(page.url(),before,'cancelling keeps the editor and its changes');
   assert.equal(await page.getByRole('link',{name:'Åbn forhåndsvisning'}).getAttribute('href'),'/esmeralda/menukort/amager?preview=1');
+  assert.equal(await page.getByRole('button',{name:'Lav QR-kode'}).isDisabled(),true,'a QR code is made only for a saved card');
+  await page.getByRole('status').filter({hasText:'Ændringerne er ikke gemt.'}).waitFor();
+  assert.equal(await page.getByRole('link',{name:'Alle menukort'}).getAttribute('href'),'/superadmin/menu-cards');
+  await page.getByRole('button',{name:'Gem menukort'}).click();
+  await page.getByRole('status').filter({hasText:'Menukortet er gemt.'}).waitFor();
+  await page.getByRole('status').filter({hasText:'Udgivet: gæsterne kan åbne kortet med QR-koden.'}).waitFor();
   const qr=new URL(await page.getByRole('link',{name:'Lav QR-kode'}).getAttribute('href'),origin);
   assert.equal(qr.pathname,'/superadmin/qr-codes');
   assert.deepEqual(Object.fromEntries(qr.searchParams),{brandId:'b1',locationId:'l1',destination:'https://esmeralda.orderfly.dk/menukort/amager',name:'QR-menukort Amager'});
-  await page.getByRole('button',{name:'Gem menukort'}).click();
-  await page.getByRole('status').filter({hasText:'Menukortet er gemt.'}).waitFor();
   const [saved]=await calls(page,'save');
   assert.deepEqual({...saved,card:{...saved.card,sections:saved.card.sections.map(({id,...rest})=>(assert.match(id,/^[a-z0-9-]{1,40}$/),rest))}},{brandId:'b1',locationId:'l1',revision:0,card:{published:true,coverProductId:'p1',sections:[
    {title:{da:'Desserter'},productIds:[]},{title:{da:'Pizza'},productIds:['p1','p4']}]}});

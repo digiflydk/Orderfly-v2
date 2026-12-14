@@ -5,6 +5,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { AuthorityError } from '@/lib/access/authority';
 import { authorizeTransaction } from '@/lib/access/scoped-data';
 import { orderflySession, requireOrderflyAccess, verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
+import { nativeCatalog } from '@/lib/access/native-catalog';
 import { brandSubdomainUrl, storefrontPath } from '@/lib/brand-subdomain';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { storefrontMedia } from '@/lib/storefront-media';
@@ -28,6 +29,10 @@ export type MenuCardEditor = {
   card: (MenuCardInput & { revision: number; updatedAt: string | null }) | null;
   products: MenuCardEditorProduct[]; categories: Array<{ id: string; name: string }>;
   publicUrl: string | null; previewPath: string | null; canEdit: boolean; canTranslate: boolean; canCreateQr: boolean;
+};
+export type MenuCardOverviewRow = {
+  brandId: string; brandName: string; locationId: string; locationName: string;
+  status: 'missing' | 'draft' | 'published'; dishes: number; updatedAt: string | null;
 };
 export type MenuCardSuggestion = { id: string; productName: string; description: string };
 
@@ -61,6 +66,24 @@ function locationProducts(snapshots: FirebaseFirestore.DocumentSnapshot[], brand
       throw new MenuCardError('invalid_product', 'En valgt ret findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
   }
   return snapshots.map(product => ({ ...product.data()!, id: product.id }));
+}
+
+/** The menu-card status of every active location the user may view, for the module's dashboard. */
+export async function readMenuCardOverview(): Promise<MenuCardOverviewRow[]> {
+  const catalog = await nativeCatalog(MENU_CARD_PERMISSIONS.view), db = getAdminDb();
+  const brandNames = new Map(catalog.brands.map(brand => [brand.id, brand.name]));
+  const locations = catalog.locations.filter(location => location.isActive && brandNames.has(location.brandId));
+  const cards = await Promise.all(locations.map(location => db.doc(menuCardPath(location.brandId, location.id)).get()));
+  return locations.map((location, index): MenuCardOverviewRow => {
+    const data = cards[index].exists ? cards[index].data()! : null;
+    const sections: Array<{ productIds?: unknown }> = Array.isArray(data?.sections) ? data.sections : [];
+    return {
+      brandId: location.brandId, brandName: brandNames.get(location.brandId)!, locationId: location.id, locationName: location.name,
+      status: !data ? 'missing' : data.published === true ? 'published' : 'draft',
+      dishes: sections.reduce((sum, section) => sum + (Array.isArray(section.productIds) ? section.productIds.length : 0), 0),
+      updatedAt: data?.updatedAt?.toDate?.().toISOString() ?? null,
+    };
+  }).sort((a, b) => a.brandName.localeCompare(b.brandName, 'da') || a.locationName.localeCompare(b.locationName, 'da'));
 }
 
 /** Reads one location's card with the products and categories it can be built from. */
