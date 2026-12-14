@@ -4,7 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
-| 1.10.2 | 2026-12-14 | QR-menukort | The English QR menu card shows its translations straight away, and new or renamed dishes become English on their own the first time a guest opens the card, without anyone saving the card in admin. |
+| 1.10.2 | 2026-12-14 | QR-menukort | The English QR menu card shows English for every dish, category and description at Amager without any AI: Orderfly writes the English texts itself and adds them with the release, so translation has no running cost; new dishes show in Danish until they are added the same way or staff write English in the product sheet. |
 | 1.10.1 | 2026-12-14 | QR-menukort | The automatic English translation of the QR menu card works live: it used a Gemini model Google has retired, and now uses Google's current Flash model, which Google keeps up to date. |
 | 1.10.0 | 2026-12-14 | QR-menukort | The QR menu card is translated into English automatically: category titles, dishes, descriptions and allergens are translated when the card is saved, and new or changed dishes are picked up on their own; staff only write English to correct a translation. |
 | 1.9.0 | 2026-12-14 | QR-menukort | The QR-menukort overview in admin is a table like the other admin lists. On the QR menu card the categories, back and next buttons sit at the bottom of the screen and are always visible, the cookie banner is one slim line at the top, and the card passes the SEO check: it may be indexed and points search engines to the restaurant's webshop menu so the two never compete. |
