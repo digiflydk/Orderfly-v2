@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { brandSlugError, brandSubdomainUrl, storefrontPath } from './brand-subdomain';
 import { PRODUCT_LINK_PARAM } from './product-link';
+import { menuCardTitle } from './menu-card/presentation';
 
 const placeName = (brand: {name:string}, location: {name:string}) => (location.name?.trim() || brand.name?.trim() || '');
 
@@ -14,6 +15,18 @@ export function storefrontMenuMetadata(brand: {slug:string;name:string}, locatio
   return {title:{absolute:title},description,alternates:{canonical:url},
     openGraph:{type:'website',locale:'da_DK',siteName:brand.name.trim(),title,description,url},
     twitter:{card:'summary',title,description}};
+}
+
+/**
+ * The QR menu card may be indexed, but its canonical is the restaurant's webshop menu, so search
+ * engines rank one page per restaurant and the card never competes with it. Previews stay out.
+ */
+export function menuCardMetadata(brand: {slug:string;name:string}, location: {slug:string;name:string}, options: {preview: boolean}): Metadata {
+  const menu = storefrontMenuMetadata(brand, location);
+  const place = placeName(brand, location);
+  const title = menuCardTitle(brand.name, location.name);
+  if (options.preview || !menu.alternates?.canonical) return {title, robots:{index:false,follow:false}};
+  return {title, description:`Se menukortet hos ${place} på mobilen: retter, priser og allergener på dansk og engelsk.`, alternates:menu.alternates, robots:{index:true,follow:true}};
 }
 
 /**

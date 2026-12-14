@@ -19,6 +19,8 @@ import { saveConsentChoice, retryPendingConsent } from '@/lib/consent-sync';
 interface CookieConsentProps {
   brandId: string;
   compact?: boolean;
+  /** One slim line at the top (QR menu card): the full-screen page keeps its bottom controls visible. */
+  bar?: boolean;
   initialTexts?: PublicCookieTexts;
   initialShowBanner?: boolean;
   isModalOpen: boolean;
@@ -46,7 +48,7 @@ function getOrCreateAnonId() {
   return id;
 }
 
-export function CookieConsent({ brandId, isModalOpen, setIsModalOpen, compact = false, initialTexts, initialShowBanner = false }: CookieConsentProps) {
+export function CookieConsent({ brandId, isModalOpen, setIsModalOpen, compact = false, bar = false, initialTexts, initialShowBanner = false }: CookieConsentProps) {
   const [showBanner, setShowBanner] = useState(initialShowBanner);
   const { texts, loading } = useCookieTexts({ brandId, initialTexts });
   const pathname = usePathname();
@@ -140,18 +142,27 @@ export function CookieConsent({ brandId, isModalOpen, setIsModalOpen, compact = 
     setIsModalOpen(true);
   };
 
+  const rejectOptional = () => saveConsent({ necessary: true, functional: false, statistics: false, marketing: false, consent_version: texts.consent_version });
+  const rejectLabel = texts.language.toLowerCase().split('-')[0] === 'da' ? 'Afvis valgfrie' : 'Reject optional';
+
   if (loading || (!showBanner && !isModalOpen) || !compatCategories.necessary || !compatCategories.statistics) {
     return null;
   }
 
   return <>
-    {showBanner && (compact ? <section data-cookie-banner="compact" role="region" aria-label={texts.banner_title}
+    {showBanner && (bar ? <section data-cookie-banner="bar" role="region" aria-label={texts.banner_title}
+        className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-1.5 border-b bg-background px-2 shadow-lg">
+        <p className="min-w-[4.5rem] flex-1 line-clamp-2 pl-1 text-xs font-semibold leading-tight">{texts.banner_title}</p>
+        <Button className="min-h-11 h-11 shrink whitespace-normal px-2 text-xs leading-tight" variant="ghost" onClick={handleCustomize}>{texts.customize_button}</Button>
+        <Button className="min-h-11 h-11 shrink whitespace-normal px-2 text-xs leading-tight" variant="outline" onClick={rejectOptional}>{rejectLabel}</Button>
+        <Button className="min-h-11 h-11 shrink whitespace-normal px-2 text-xs leading-tight" onClick={handleAcceptAll}>{texts.accept_all_button}</Button>
+      </section> : compact ? <section data-cookie-banner="compact" role="region" aria-label={texts.banner_title}
         className="fixed inset-x-0 bottom-0 z-50 border-t bg-background p-3 shadow-xl max-h-[30dvh] overflow-y-auto">
         <div className="mx-auto max-w-4xl">
           <h2 className="text-sm font-semibold leading-5">{texts.banner_title}</h2>
           <p className="mt-1 text-xs leading-4 text-muted-foreground">{texts.banner_description}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:flex">
-            <Button className="min-h-11 h-auto px-2 text-xs sm:text-sm" variant="outline" onClick={() => saveConsent({ necessary: true, functional: false, statistics: false, marketing: false, consent_version: texts.consent_version })}>{texts.language.toLowerCase().split('-')[0] === 'da' ? 'Afvis valgfrie' : 'Reject optional'}</Button>
+            <Button className="min-h-11 h-auto px-2 text-xs sm:text-sm" variant="outline" onClick={rejectOptional}>{rejectLabel}</Button>
             <Button className="min-h-11 h-auto px-2 text-xs sm:text-sm" onClick={handleAcceptAll}>{texts.accept_all_button}</Button>
             <Button className="col-span-2 min-h-11 h-auto px-2 text-xs sm:text-sm" variant="outline" onClick={handleCustomize}>{texts.customize_button}</Button>
           </div>
@@ -163,7 +174,7 @@ export function CookieConsent({ brandId, isModalOpen, setIsModalOpen, compact = 
             <CardDescription>{texts.banner_description}</CardDescription>
           </CardHeader>
           <CardFooter className="flex-col sm:flex-row gap-2">
-            <Button className="w-full sm:w-auto" variant="outline" onClick={() => saveConsent({ necessary: true, functional: false, statistics: false, marketing: false, consent_version: texts.consent_version })}>{texts.language.toLowerCase().split('-')[0] === 'da' ? 'Afvis valgfrie' : 'Reject optional'}</Button>
+            <Button className="w-full sm:w-auto" variant="outline" onClick={rejectOptional}>{rejectLabel}</Button>
             <Button className="w-full sm:w-auto" onClick={handleAcceptAll}>{texts.accept_all_button}</Button>
             <Button className="w-full sm:w-auto" variant="outline" onClick={handleCustomize}>{texts.customize_button}</Button>
           </CardFooter>

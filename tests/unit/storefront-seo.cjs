@@ -1,5 +1,5 @@
 const {test}=require('node:test');const assert=require('node:assert/strict');const {loadTs}=require('../helpers/load-ts.cjs');
-const {storefrontMenuMetadata,publicSitemap}=loadTs('src/lib/storefront-seo.ts');
+const {storefrontMenuMetadata,menuCardMetadata,publicSitemap}=loadTs('src/lib/storefront-seo.ts');
 test('menu metadata has useful title, description and a stable parameter-free brand canonical',()=>{
  const m=storefrontMenuMetadata({slug:'esmeralda',name:'Esmeralda Pizza'},{slug:'amager',name:'Esmeralda Pizza Amager'});
  assert.match(m.title.absolute,/Amager/);assert.match(m.description,/priser og tilvalg/);assert.equal(m.alternates.canonical,'https://esmeralda.orderfly.dk/amager');assert.equal(m.openGraph.url,m.alternates.canonical);assert.equal(m.twitter.description,m.description);
@@ -58,4 +58,15 @@ test('brand root goes straight to the only restaurant, keeping campaign paramete
  p=page('esmeralda.orderfly.dk',[amager],'');await assert.rejects(p.render({}),/NEXT_REDIRECT/);assert.deepEqual(p.redirects,['/amager']);
  // Two active restaurants, or none: the picker page renders, no redirect.
  for(const list of [[amager,{...amager,slug:'borgergade'}],[closed],[]]){p=page('esmeralda.orderfly.dk',list);const tree=await p.render({});assert.ok(tree);assert.deepEqual(p.redirects,[]);}
+});
+
+test('the QR menu card is indexable with the webshop menu as canonical; previews and invalid slugs are not',()=>{
+ const brand={slug:'esmeralda',name:'Esmeralda Pizza'},location={slug:'amager',name:'Esmeralda Pizza Amager '};
+ const m=menuCardMetadata(brand,location,{preview:false});
+ assert.deepEqual(m.robots,{index:true,follow:true});
+ assert.equal(m.alternates.canonical,'https://esmeralda.orderfly.dk/amager','one page per restaurant in search results');
+ assert.equal(m.title,'Menukort – Esmeralda Pizza Amager');assert.match(m.description,/menukortet hos Esmeralda Pizza Amager/);
+ for(const [b,l,o] of [[brand,location,{preview:true}],[{slug:'../x',name:'X'},location,{preview:false}],[brand,{slug:'Bad Slug',name:'Y'},{preview:false}]]){
+  const x=menuCardMetadata(b,l,o);assert.deepEqual(x.robots,{index:false,follow:false});assert.equal(x.alternates,undefined);assert.equal(x.description,undefined);
+ }
 });

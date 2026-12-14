@@ -28,7 +28,7 @@ before(async()=>{
   const {CookieConsent}=loadComponent('src/components/cookie-consent.tsx');
   const {StorefrontBrandLogo}=loadComponent('src/components/layout/storefront-brand-logo.tsx');
   const entry=file('entry',`import React,{useState} from'react';import{hydrateRoot}from'react-dom/client';import{CookieConsent}from'@/components/cookie-consent';import{StorefrontBrandLogo}from'@/components/layout/storefront-brand-logo';
-    function App(){const[open,setOpen]=useState(false);const p=window.initialConsentProps;return <><header style={{width:180,height:40}}><StorefrontBrandLogo brand={p.brand} priority/></header><main><h1>Menu</h1><p>Menukortet er klar.</p><button onClick={()=>setOpen(true)}>Cookieindstillinger</button></main><CookieConsent brandId="b" compact initialTexts={p.texts} initialShowBanner={p.show} isModalOpen={open} setIsModalOpen={setOpen}/></>;}
+    function App(){const[open,setOpen]=useState(false);const p=window.initialConsentProps;return <><header style={{width:180,height:40}}><StorefrontBrandLogo brand={p.brand} priority/></header><main><h1>Menu</h1><p>Menukortet er klar.</p><button onClick={()=>setOpen(true)}>Cookieindstillinger</button></main><CookieConsent brandId="b" compact bar={p.bar} initialTexts={p.texts} initialShowBanner={p.show} isModalOpen={open} setIsModalOpen={setOpen}/></>;}
     hydrateRoot(document.getElementById('root'),<App/>);`);
   const loader=file('loader',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
   const aliases={
@@ -47,11 +47,11 @@ before(async()=>{
     if(url.pathname==='/api/public/cookie-texts'){res.setHeader('content-type','application/json');return res.end(JSON.stringify(texts));}
     const raw=(req.headers.cookie||'').split('; ').find(c=>c.startsWith('orderfly_cookie_consent='));
     let cookie;try{cookie=raw&&decodeURIComponent(raw.slice(raw.indexOf('=')+1));}catch{}
-    const props={texts,show:shouldShowCookieBanner(cookie,texts.consent_version),brand:url.searchParams.has('other')?{...brand,slug:'other',logoUrl:'/other-logo.png'}:brand};
+    const props={texts,bar:url.searchParams.has('bar'),show:shouldShowCookieBanner(cookie,texts.consent_version),brand:url.searchParams.has('other')?{...brand,slug:'other',logoUrl:'/other-logo.png'}:brand};
     const body=renderToString(React.createElement(React.Fragment,null,
       React.createElement('header',{style:{width:180,height:40}},React.createElement(StorefrontBrandLogo,{brand:props.brand,priority:true})),
       React.createElement('main',null,React.createElement('h1',null,'Menu'),React.createElement('p',null,'Menukortet er klar.'),React.createElement('button',null,'Cookieindstillinger')),
-      React.createElement(CookieConsent,{brandId:'b',compact:true,initialTexts:texts,initialShowBanner:props.show,isModalOpen:false,setIsModalOpen:()=>{}})));
+      React.createElement(CookieConsent,{brandId:'b',compact:true,bar:props.bar,initialTexts:texts,initialShowBanner:props.show,isModalOpen:false,setIsModalOpen:()=>{}})));
     res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><html lang="da"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root">'+body+'</div><script>window.initialConsentProps='+JSON.stringify(props)+';window.layoutShifts=[];new PerformanceObserver(l=>window.layoutShifts.push(...l.getEntries().filter(e=>!e.hadRecentInput).map(e=>e.value))).observe({type:"layout-shift",buffered:true});</script><script src="/bundle.js"></script></body></html>');
   });
   await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;
@@ -117,4 +117,20 @@ test('a blocked localStorage still saves the explicit rejection in the cookie',a
   await page.goto(origin);await page.getByRole('button',{name:'Afvis valgfrie',exact:true}).click();
   await page.locator('[data-cookie-banner]').waitFor({state:'hidden'});await page.reload();
   assert.equal(await page.locator('[data-cookie-banner]').count(),0);
+});
+
+test('the QR menu card banner is one slim line at the top with all three choices, even at 320px',async t=>{
+  for(const width of [320,390]){
+    const {page}=await pageFor(t,{viewport:{width,height:568}});await page.goto(origin+'/?bar');
+    const panel=page.locator('[data-cookie-banner="bar"]');await panel.waitFor();
+    const box=await panel.boundingBox();assert.deepEqual([box.x,box.y,box.width,box.height],[0,0,width,56]);
+    for(const name of ['Afvis valgfrie','Accepter alle','Tilpas indstillinger']){
+      const b=await panel.getByRole('button',{name,exact:true}).boundingBox();assert.ok(b.height>=44&&b.x>=0&&b.x+b.width<=width,`${name} at ${width}px`);
+    }
+    const title=panel.getByText(texts.banner_title,{exact:true});
+    assert.equal(await title.evaluate(e=>e.getBoundingClientRect().width>=60&&e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth),true,`the line says it is about cookies at ${width}px`);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.screenshot({path:path.join(dir,`bar-${width}.png`)});
+    await panel.getByRole('button',{name:'Afvis valgfrie'}).click();await panel.waitFor({state:'detached'});
+  }
 });

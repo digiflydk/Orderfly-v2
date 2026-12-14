@@ -4,7 +4,7 @@
 
 Esmeralda's existing negative logo is copied byte-for-byte from its configured public URL into `public/images/esmeralda-v2/logo.png` (425 × 92 pixels, 10,793 bytes). `StorefrontBrandLogo` selects this file only for the exact `esmeralda` slug. Other brands continue to use their configured URL. The header reserves the existing space and supplies explicit dimensions and priority. The cart uses the same local asset. Middleware exempts only the exact logo path, not adjacent files or routes.
 
-The Esmeralda brand layout reads the existing scoped public cookie texts and the request's consent cookie. It passes the current text/version and initial visibility into the client layout. The compact fixed banner therefore exists in the first HTML for visitors without current consent. It uses at most 30dvh, preserves all three choices and does not shift the page. The detailed settings component is loaded only when requested. Other brands retain their existing banner presentation.
+The Esmeralda brand layout reads the existing scoped public cookie texts and the request's consent cookie. It passes the current text/version and initial visibility into the client layout. The compact fixed banner therefore exists in the first HTML for visitors without current consent. It uses at most 30dvh, preserves all three choices and does not shift the page. The detailed settings component is loaded only when requested. Other brands retain their existing banner presentation. On the QR menu card (`/menukort/{location}`) the banner is instead one slim 56 px line at the top with the same three choices (`bar`), so the card's bottom controls stay visible (see `docs/qr-menukort/offentlig-side.md`).
 
 The public cookie-text API and server layout share the existing reader, including its brand scope, language fallback, consent version and 60-second cache policy. No cache configuration was changed. A cold text read can still contribute to server response time. Browser hydration still respects the existing localStorage-first, cookie-fallback behavior. A visitor whose choice survives only in localStorage may briefly see the server banner; the server cannot read that storage.
 
@@ -17,7 +17,7 @@ Saving, rejected categories, consent versions, anonymous identity, expiry, retry
 - `storefront-consent-browser.cjs`, `brand-tracking-browser.cjs`, `menu-refresh-browser.cjs`: 31 passed.
 - Existing system-cleanup, tracking-consent and consent-delivery tests: 33 passed.
 - Focused brand-subdomain and server-layout tests: 3 passed, including exact asset routing and server cookie-version decisions.
-- Real SSR + hydration browser fixture at 390 × 844: banner visible with JavaScript disabled; all three buttons fit within 30% height; hydration CLS 0; no settings chunk before interaction.
+- Real SSR + hydration browser fixture at 390 × 844: banner visible with JavaScript disabled; all three buttons fit within 30% height; hydration CLS 0; no settings chunk before interaction. The slim menu-card line is 56 px high at the top with all three choices inside 320 and 390 px.
 - Reject, accept, customize, reload, footer reopening, stale/malformed consent and blocked localStorage all passed against loopback fixtures. No real consent records, orders or payments were created.
 
 Screenshots from the fixture are test evidence, not production screenshots. Full production Lighthouse measurements and the final live commit must be recorded after an authorized rollout. This document does not claim the LCP/TBT goals are already met.

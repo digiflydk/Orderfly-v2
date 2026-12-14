@@ -16,8 +16,8 @@ Rettigheden `orderfly.menu_cards` er ikke tildelt nogen ved udrulning. En admini
 
 ## Sådan bruges modulet
 
-1. **Oversigten** (`/superadmin/menu-cards`) viser et kort pr. aktiv afdeling, du har adgang til, med status: **Udgivet**, **Ikke udgivet** (QR-koden viser "siden findes ikke") eller **Ikke oprettet**, antal retter og hvornår kortet sidst blev gemt. Klik på afdelingen.
-   Afdelingens side (`/superadmin/menu-cards/{brandId}/{locationId}`) hentes på serveren, så kortet er klar, når siden åbner. **Alle menukort** fører tilbage til oversigten.
+1. **Oversigten** (`/superadmin/menu-cards`) er en tabel som de øvrige oversigter i admin, med én række pr. aktiv afdeling, du har adgang til. Kolonnerne er afdeling, brand, status, antal retter, sidst gemt (dansk tid) og **Åbn**. Status er **Udgivet**, **Ikke udgivet** eller **Ikke oprettet** med en kort forklaring under mærket (fx at QR-koden viser "siden findes ikke", indtil kortet udgives). Har du ingen afdelinger, står det i tabellen. Tryk **Åbn** for at bygge afdelingens kort.
+   Afdelingens side (`/superadmin/menu-cards/{brandId}/{locationId}`) hentes på serveren, så kortet er klar, når siden åbner. Knappen **Alle menukort** over overskriften fører tilbage til oversigten.
 2. Har afdelingen intet kort, står der "Intet menukort for denne afdeling endnu". Tryk **Opret menukort**.
 3. Byg kortet:
    - **Tilføj kategori**: dansk titel og valgfri engelsk titel.
@@ -52,5 +52,5 @@ Gem og oversættelser rydder ikke storefront-cachen: en revalidering inde i en s
 ## Test
 
 - `tests/unit/menu-card-admin.cjs`: rettigheder (se/redigér, andet brand og anden afdeling), produktejerskab og afdeling, inaktiv afdeling, samtidige ændringer, oversættelser skriver kun `translations.en`, forslag kræver begge rettigheder og skriver intet.
-- `tests/unit/menu-card-admin-browser.cjs`: opret kort ud fra en kategori, flyt og fjern retter, publicér og gem ved 390 og 1440 px, forslag og gem af oversættelser, konflikt og læseadgang (alle serverkald opsnappes).
+- `tests/unit/menu-card-admin-browser.cjs`: oversigtens tabel (én række pr. afdeling, status, retter, sidst gemt og link til afdelingens side ved 390 og 1440 px), tom oversigt, ingen adgang, login-omstilling og læsefejl (`MENU_CARD_SCREENSHOT_DIR=<mappe>` gemmer skærmbilleder af oversigten); opret kort ud fra en kategori, flyt og fjern retter, publicér og gem ved 390 og 1440 px, forslag og gem af oversættelser, konflikt og læseadgang (alle serverkald opsnappes).
 - `tests/unit/qr-manager-browser.cjs` og `tests/unit/qr-workspace-browser.cjs`: QR-modulets udfyldning fra et link.
