@@ -64,7 +64,10 @@ async function smallTargets(page){
  return page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>({name:b.getAttribute('aria-label')||b.textContent.trim().slice(0,30),...b.getBoundingClientRect().toJSON()})).filter(b=>b.width<44||b.height<44));
 }
 
-const barLabels=page=>page.locator('.mc-bar button').evaluateAll(b=>b.map(e=>e.getAttribute('aria-label')));
+const navNames=page=>page.locator('.mc-nav button').evaluateAll(b=>b.map(e=>e.getAttribute('aria-label')));
+const nextNameFits=page=>page.locator('.mc-nav-next span').evaluate(e=>e.scrollWidth<=e.clientWidth&&e.innerText.includes('Salater'));
+// The bottom navigation is visible at the bottom of the screen at any scroll position.
+const navAtBottom=async page=>{const box=await page.locator('.mc-nav').boundingBox();return Math.round(box.y+box.height)===page.viewportSize().height;};
 for(const width of [320,390])test(`full-screen cover → categories → one scrolling page per category → dish sheet at ${width}px`,async t=>{
  const page=await open(t,{width});
  assert.equal(await page.getByRole('heading',{level:1}).textContent(),'Menukort');
@@ -90,7 +93,10 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  const status=page.locator('.mc-bar-title p');
  await page.getByRole('heading',{level:2,name:'Pizza'}).waitFor();
  assert.equal(await status.textContent(),'1 af 3');
- assert.deepEqual(await barLabels(page),['Kategorier','Forrige kategori','Næste kategori'],'the categories icon comes first, then back and forward');
+ assert.deepEqual(await navNames(page),['Kategorier','Forrige kategori','Næste: Salater'],'the categories button comes first, then back and forward');
+ assert.equal(await page.locator('.mc-bar button').count(),0,'the top bar only names the category');
+ assert.equal(await navAtBottom(page),true,'the navigation sits at the bottom of the screen');
+ assert.equal(await nextNameFits(page),true,'the next category name is shown in full');
  assert.equal(await page.locator('.mc-dish').count(),11,'all pizzas are on the pizza page');
  assert.equal(await page.locator('.mc-thumb, .mc-progress, .mc-arrow').count(),0,'no page thumbnails');
  assert.equal(await page.getByRole('button',{name:'Forrige kategori'}).isDisabled(),true);
@@ -101,7 +107,8 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  await page.screenshot({path:path.join(dir,`page-${width}.png`)});
  await page.mouse.wheel(0,5000);
  await page.waitForFunction(()=>scrollY>200);
- assert.equal((await page.locator('.mc-bar').boundingBox()).y,0,'the menu bar stays on top while scrolling');
+ assert.equal((await page.locator('.mc-bar').boundingBox()).y,0,'the title bar stays on top while scrolling');
+ assert.equal(await navAtBottom(page),true,'the navigation stays at the bottom while scrolling');
  await page.screenshot({path:path.join(dir,`page-scrolled-${width}.png`)});
 
  await page.getByRole('button',{name:'Kategorier'}).click();
@@ -109,7 +116,7 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  await page.getByRole('heading',{level:2,name:'Pizza'}).waitFor();
  await page.waitForFunction(()=>scrollY>200);
  assert.equal((await page.locator('.mc-bar').boundingBox()).y,0,'"Tilbage" returns to where the guest was reading');
- await page.getByRole('button',{name:'Næste Salater'}).click();
+ await page.getByRole('button',{name:'Næste: Salater'}).click();
  await page.getByRole('heading',{level:2,name:'Salater'}).waitFor();
  assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Salater','focus moves to the new category');
  assert.equal(await status.textContent(),'2 af 3');
@@ -141,7 +148,7 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  assert.equal(await page.getByRole('dialog').count(),0);
  assert.equal(await dishButton.evaluate(e=>e===document.activeElement),true,'focus returns to the dish');
 
- await page.getByRole('button',{name:'Næste kategori'}).click();
+ await page.getByRole('button',{name:'Næste: Salater'}).click();
  await page.getByRole('heading',{level:2,name:'Salater'}).waitFor();
  assert.equal(await page.locator('.mc-dish img').count(),0,'a dish without photo shows no image');
  assert.equal(await page.getByText(/Foto mangler/i).count(),0);
@@ -155,8 +162,8 @@ for(const width of [320,390])test(`full-screen cover → categories → one scro
  await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
  assert.equal(await page.locator('.mc-compact .mc-dish').count(),3);
  assert.equal(await page.locator('.mc-dish-price').first().textContent(),'Inkl.');
- assert.equal(await page.getByRole('button',{name:'Næste kategori'}).isDisabled(),true);
- assert.equal(await page.locator('.mc-next-section').count(),0,'the last category has no next button');
+ assert.equal(await page.getByRole('button',{name:'Næste',exact:true}).isDisabled(),true,'the last category cannot go further');
+ assert.equal(await navAtBottom(page),true,'a short category still has the navigation at the bottom');
  assert.equal(await noOverflow(page),true);
 
  await page.getByRole('button',{name:'Kategorier'}).click();
@@ -187,8 +194,8 @@ test('the language toggle switches to English and back and keeps the category',a
  assert.equal(await dialog.getByText('Gluten (wheat)').count(),1);
  assert.equal(await dialog.getByText('Vegetarian',{exact:true}).count(),1);
  await dialog.getByRole('button',{name:'Back'}).click();
- await page.getByRole('button',{name:'Next Salads'}).click();
- await page.getByRole('button',{name:'Next Drinks'}).click();
+ await page.getByRole('button',{name:'Next: Salads'}).click();
+ await page.getByRole('button',{name:'Next: Drinks'}).click();
  assert.equal(await page.locator('.mc-dish-price').first().textContent(),'Incl.');
  await page.screenshot({path:path.join(dir,'english-390.png')});
  await page.getByRole('button',{name:'Categories'}).click();
@@ -204,6 +211,19 @@ test('a photo cover fills the whole screen under a dark toning',async t=>{
  assert.deepEqual(await page.evaluate(()=>document.elementsFromPoint(innerWidth/2,innerHeight*0.6).map(e=>e.className).filter(c=>/mc-cover/.test(c)).slice(0,3)),['mc-cover-main','mc-screen mc-cover','mc-cover-photo'],'the toning (::before of the cover) lies over the photo, the text over the toning');
  assert.equal(await page.evaluate(()=>{const h=document.querySelector('h1').getBoundingClientRect();return document.elementFromPoint(h.x+h.width/2,h.y+h.height/2)?.tagName;}),'H1','the title lies over the toning');
  await page.screenshot({path:path.join(dir,'cover-photo-390.png')});
+});
+
+test('the slim cookie line at the top never hides the menu card controls',async t=>{
+ const page=await open(t);
+ // The brand layout renders the cookie banner as this fixed 56px line on the menu card (cookie-consent.tsx, bar).
+ await page.evaluate(()=>{const s=document.createElement('section');s.dataset.cookieBanner='bar';s.style.cssText='position:fixed;inset:0 0 auto 0;height:56px;z-index:50;background:#fff';document.body.append(s);});
+ const lang=await page.getByRole('button',{name:'Skift sprog til engelsk'}).boundingBox();assert.ok(lang.y>=56,'the language button sits below the cookie line');
+ const openButton=await page.getByRole('button',{name:'Åbn menukortet'}).boundingBox();assert.ok(openButton.y+openButton.height>page.viewportSize().height-48);
+ await page.getByRole('button',{name:'Åbn menukortet'}).click();await page.getByRole('button',{name:/^Pizza/}).click();
+ await page.mouse.wheel(0,5000);await page.waitForFunction(()=>scrollY>200);
+ assert.equal((await page.locator('.mc-bar').boundingBox()).y,56,'the title bar stays below the cookie line');
+ assert.equal(await navAtBottom(page),true);
+ await page.screenshot({path:path.join(dir,'cookie-line-390.png')});
 });
 
 test('an English phone gets a suggestion, never an automatic switch; ?lang=en opens in English',async t=>{
@@ -237,10 +257,10 @@ test('preview banner, and the category change animates only without reduced moti
  const reduced=await open(t);
  assert.equal(await reduced.getByRole('status').count(),0);
  await reduced.getByRole('button',{name:'Åbn menukortet'}).click();await reduced.getByRole('button',{name:/^Pizza/}).click();
- await reduced.getByRole('button',{name:'Næste kategori'}).click();
+ await reduced.getByRole('button',{name:'Næste: Salater'}).click();
  assert.equal(await reduced.locator('.mc-paper').evaluate(e=>getComputedStyle(e).animationName),'none');
  const motion=await open(t,{reducedMotion:'no-preference'});
  await motion.getByRole('button',{name:'Åbn menukortet'}).click();await motion.getByRole('button',{name:/^Pizza/}).click();
- await motion.getByRole('button',{name:'Næste kategori'}).click();
+ await motion.getByRole('button',{name:'Næste: Salater'}).click();
  assert.equal(await motion.locator('.mc-paper').evaluate(e=>getComputedStyle(e).animationName),'mc-turn-next');
 });

@@ -172,13 +172,10 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
   } else {
     content = <div className="mc-screen">
       <div className="mc-bar">
-        <button type="button" className="mc-icon" aria-label={copy.contents} onClick={openContents}><Icon d={ICON.grid} /></button>
         <div className="mc-bar-title">
           <h1 ref={heading} tabIndex={-1}>{current.title}</h1>
           <p className="mc-muted">{index + 1} {copy.of} {total}</p>
         </div>
-        <button type="button" className="mc-icon" aria-label={copy.prev} disabled={index === 0} onClick={() => go(index - 1)}><Icon d={ICON.prev} /></button>
-        <button type="button" className="mc-icon" aria-label={copy.next} disabled={!following} onClick={() => go(index + 1)}><Icon d={ICON.next} /></button>
       </div>
       <div className="mc-stage" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => { pointer.current = null; }}
         onClickCapture={event => { if (swiped.current) { swiped.current = false; event.preventDefault(); event.stopPropagation(); } }}>
@@ -197,11 +194,16 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
               </button>
             </li>)}
           </ul>
-          {following && <button type="button" className="mc-next-section" onClick={() => go(index + 1)}>
-            <span><span className="mc-muted">{copy.nextUp}</span>{following.title}</span><Icon d={ICON.next} />
-          </button>}
         </div>
       </div>
+      {/* Always visible at the bottom: categories first, then back and forward. */}
+      <nav className="mc-nav" aria-label={copy.contents}>
+        <button type="button" className="mc-nav-contents" aria-label={copy.contents} onClick={openContents}><Icon d={ICON.grid} /><span>{copy.contents}</span></button>
+        <button type="button" className="mc-icon mc-nav-prev" aria-label={copy.prev} disabled={index === 0} onClick={() => go(index - 1)}><Icon d={ICON.prev} /></button>
+        <button type="button" className="mc-nav-next" aria-label={following ? `${copy.nextUp}: ${following.title}` : copy.nextUp} disabled={!following} onClick={() => go(index + 1)}>
+          <span><small>{copy.nextUp}</small>{following?.title}</span><Icon d={ICON.next} />
+        </button>
+      </nav>
     </div>;
   }
 

@@ -37,7 +37,7 @@
 
 /* Top bar and categories */
 .mc-bar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 2px; padding: 8px 6px; background: #111413; border-bottom: 1px solid #202323; }
-.mc-bar-title { flex: 1; min-width: 0; text-align: center; }
+.mc-bar-title { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
 .mc-bar-title h1 { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-contents-title { flex: 1; font-size: 18px; font-weight: 700; }
 .mc-pick { margin: 12px 20px 10px; font-size: 13px; }
@@ -50,7 +50,7 @@
 .mc-section-title { font-size: 16px; font-weight: 600; }
 
 /* Category page: every dish of the category on one scrolling page */
-.mc-stage { flex: 1; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); touch-action: pan-y; }
+.mc-stage { flex: 1; padding: 12px 12px 16px; touch-action: pan-y; }
 .mc-paper { padding: 22px 16px 16px; background: #f3ecdc; color: #23201b; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.45); }
 .mc-paper-brand { font-size: 10px; letter-spacing: .28em; color: #8a7a5a; text-align: center; }
 .mc-paper-title { margin-top: 4px; text-align: center; font-size: 30px; font-weight: 600; color: #23201b; }
@@ -74,8 +74,18 @@
 .mc-dots { flex: 1; min-width: 8px; border-bottom: 1px dotted #b9ab8d; }
 .mc-dish-price { font-weight: 600; font-size: 14.5px; white-space: nowrap; }
 .mc-dish-description { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 1.4; color: #5e5647 !important; margin-top: 3px; }
-.mc-next-section { width: 100%; min-height: 64px; margin-top: 16px; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; border-radius: 10px; background: #23201b; color: #f4f1ea; text-align: left; font-size: 17px; font-weight: 700; }
-.mc-next-section > span { display: flex; flex-direction: column; gap: 2px; }
+.mc-nav { position: sticky; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #111413; border-top: 1px solid #202323; }
+.mc-nav-contents { height: 48px; padding: 0 14px 0 10px; flex: none; border-radius: 10px; border: 1px solid #3a3d3b; background: #202323; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.mc-nav-prev { border: 1px solid #3a3d3b; border-radius: 10px; width: 48px; height: 48px; }
+.mc-nav-next { flex: 1; min-width: 0; height: 48px; padding: 0 12px 0 16px; border-radius: 10px; border: 0; background: #e8bf69; color: #111413 !important; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mc-nav-next span { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-nav-next small { font-size: 11px; font-weight: 600; opacity: .75; }
+/* Narrow phones: the categories button shows only its icon so the next category's name fits. */
+@media (max-width: 359px) { .mc-nav-contents { width: 48px; padding: 0; justify-content: center; } .mc-nav-contents span { display: none; } }
+.mc-nav-next:disabled { background: #202323; color: #a9a59c !important; cursor: default; }
+/* The slim cookie line (cookie-consent.tsx, bar) sits over the top until the guest chooses. */
+:root:has([data-cookie-banner="bar"]) .mc-bar { top: 56px; }
+:root:has([data-cookie-banner="bar"]) .mc-cover-top { padding-top: 76px; }
 
 /* Dish sheet */
 .mc-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); }
