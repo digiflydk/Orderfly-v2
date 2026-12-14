@@ -7,7 +7,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { STEPS } from '../../scripts/ci/steps.mjs';
-import { DOMAINS, RULES, classify, plan, stepDependencies, changedSince } from '../../scripts/ci/select.mjs';
+import { DOMAINS, RULES, classify, plan, stepDependencies, changedSince, stepsChangedOnly } from '../../scripts/ci/select.mjs';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const tracked = execFileSync('git', ['-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
@@ -119,4 +119,22 @@ test('a dependency change in package.json forces a full run', () => {
     assert.equal(p.full, true);
     assert.match(p.reasons.join(), /dependency or script change/);
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
+
+test('a steps.mjs change that only adds steps or changes a command selects those steps; changing the gates runs everything', () => {
+  const file = steps => `// steps\nexport const STEPS = ${JSON.stringify(steps)};\n`;
+  const a = { name: 'A', source: 's', run: 'node --test tests/unit/a.cjs', needs: [], domains: ['qr'] };
+  const b = { name: 'B', source: 's', run: 'node --test tests/unit/b.cjs', needs: [], domains: ['printing'] };
+  assert.deepEqual(stepsChangedOnly(file([a]), file([a, b])), ['B'], 'an added step');
+  assert.deepEqual(stepsChangedOnly(file([a, b]), file([a, { ...b, run: b.run + ' tests/unit/c.cjs' }])), ['B'], 'a changed command');
+  assert.deepEqual(stepsChangedOnly(file([a, b]), file([a, b])), []);
+  assert.equal(stepsChangedOnly(file([a, b]), file([a])), null, 'a removed step');
+  assert.equal(stepsChangedOnly(file([a, b]), file([a, { ...b, name: 'B2' }])), null, 'a renamed step');
+  assert.equal(stepsChangedOnly(file([a, b]), file([a, { ...b, domains: ['qr'] }])), null, 'changed domains');
+  assert.equal(stepsChangedOnly(file([a, b]), file([a, { ...b, always: true }])), null, 'changed always');
+  assert.equal(stepsChangedOnly('broken', file([a])), null, 'unreadable file');
+  const p = run([{ file: 'scripts/ci/steps.mjs', stepsChanged: ['Games editor browser regression'] }]);
+  assert.equal(p.full, false);
+  assert.deepEqual(names(p).sort(), [...new Set([...always, 'Games editor browser regression'])].sort());
+  assert.equal(run(['scripts/ci/select.mjs']).full, true, 'the selector itself still forces a full run');
 });

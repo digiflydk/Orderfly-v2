@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.9.1 | 2026-12-14 | Local CI | Releases now run only the tests a change can affect plus a fixed core (all tests for risky or unknown changes), so a typical release is tested in minutes instead of half an hour. |
 | 1.9.0 | 2026-12-14 | QR-menukort | The QR-menukort overview in admin is a table like the other admin lists. On the QR menu card the categories, back and next buttons sit at the bottom of the screen and are always visible, the cookie banner is one slim line at the top, and the card passes the SEO check: it may be indexed and points search engines to the restaurant's webshop menu so the two never compete. |
 | 1.8.0 | 2026-12-14 | QR-menukort | The QR menu card feels like an app: the cover dish fills the screen with "Åbn menukortet" at the bottom, each category is one scrolling page with all its dishes, a menu bar stays on top with the categories icon and back/forward buttons, the page thumbnails are gone and the allergen box is hidden when a dish has no allergen information. |
 | 1.7.0 | 2026-12-14 | QR-menukort | QR-menukort opens on an overview of the restaurants with each menu card's status (published, not published, not created); clicking a restaurant opens its own menu card, which now loads with the page; saving no longer fails with "network error" and the guest page shows changes within a minute. |

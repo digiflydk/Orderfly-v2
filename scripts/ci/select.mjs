@@ -25,7 +25,7 @@ export const FULL_RUN = [
   ['src/{types.ts,types/**,lib/utils/**,lib/http/**,lib/next/**}', 'shared runtime library'],
   ['src/lib/{access/**,auth/**,terminal-auth/**,permissions.ts,integrations/platform-access.ts,loyalty/stamp-card/portal-http.ts}', 'authentication, access or session'],
   ['{firestore.access.rules,firebase.json,firebase.access.json,docs/*-firestore-indexes.json,scripts/migrations/**,scripts/firestore-*.mjs,scripts/prepare-platform-firestore-rules.mjs,supabase/**}', 'database rules, indexes or migrations'],
-  ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'],
+  ['{scripts/ci/**,.github/**,tests/helpers/load-ts*.cjs}', 'release or test infrastructure'], // except a steps.mjs change that only adds steps or changes commands (stepsChangedOnly)
 ];
 
 // Files whose steps are those that run or load them.
@@ -137,12 +137,13 @@ export function stepDependencies(steps, tracked, root) {
   });
 }
 
-// changed: [{ file, versionOnly? }]. Returns the plan run.mjs executes and reports.
+// changed: [{ file, versionOnly?, stepsChanged? }]. Returns the plan run.mjs executes and reports.
 export function plan(steps, changed, deps) {
-  const full = [], unknown = [], domains = new Set(), unrun = [];
+  const full = [], unknown = [], domains = new Set(), unrun = [], edited = new Set();
   const loaders = file => steps.map((s, i) => deps[i].has(file) ? i : -1).filter(i => i >= 0);
-  for (const { file, versionOnly } of changed) {
+  for (const { file, versionOnly, stepsChanged } of changed) {
     if (versionOnly) { domains.add('release'); continue; }
+    if (stepsChanged) { stepsChanged.forEach(name => edited.add(name)); continue; }
     const c = classify(file);
     if (c.full) full.push(`${file}: ${c.full}`);
     else if (c.unknown) unknown.push(file);
@@ -155,10 +156,11 @@ export function plan(steps, changed, deps) {
   }
   for (const file of unknown) full.push(`${file}: matches no rule in scripts/ci/select.mjs (fail closed)`);
   if (!changed.length) full.push('no changed files against the base');
-  const codeChanged = [...domains].some(d => d !== 'docs') || changed.some(c => classify(c.file).test);
+  const codeChanged = [...domains].some(d => d !== 'docs') || edited.size > 0 || changed.some(c => classify(c.file).test);
   const result = steps.map((step, i) => {
     if (full.length) return { selected: true, why: 'full run' };
     if (step.always && codeChanged) return { selected: true, why: 'always' };
+    if (edited.has(step.name)) return { selected: true, why: 'step added or its command changed in steps.mjs' };
     const hit = step.domains.filter(d => domains.has(d));
     if (hit.length) return { selected: true, why: `domains ${hit.join(', ')} changed` };
     const loaded = changed.map(c => c.file).filter(f => deps[i].has(f));
@@ -166,6 +168,29 @@ export function plan(steps, changed, deps) {
     return { selected: false, why: step.always ? 'always step, but only documentation changed' : `domains ${step.domains.join(', ')} not touched; none of its tests or the files they load changed` };
   });
   return { full: full.length > 0, reasons: full, domains: [...domains].sort(), unrun, steps: result };
+}
+
+export const STEPS_FILE = 'scripts/ci/steps.mjs';
+const parseSteps = text => { try { return new Function(text.replace(/export const STEPS\s*=/, 'return '))(); } catch { return null; } };
+
+/**
+ * The names of the steps a steps.mjs change adds or whose command (`run`, `inputs`) it changes, when that is
+ * all it does; null (a full run) when a step is removed or renamed, or its domains, `always`, `needs` or
+ * source change, because that alters the gates themselves.
+ */
+export function stepsChangedOnly(beforeText, afterText) {
+  const before = parseSteps(beforeText ?? ''), after = parseSteps(afterText ?? '');
+  if (!Array.isArray(before) || !Array.isArray(after)) return null;
+  const old = new Map(before.map(step => [step.name, step])), names = [];
+  if (before.some(step => !after.some(next => next.name === step.name))) return null;
+  for (const step of after) {
+    const prior = old.get(step.name);
+    if (!prior) { names.push(step.name); continue; }
+    const gate = ({ run, inputs, ...rest }) => JSON.stringify(rest);
+    if (gate(prior) !== gate(step)) return null;
+    if (prior.run !== step.run || JSON.stringify(prior.inputs ?? []) !== JSON.stringify(step.inputs ?? [])) names.push(step.name);
+  }
+  return names;
 }
 
 // Changed files between the merge base of <base> and HEAD, plus uncommitted tracked changes.
@@ -182,10 +207,12 @@ export function changedSince(base, root) {
     } catch { return null; }
   };
   const show = (rev, file) => { try { return git('show', `${rev}:${file}`); } catch { return ''; } };
+  const readNow = file => { try { return readFileSync(path.join(root, file), 'utf8'); } catch { return null; } };
   const tracked = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter(Boolean);
   return {
     mergeBase, tracked,
     changed: files.map(file => {
+      if (file === STEPS_FILE) { const names = stepsChangedOnly(show(mergeBase, file), readNow(file)); return names ? { file, stepsChanged: names } : { file }; }
       if (!['package.json', 'package-lock.json'].includes(file)) return { file };
       let now; try { now = readFileSync(path.join(root, file), 'utf8'); } catch { return { file }; }
       const before = withoutVersion(show(mergeBase, file));
