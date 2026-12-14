@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.11.1 | 2026-12-14 | Campaign menus | The photos of the new lunch menus and the pizza & pasta menu now show in the webshop and on the QR menu card; they were missing from the published site. |
 | 1.11.0 | 2026-12-14 | QR-menukort | The QR menu card can show campaign menus (Combo Deals) next to dishes, with price, photo, contents and a short line such as "Fri–Sun from 15:00", a menu can be the cover picture, a dish can be marked "Kun i menuer" so it is only sold inside menus, a menu can be marked "Kun i restauranten" so it is shown on the QR menu card but cannot be ordered online, and Esmeralda Amager gets its new lunch, 3-course and Steak & fries menus with Cheese burger and a steak sauce choice. |
 | 1.10.1 | 2026-12-14 | QR-menukort | The automatic English translation of the QR menu card works live: it used a Gemini model Google has retired, and now uses Google's current Flash model, which Google keeps up to date. |
 | 1.10.0 | 2026-12-14 | QR-menukort | The QR menu card is translated into English automatically: category titles, dishes, descriptions and allergens are translated when the card is saved, and new or changed dishes are picked up on their own; staff only write English to correct a translation. |

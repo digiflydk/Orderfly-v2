@@ -92,6 +92,8 @@ const PASSTHROUGH = ['/_next', '/api', '/feedback', '/games', '/tracking', '/kas
 const PASSTHROUGH_FILES = new Set(['/favicon.ico', '/icon.png', '/robots.txt', '/sitemap.xml', '/openapi.json', '/fonts/inter/inter-latin-wght-normal.woff2']);
 for (const path of ESMERALDA_MENU_IMAGE_PATHS) PASSTHROUGH_FILES.add(path);
 PASSTHROUGH_FILES.add('/images/esmeralda-v2/logo.png');
+/** Bundled campaign-menu images (public/images/esmeralda-v2/combos), the only local paths a combo image may use. */
+export const BUNDLED_COMBO_IMAGE_PATH = /^\/images\/esmeralda-v2\/combos\/[a-z0-9-]+\.webp$/;
 
 /**
  * Internal path for a request on a brand subdomain, or null when no rewrite is
@@ -101,7 +103,7 @@ PASSTHROUGH_FILES.add('/images/esmeralda-v2/logo.png');
  * one subdomain can never render another brand's pages.
  */
 export function brandSubdomainRewrite(pathname: string, slug: string): string | null {
-  if (PASSTHROUGH_FILES.has(pathname) || PASSTHROUGH.some(p => pathname === p || pathname.startsWith(`${p}/`))) return null;
+  if (PASSTHROUGH_FILES.has(pathname) || BUNDLED_COMBO_IMAGE_PATH.test(pathname) || PASSTHROUGH.some(p => pathname === p || pathname.startsWith(`${p}/`))) return null;
   if (pathname === `/${slug}` || pathname.startsWith(`/${slug}/`)) return null;
   return pathname === '/' ? `/${slug}` : `/${slug}${pathname}`;
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BUNDLED_COMBO_IMAGE_PATH } from './brand-subdomain';
 
 // HTML inputs submit an empty string when an optional image is not supplied.
 export const optionalImageUrl = z.string().trim().pipe(
@@ -9,5 +10,5 @@ export const optionalImageUrl = z.string().trim().pipe(
 export const optionalComboImageUrl = z.union([
   optionalImageUrl,
   z.literal('/images/esmeralda-v2/menu/combo-pizzamenu.webp'),
-  z.string().regex(/^\/images\/esmeralda-v2\/combos\/[a-z0-9-]+\.webp$/),
+  z.string().regex(BUNDLED_COMBO_IMAGE_PATH),
 ]);
