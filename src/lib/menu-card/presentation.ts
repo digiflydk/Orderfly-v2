@@ -24,5 +24,6 @@ export function menuCardDishCount(count: number, language: MenuCardLanguage): st
 
 /** "Menukort – Esmeralda Pizza Amager", without repeating a brand name the location name already holds. */
 export function menuCardTitle(brandName: string, locationName: string): string {
-  return `Menukort – ${locationName.includes(brandName) ? locationName : `${brandName} ${locationName}`}`;
+  const brand = brandName.trim(), location = locationName.trim();
+  return `Menukort – ${location.includes(brand) ? location : `${brand} ${location}`}`;
 }
