@@ -102,4 +102,6 @@ test('translation suggestions keep ids, drop unknown ids and never invent text f
  assert.deepEqual(out,[{id:'a',productName:'EN Husets sandwich',description:''}]);
  await assert.rejects(suggestMenuTranslations(Array.from({length:MAX_TRANSLATION_BATCH+1},(_,i)=>({id:`p${i}`,productName:'x',description:''})),fake));
  await assert.rejects(suggestMenuTranslations([{id:'a',productName:'x',description:''}],async()=>[{id:'a'}]),/translation_failed/);
+ const long=await suggestMenuTranslations([{id:'a',productName:'Ost',description:''},{id:'b',productName:'Skinke',description:''}],async()=>[{id:'a',productName:'x'.repeat(121),description:''},{id:'b',productName:'Ham',description:''}]);
+ assert.deepEqual(long,[{id:'b',productName:'Ham',description:''}],'an over-long suggestion drops only that item');
 });

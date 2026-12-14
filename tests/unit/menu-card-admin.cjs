@@ -65,6 +65,7 @@ test('editor read requires view on the exact brand and location and reports capa
  assert.deepEqual([editor.canEdit,editor.canTranslate,editor.canCreateQr],[false,true,false]);
  assert.equal(editor.card,null);assert.equal(editor.locationName,'Amager');
  assert.equal(editor.publicUrl,'https://esmeralda.orderfly.dk/menukort/amager');
+ assert.equal(editor.previewPath,'/esmeralda/menukort/amager?preview=1');
  assert.deepEqual(editor.products.map(p=>[p.id,p.visible]),[['p2',true],['p1',true],['p3',false]],'other locations, other brands and test data are excluded; sorted by sortOrder');
  assert.deepEqual(editor.products.find(p=>p.id==='p2').en,{productName:'Coke',description:''});
  assert.deepEqual(editor.categories,[{id:'drinks',name:'Drikkevarer'},{id:'pizza',name:'Pizza'}]);
@@ -129,7 +130,7 @@ test('translation suggestions require menu-card and catalogue edit, batch the mi
 
 test('saving translations writes only translations.en on own-brand products with catalogue edit',async()=>{
  const f=fixture();
- await f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p1',productName:' Margherita ',description:'Tomato and cheese'},{id:'p2',productName:'',description:''}]});
+ await f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p1',productName:' Margherita ',description:'Tomato and cheese',loaded:{productName:'',description:''}},{id:'p2',productName:'',description:'',loaded:{productName:'Coke',description:''}}]});
  assert.deepEqual(f.writes.map(([kind,path,data])=>[kind,path,Object.keys(data).sort()]),[
   ['update','products/p1',['translations.en.description','translations.en.productName','updatedAt']],
   ['update','products/p2',['translations.en.description','translations.en.productName','updatedAt']],
@@ -137,9 +138,10 @@ test('saving translations writes only translations.en on own-brand products with
  assert.equal(f.writes[0][2]['translations.en.productName'],'Margherita');
  assert.equal(f.writes[1][2]['translations.en.productName'],'DELETE_FIELD','an empty text removes the translation');
  assert.ok(f.authorized.every(([brand,permission,kind])=>brand==='b1'&&permission===CATALOG&&kind==='locations'));
- await rejectsWith(f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'f1',productName:'X',description:''}]}),'invalid_product');
- await rejectsWith(f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p1',productName:'x'.repeat(121),description:''}]}),'invalid_input');
+ await rejectsWith(f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'f1',productName:'X',description:'',loaded:{productName:'',description:''}}]}),'invalid_product');
+ await rejectsWith(f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p1',productName:'x'.repeat(121),description:'',loaded:{productName:'',description:''}}]}),'invalid_input');
  const limited=fixture({grants:{[CATALOG]:{b1:['l1']}}});
- await assert.rejects(limited.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p2',productName:'Coke',description:''}]}),AuthorityError,'a brand-wide product needs brand-wide catalogue edit');
+ await assert.rejects(limited.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p2',productName:'Coke',description:'',loaded:{productName:'Coke',description:''}}]}),AuthorityError,'a brand-wide product needs brand-wide catalogue edit');
+ await rejectsWith(f.admin.saveProductTranslations({brandId:'b1',translations:[{id:'p2',productName:'Cola',description:'',loaded:{productName:'',description:''}}]}),'conflict','English text changed since loading is not overwritten');
  assert.equal(f.writes.length+limited.writes.length,2);
 });

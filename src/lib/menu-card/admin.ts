@@ -9,7 +9,7 @@ import { brandSubdomainUrl, storefrontPath } from '@/lib/brand-subdomain';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { storefrontMedia } from '@/lib/storefront-media';
 import { MAX_TRANSLATION_BATCH, suggestMenuTranslations } from '@/ai/flows/translate-menu-text';
-import { MAX_TRANSLATION_PRODUCTS, MENU_CARD_LIMITS, MENU_CARD_ROUTE, menuCardInputSchema, menuCardPath, menuCardProductIds, productTranslationSchema, type MenuCardInput, type ProductTranslation } from './schema';
+import { MAX_TRANSLATION_PRODUCTS, MENU_CARD_LIMITS, MENU_CARD_ROUTE, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, productTranslationSchema, type MenuCardInput, type ProductTranslation } from './schema';
 import { menuCardPrice, menuCardProductVisible } from './pages';
 
 export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', catalogEdit: 'orderfly.catalog:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
@@ -27,15 +27,14 @@ export type MenuCardEditor = {
   brandId: string; locationId: string; locationName: string;
   card: (MenuCardInput & { revision: number; updatedAt: string | null }) | null;
   products: MenuCardEditorProduct[]; categories: Array<{ id: string; name: string }>;
-  publicUrl: string | null; canEdit: boolean; canTranslate: boolean; canCreateQr: boolean;
+  publicUrl: string | null; previewPath: string | null; canEdit: boolean; canTranslate: boolean; canCreateQr: boolean;
 };
 export type MenuCardSuggestion = { id: string; productName: string; description: string };
 
-const key = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-const scopeSchema = z.object({ brandId: key, locationId: key }).strict();
+const scopeSchema = z.object({ brandId: menuCardId, locationId: menuCardId }).strict();
 const saveSchema = scopeSchema.extend({ revision: z.number().int().min(0), card: menuCardInputSchema }).strict();
-const suggestSchema = scopeSchema.extend({ productIds: z.array(key).min(1).max(MAX_TRANSLATION_PRODUCTS) }).strict();
-const translationsSchema = z.object({ brandId: key, translations: z.array(productTranslationSchema.extend({ id: key })).min(1).max(MAX_TRANSLATION_PRODUCTS) }).strict();
+const suggestSchema = scopeSchema.extend({ productIds: z.array(menuCardId).min(1).max(MAX_TRANSLATION_PRODUCTS) }).strict();
+const translationsSchema = z.object({ brandId: menuCardId, translations: z.array(productTranslationSchema.extend({ id: menuCardId, loaded: productTranslationSchema })).min(1).max(MAX_TRANSLATION_PRODUCTS) }).strict();
 
 type Row = Record<string, any>;
 const soldAt = (product: Row, locationId: string) => !Array.isArray(product.locationIds) || !product.locationIds.length || product.locationIds.includes(locationId);
@@ -52,7 +51,7 @@ async function allowed(brandId: string, locationId: string, permission: string) 
 }
 async function activeLocation(read: Promise<FirebaseFirestore.DocumentSnapshot>, brandId: string) {
   const location = await read;
-  if (!location.exists || location.data()?.brandId !== brandId || location.data()?.isActive !== true) throw new MenuCardError('location_inactive', 'Afdelingen er ikke aktiv. Menukortet kan kun redigeres for aktive afdelinger.');
+  if (!location.exists || location.data()?.brandId !== brandId || location.data()?.isActive === false) throw new MenuCardError('location_inactive', 'Afdelingen er ikke aktiv. Menukortet kan kun redigeres for aktive afdelinger.');
   return location.data()!;
 }
 /** Every product must exist in this brand and be sold at the location; inactive dishes may stay on a stored card. */
@@ -87,6 +86,8 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
   return {
     brandId, locationId, locationName: text(location.name) || locationId, card, canEdit, canTranslate, canCreateQr,
     publicUrl: brandSlug && locationSlug ? brandSubdomainUrl(brandSlug) + storefrontPath(brandSlug, true, MENU_CARD_ROUTE, locationSlug) : null,
+    // The admin session cookie belongs to the admin host, so the preview opens the long path there, not the brand subdomain.
+    previewPath: brandSlug && locationSlug ? `${storefrontPath(brandSlug, false, MENU_CARD_ROUTE, locationSlug)}?preview=1` : null,
     products: products.docs.map(doc => ({ ...doc.data(), id: doc.id } as Row))
       .filter(product => !isSyntheticProduct(product) && soldAt(product, locationId)).sort((a, b) => sortOrder(a) - sortOrder(b))
       .map(product => ({
@@ -145,9 +146,14 @@ export async function saveProductTranslations(input: unknown) {
   await db.runTransaction(async tx => {
     const refs = translations.map(row => db.collection('products').doc(row.id));
     const products = await Promise.all(refs.map(ref => tx.get(ref)));
-    for (const product of products) {
+    for (const [index, product] of products.entries()) {
       if (!product.exists || product.data()?.brandId !== brandId) throw new MenuCardError('invalid_product', 'En ret findes ikke længere i dette brand. Genindlæs menukortet.');
       await authorizeTransaction(tx, identity, product.data()!, MENU_CARD_PERMISSIONS.catalogEdit, 'locations');
+      // The English text the editor loaded must still be the stored one, so a newer edit is never overwritten.
+      const stored = product.data()?.translations?.en ?? {}, { loaded } = translations[index];
+      if (text(stored.productName) !== loaded.productName || text(stored.description) !== loaded.description) {
+        throw new MenuCardError('conflict', 'En engelsk tekst er ændret af en anden i mellemtiden. Genindlæs menukortet og prøv igen.', 409);
+      }
     }
     translations.forEach(({ productName, description }, index) => tx.update(refs[index], {
       'translations.en.productName': productName || FieldValue.delete(),

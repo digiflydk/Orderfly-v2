@@ -2,7 +2,7 @@
 
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { requirePlatformSuperuser } from '@/lib/access/orderfly-session';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { Allergen } from '@/types';
@@ -60,6 +60,7 @@ export async function createOrUpdateAllergen(
   }
   
   revalidatePath('/superadmin/allergens');
+  revalidateTag('storefront'); // public allergen list and QR menu cards
   redirect('/superadmin/allergens');
 }
 
@@ -69,6 +70,7 @@ export async function deleteAllergen(allergenId: string) {
         const db = getAdminDb();
         await db.collection("allergens").doc(allergenId).delete();
         revalidatePath("/superadmin/allergens");
+        revalidateTag("storefront");
         return { message: "Allergen deleted successfully.", error: false };
     } catch (e) {
         console.error(e);

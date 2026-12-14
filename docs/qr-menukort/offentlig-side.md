@@ -24,7 +24,7 @@ Retter, priser og billeder kommer fra `getMenuForRender` (samme cachede katalog 
 
 ## Forhåndsvisning
 
-`?preview=1` viser et upubliceret kort, men kun til en medarbejder, der er logget ind og har `orderfly.menu_cards:view` for brandet og afdelingen (`requireOrderflyAccess`). Kortet læses da uden cache, og øverst står "Forhåndsvisning – ikke publiceret". Uden adgang opfører siden sig som uden `?preview=1`: et publiceret kort vises normalt, et upubliceret giver 404.
+`?preview=1` viser et upubliceret kort, men kun til en medarbejder, der er logget ind og har `orderfly.menu_cards:view` for brandet og afdelingen (`requireOrderflyAccess`). Kortet læses da uden cache, og øverst står "Forhåndsvisning – ikke publiceret". Uden adgang opfører siden sig som uden `?preview=1`: et publiceret kort vises normalt, et upubliceret giver 404. Login-cookien gælder kun på orderfly.dk, så forhåndsvisningen åbnes på `orderfly.dk/{brand}/menukort/{afdeling}?preview=1` (admin-knappen gør det).
 
 ## Gæsteflow
 

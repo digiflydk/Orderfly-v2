@@ -57,7 +57,7 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
   const [locationId, setLocationId] = useState(brand?.locations[0]?.id ?? '');
   const [editor, setEditor] = useState<MenuCardEditor | null>(null);
   const [draft, setDraft] = useState<MenuCardInput | null>(null);
-  const [suggestions, setSuggestions] = useState<MenuCardSuggestion[] | null>(null);
+  const [suggestions, setSuggestions] = useState<Array<MenuCardSuggestion & { loaded: MenuCardEditorProduct['en'] }> | null>(null);
   const [newTitle, setNewTitle] = useState({ da: '', en: '' });
   const [categoryId, setCategoryId] = useState('');
   const [picker, setPicker] = useState<{ sectionId: string; search: string } | null>(null);
@@ -137,7 +137,7 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
       // Existing approved English text is kept; only missing fields take the suggestion.
       setSuggestions(productIds.flatMap(id => {
         const product = products.get(id)!, suggestion = result.value.find(s => s.id === id);
-        return suggestion ? [{ id, productName: product.en.productName || suggestion.productName, description: product.en.description || suggestion.description }] : [];
+        return suggestion ? [{ id, productName: product.en.productName || suggestion.productName, description: product.en.description || suggestion.description, loaded: product.en }] : [];
       }));
       if (!result.value.length) setNotice({ error: true, text: 'Der kom ingen forslag. Prøv igen eller skriv teksterne på produktarket.' });
     } catch { setNotice({ error: true, text: 'Oversættelsesforslagene kunne ikke laves. Prøv igen.' }); }
@@ -194,7 +194,7 @@ export function MenuCardsClientPage({ brands }: { brands: MenuCardBrandChoice[] 
           {cardProducts.filter(p => p.visible || p.id === draft.coverProductId).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </AdminSelectField>
         <span className="flex flex-1 flex-wrap justify-end gap-2">
-          {editor.publicUrl && <Button asChild variant="outline"><a href={`${editor.publicUrl}?preview=1`} target="_blank" rel="noopener noreferrer"><ExternalLink /> Åbn forhåndsvisning</a></Button>}
+          {editor.previewPath && <Button asChild variant="outline"><a href={editor.previewPath} target="_blank" rel="noopener noreferrer"><ExternalLink /> Åbn forhåndsvisning</a></Button>}
           {editor.canCreateQr && qrHref && <Button asChild variant="outline"><a href={qrHref}><QrCode /> Lav QR-kode</a></Button>}
           {editor.canEdit && <Button type="button" disabled={!canEdit || !cardDirty || draft.sections.some(s => !s.title.da.trim())} onClick={() => void save()}>Gem menukort</Button>}
         </span>

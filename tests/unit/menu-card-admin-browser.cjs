@@ -13,7 +13,7 @@ before(async()=>{
  const product=(id,name,extra={})=>({id,name,description:'',price:95,menuCardPrice:95,imageUrl:null,categoryId:'pizza',visible:true,en:{productName:'',description:''},...extra});
  export async function loadMenuCardEditorAction(value){record('load',value);return {ok:true,value:{brandId:value.brandId,locationId:value.locationId,locationName:'Amager',card:null,
   products:[product('p1','Margherita',{description:'Tomat og ost',imageUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='}),product('p2','Pepperoni',{en:{productName:'Pepperoni',description:''}}),product('p3','Gammel pizza',{visible:false}),product('p4','Cola',{categoryId:'drinks',price:30,menuCardPrice:25,en:{productName:'Coke',description:''}})],
-  categories:[{id:'pizza',name:'Pizza'},{id:'drinks',name:'Drikkevarer'}],publicUrl:'https://esmeralda.orderfly.dk/menukort/amager',
+  categories:[{id:'pizza',name:'Pizza'},{id:'drinks',name:'Drikkevarer'}],publicUrl:'https://esmeralda.orderfly.dk/menukort/amager',previewPath:'/esmeralda/menukort/amager?preview=1',
   canEdit:!query().has('viewer'),canTranslate:true,canCreateQr:!query().has('viewer')}};}
  export async function saveMenuCardAction(value){record('save',value);
   if(query().has('conflict'))return {ok:false,error:'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.'};
@@ -69,7 +69,7 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   await page.getByRole('switch',{name:'Publicér menukortet'}).click();
   await page.getByLabel('Ret på forsiden').selectOption('p1');
   assert.equal((await calls(page,'save')).length,0,'nothing is saved before the user presses save');
-  assert.equal(await page.getByRole('link',{name:'Åbn forhåndsvisning'}).getAttribute('href'),'https://esmeralda.orderfly.dk/menukort/amager?preview=1');
+  assert.equal(await page.getByRole('link',{name:'Åbn forhåndsvisning'}).getAttribute('href'),'/esmeralda/menukort/amager?preview=1');
   const qr=new URL(await page.getByRole('link',{name:'Lav QR-kode'}).getAttribute('href'),origin);
   assert.equal(qr.pathname,'/superadmin/qr-codes');
   assert.deepEqual(Object.fromEntries(qr.searchParams),{brandId:'b1',locationId:'l1',destination:'https://esmeralda.orderfly.dk/menukort/amager',name:'QR-menukort Amager'});
@@ -100,7 +100,7 @@ test('missing panel suggests translations into an editable table and saves only 
   assert.equal((await calls(page,'translations')).length,0);
   await page.getByRole('button',{name:'Gem oversættelser'}).click();
   await page.getByRole('status').filter({hasText:'Oversættelserne er gemt på produkterne.'}).waitFor();
-  assert.deepEqual((await calls(page,'translations'))[0],{brandId:'b1',translations:[{id:'p1',productName:'Margherita pizza',description:'Tomato and cheese'}]});
+  assert.deepEqual((await calls(page,'translations'))[0],{brandId:'b1',translations:[{id:'p1',productName:'Margherita pizza',description:'Tomato and cheese',loaded:{productName:'',description:''}}]});
   assert.doesNotMatch(await gaps.innerText(),/Margherita: engelsk tekst/);
  }finally{await page.close();}
 });

@@ -36,7 +36,7 @@ Panelet **Mangler** viser retter på kortet uden engelsk navn eller beskrivelse,
 
 ## Links
 
-- **Åbn forhåndsvisning** åbner `https://{brand}.orderfly.dk/menukort/{afdeling}?preview=1` i en ny fane. Forhåndsvisningen viser også et kort, der ikke er publiceret, for brugere med adgang.
+- **Åbn forhåndsvisning** åbner `/{brand}/menukort/{afdeling}?preview=1` på admin-domænet (orderfly.dk) i en ny fane, fordi login-cookien kun gælder dér og ikke på brandets underdomæne. Forhåndsvisningen viser også et kort, der ikke er publiceret, for brugere med adgang.
 - **Lav QR-kode** åbner QR-modulet med adresse (`https://{brand}.orderfly.dk/menukort/{afdeling}`), navn ("QR-menukort {afdeling}"), brand og afdeling udfyldt. Koden gemmes først, når man trykker Gem i QR-modulet. Lav én kode pr. bord, hvis der skal måles pr. bord.
 - Mangler brandet eller afdelingen en webadresse (slug), vises ingen links.
 

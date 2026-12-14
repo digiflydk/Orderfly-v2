@@ -106,7 +106,7 @@ test('a failed or empty Gemini answer gives the Danish retry message',async()=>{
 function allergenActions(){
  const sets=[];
  const db={collection:()=>({doc:(id='new')=>({id,set:async(data,options)=>{sets.push({id,data,options});}})})};
- const actions=loadTs('src/app/superadmin/allergens/actions.ts',{'server-only':{},'next/cache':{revalidatePath:()=>{}},'next/navigation':{redirect:()=>{}},
+ const actions=loadTs('src/app/superadmin/allergens/actions.ts',{'server-only':{},'next/cache':{revalidatePath:()=>{},revalidateTag:()=>{}},'next/navigation':{redirect:()=>{}},
   '@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/access/orderfly-session':{requirePlatformSuperuser:async()=>({superuser:true})}});
  return{sets,actions};
 }

@@ -6,7 +6,8 @@ export type MenuCardLanguage = (typeof MENU_CARD_LANGUAGES)[number];
 
 export const MENU_CARD_LIMITS = { sections: 30, productsPerSection: 60, title: 60, productName: 120, description: 1000, allergenName: 60 } as const;
 
-const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+/** Firestore document id as used on menu cards (products, brands, locations). */
+export const menuCardId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 const title = z.object({
   da: z.string().trim().min(1).max(MENU_CARD_LIMITS.title),
   en: z.string().trim().max(MENU_CARD_LIMITS.title).optional(),
@@ -15,11 +16,11 @@ const title = z.object({
 /** Editable part of a menu card. Stored at brands/{brandId}/menuCards/{locationId}; one card per location. */
 export const menuCardInputSchema = z.object({
   published: z.boolean(),
-  coverProductId: id.nullable(),
+  coverProductId: menuCardId.nullable(),
   sections: z.array(z.object({
     id: z.string().regex(/^[a-z0-9-]{1,40}$/),
     title,
-    productIds: z.array(id).max(MENU_CARD_LIMITS.productsPerSection),
+    productIds: z.array(menuCardId).max(MENU_CARD_LIMITS.productsPerSection),
   }).strict()).max(MENU_CARD_LIMITS.sections),
 }).strict().superRefine((card, ctx) => {
   const sectionIds = new Set<string>(), productIds = new Set<string>();
@@ -56,8 +57,7 @@ export function menuCardPath(brandId: string, locationId: string): string {
   return `brands/${brandId}/menuCards/${locationId}`;
 }
 
-/** Public guest address on the brand's own host, e.g. https://esmeralda.orderfly.dk/menukort/amager. */
-export const MENU_CARD_ROUTE = 'menukort';
+export { MENU_CARD_ROUTE } from '@/lib/brand-subdomain';
 
 /** Products per translation suggestion or save in the menu-card admin; suggestions run in batches of MAX_TRANSLATION_BATCH. */
 export const MAX_TRANSLATION_PRODUCTS = 200;
