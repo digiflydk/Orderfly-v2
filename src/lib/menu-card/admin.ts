@@ -8,10 +8,8 @@ import { nativeCatalog } from '@/lib/access/native-catalog';
 import { brandSubdomainUrl, storefrontPath } from '@/lib/brand-subdomain';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { storefrontMedia } from '@/lib/storefront-media';
-import { getPublicAllergens } from '@/lib/server/public-allergens';
 import { MENU_CARD_ROUTE, menuCardComboIds, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, parseStoredMenuCard, type MenuCardInput } from './schema';
-import { menuCardComboShown, menuCardPrice, menuCardProductVisible, type MenuCardCombo, type MenuCardProduct } from './pages';
-import { translateMenuCard } from './translations';
+import { menuCardComboShown, menuCardPrice, menuCardProductVisible, type MenuCardCombo } from './pages';
 
 export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
 
@@ -64,7 +62,6 @@ function locationProducts(snapshots: FirebaseFirestore.DocumentSnapshot[], brand
     if (!product.exists || product.data()?.brandId !== brandId || !soldAt(product.data()!, locationId))
       throw new MenuCardError('invalid_product', 'En valgt ret findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
   }
-  return snapshots.map(product => ({ ...product.data()!, id: product.id }));
 }
 /** Every menu must exist in this brand and name the location explicitly (as the storefront requires); expired or inactive menus may stay. */
 function locationCombos(snapshots: FirebaseFirestore.DocumentSnapshot[], brandId: string, locationId: string) {
@@ -73,7 +70,6 @@ function locationCombos(snapshots: FirebaseFirestore.DocumentSnapshot[], brandId
     if (!combo.exists || data?.brandId !== brandId || !Array.isArray(data.locationIds) || !data.locationIds.includes(locationId))
       throw new MenuCardError('invalid_combo', 'En valgt menu findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
   }
-  return snapshots.map(combo => ({ ...combo.data()!, id: combo.id }) as unknown as MenuCardCombo);
 }
 
 /** The menu-card status of every active location the user may view, for the module's dashboard. */
@@ -141,16 +137,12 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
   };
 }
 
-/**
- * Saves the card if nobody else saved it since `revision` was read (0 = new card), then translates the texts
- * it shows that have no English yet. A failed translation does not undo the save: `translated` is false when
- * any text is still without English, and the public page retries.
- */
+/** Saves the card if nobody else saved it since `revision` was read (0 = new card). */
 export async function saveMenuCard(input: unknown) {
   const { brandId, locationId, revision, card } = parse(saveSchema, input);
   await requireOrderflyAccess(brandId, [locationId], MENU_CARD_PERMISSIONS.edit);
   const { actorId } = await orderflySession(), db = getAdminDb(), ref = db.doc(menuCardPath(brandId, locationId));
-  const { saved, products, combos } = await db.runTransaction(async tx => {
+  return db.runTransaction(async tx => {
     const [stored, , snapshots, comboSnapshots] = await Promise.all([
       tx.get(ref),
       activeLocation(tx.get(db.collection('locations').doc(locationId)), brandId),
@@ -159,20 +151,9 @@ export async function saveMenuCard(input: unknown) {
     ]);
     const current = stored.exists ? Number(stored.data()?.revision) || 0 : 0;
     if (current !== revision) throw new MenuCardError('conflict', 'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.', 409);
-    const products = locationProducts(snapshots, brandId, locationId) as unknown as MenuCardProduct[];
-    const combos = locationCombos(comboSnapshots, brandId, locationId);
+    locationProducts(snapshots, brandId, locationId);
+    locationCombos(comboSnapshots, brandId, locationId);
     tx.set(ref, { ...card, brandId, locationId, revision: current + 1, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorId });
-    return { saved: { ...card, revision: current + 1 }, products, combos };
+    return { ...card, revision: current + 1 };
   });
-  let translated = true;
-  try {
-    // Menu components that are not on the card are read for their names only; other brands' products are ignored.
-    const loaded = new Set(products.map(product => product.id));
-    const componentIds = [...new Set(combos.flatMap(combo => (combo.productGroups ?? []).flatMap(group => group.productIds ?? [])))].filter(id => !loaded.has(id));
-    const components = componentIds.length ? (await db.getAll(...componentIds.map(id => db.collection('products').doc(id))))
-      .filter(doc => doc.exists && doc.data()?.brandId === brandId).map(doc => ({ ...doc.data(), id: doc.id }) as unknown as MenuCardProduct) : [];
-    translated = (await translateMenuCard({ ...saved, brandId, locationId }, [...products, ...components], await getPublicAllergens(), { combos })).missing === 0;
-  }
-  catch (error) { translated = false; console.error('[menu-cards] Automatic translation failed', error); }
-  return { ...saved, translated };
 }

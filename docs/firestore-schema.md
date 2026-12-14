@@ -46,8 +46,8 @@ The global catalog of all menu items across all brands.
 | `priceDelivery` | number | | Optional delivery-specific price |
 | `priceMenuCard` | number | | Optional dine-in price shown only on the QR menu card; absent = `price`. Never used for ordering or checkout |
 | `dineInOnly` | boolean | | "Kun i restauranten" (1.12.0): shown on the QR menu card only, never sold in the webshop (category cards, offers, search, product links, upsells, linked options, cart restore and checkout reject it; `src/lib/online-product.ts`). Absent = false |
-| `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the automatic translation (`menuCardTranslations`), else the Danish name |
-| `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the automatic translation (`menuCardTranslations`), else the Danish description |
+| `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish name |
+| `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |
 | `toppingGroupIds`| string[] | | Reference to `topping_groups` |
 | `allergenIds` | string[] | | Reference to `allergens` |
@@ -63,7 +63,7 @@ Global allergen list shared by all brands (edited by platform superusers).
 | `allergenName` | string | ✅ | Danish name |
 | `icon` | string | | Icon name |
 | `isActive` | boolean | ✅ | Inactive allergens are hidden from the public API |
-| `translations.en.allergenName` | string ≤ 60 | | English name for the QR menu card; absent = Danish name |
+| `translations.en.allergenName` | string ≤ 60 | | English name for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish name |
 
 ---
 
@@ -82,14 +82,13 @@ One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-ca
 
 The menu-card module never writes products. Person-written English lives on the products' and allergens' `translations.en` fields (product sheet, allergen sheet).
 
-## Collection: `brands/{brandId}/menuCardTranslations` (QR-menukort, automatic English)
-One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written when a card is saved and after a guest visit that found texts without English (at most once per card every 10 minutes). Read by the public page.
+## Collection: `brands/{brandId}/menuCardTranslations` (QR-menukort, English released by Work)
+One document per card, ID `{locationId}` (`menuCardTranslationsPath` in `src/lib/menu-card/translations.ts`). Server-only; written only by reviewed migrations in a release (owner decision 2026-12-14, 1.11.1), never by the app, which never calls AI for the menu card. Read uncached by the public page.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path |
-| `entries` | `{da, en}`[] | | Gemini translation of each Danish text on the card that has no person-written English (category titles, dish names and descriptions, allergen names, menu names, descriptions and group names, and the names of the menus' dishes). Keyed by the Danish text, so a changed text is translated again; entries no longer on the card are dropped on the next run |
-| `attemptedAt` | timestamp | ✅ | Start of the last translation run (the 10-minute retry limit for guest visits) |
+| `entries` | `{da, en}`[] | | English for Danish texts on the card, keyed by the exact Danish text: category title `title.da`, dish `productName`, trimmed `description`, allergen `allergenName`, menu `comboName`, trimmed menu `description`, trimmed group `groupName` and the `productName` of the menus' dishes. Person-written English on the product, section or allergen wins; a Danish text without an entry is shown in Danish |
 
 ---
 

@@ -28,8 +28,8 @@ function seed(){
 // Deep copy that keeps Firestore-like timestamps (objects with toDate) as they are.
 const clone=value=>!value||typeof value!=='object'||typeof value.toDate==='function'?value:Array.isArray(value)?value.map(clone):Object.fromEntries(Object.entries(value).map(([key,item])=>[key,clone(item)]));
 
-function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3']},[QR]:{b1:['l1']}},batch=2,gemini=items=>items.map(item=>({id:item.id,productName:item.productName&&`EN ${item.productName}`,description:item.description&&`EN ${item.description}`}))}={}){
- const store=seed(),writes=[],batches=[];let transactions=0;
+function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3']},[QR]:{b1:['l1']}}}={}){
+ const store=seed(),writes=[];let translator=0;
  const snap=(path)=>({id:path.split('/').pop(),exists:store.has(path),data:()=>store.get(path)&&clone(store.get(path))});
  const ref=path=>({path,get:async()=>snap(path)});
  const query=(name,filters=[])=>({
@@ -40,7 +40,7 @@ function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3
   doc:ref,
   getAll:async(...refs)=>Promise.all(refs.map(r=>r.get())),
   collection:name=>({doc:id=>ref(`${name}/${id}`),...query(name)}),
-  runTransaction:async fn=>{transactions++;const staged=[];const result=await fn({get:r=>r.get(),set:(r,data,options)=>staged.push([options?.merge?'merge':'set',r.path,data])});
+  runTransaction:async fn=>{const staged=[];const result=await fn({get:r=>r.get(),set:(r,data)=>staged.push(['set',r.path,data])});
    for(const [kind,path,data] of staged){writes.push([kind,path,data]);store.set(path,kind==='set'?data:{...store.get(path),...data});}return result;},
  };
  const can=(permission,brandId,locationIds)=>{const grant=grants[permission]?.[brandId];return grant!==undefined&&(grant===null||locationIds!==null&&locationIds.every(id=>grant.includes(id)));};
@@ -59,10 +59,9 @@ function fixture({grants={[VIEW]:{b1:['l1','l2','l3']},[EDIT]:{b1:['l1','l2','l3
     .map(row=>({id:row.id,name:row.name,brandId:row.brandId,isActive:row.isActive===true}));
    return {brands,locations};
   }},
-  '@/lib/server/public-allergens':{getPublicAllergens:async()=>[{id:'a1',allergenName:'Gluten',isActive:true},{id:'a2',allergenName:'Mælk',isActive:true,translations:{en:{allergenName:'Milk'}}}]},
-  '@/ai/flows/translate-menu-text':{MAX_TRANSLATION_BATCH:batch,suggestMenuTranslations:async items=>{batches.push(items);return gemini(items);}},
+  '@/ai/flows/translate-menu-text':{suggestMenuTranslations:async()=>{translator++;throw new Error('the QR menu card never calls AI');}},
  });
- return {admin,store,writes,batches,transactions:()=>transactions};
+ return {admin,store,writes,translator:()=>translator};
 }
 const card=(productIds,extra={})=>({published:true,coverProductId:null,sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds}],...extra});
 // Combo Deals (comboMenus) and a combo-only component, added per test so the base catalogue stays as it is.
@@ -114,7 +113,7 @@ test('every product and the cover must exist, belong to the brand and be sold at
  assert.equal(f.writes.length,0);
  // Brand-wide products count as sold everywhere; inactive dishes may stay on the stored card.
  await save(f,{card:card(['p1','p2','p3'],{coverProductId:'p2'})});
- assert.deepEqual(f.writes.filter(([,path])=>!path.includes('menuCardTranslations')).map(([kind,path])=>[kind,path]),[['set','brands/b1/menuCards/l1']]);
+ assert.deepEqual(f.writes.map(([kind,path])=>[kind,path]),[['set','brands/b1/menuCards/l1']]);
 });
 
 test('the editor offers the brand\'s menus that name the location, with pickup price, image and visibility',async()=>{
@@ -148,16 +147,14 @@ test('every menu and a menu cover must exist, belong to the brand and name the l
  assert.deepEqual([editor.card.coverComboId,editor.card.sections[0].comboIds],['m1',['m1','m2']]);
 });
 
-test('saving translates a menu\'s name, description, group names and components that are not on the card',async()=>{
+test('saving a card with menus never translates them: no AI call and only the card is written',async()=>{
  const f=withCombos(fixture());
- const value={...card([]),sections:[{id:'menuer',title:{da:'Menuer',en:'Menus'},productIds:[],comboIds:['m1']}]};
- // Another brand's product is never read in as a component: the menu is then incomplete and hidden, as in the storefront.
- f.store.get('comboMenus/m1').productGroups.push({id:'g3',groupName:'Fremmed',productIds:['fk']});
- assert.equal((await save(f,{card:value})).translated,true);
- assert.equal(f.batches.length,0);
- f.store.get('comboMenus/m1').productGroups.pop();
- assert.equal((await save(f,{revision:1,card:value})).translated,true);
- assert.deepEqual(f.batches.flat().map(item=>item.productName||item.description).sort(),['Hawaii','Margherita','Pizza og sodavand','Pizzamenu','Vælg pizza','Vælg sodavand'],'Cola has English');
+ const value={...card([]),sections:[{id:'menuer',title:{da:'Menuer'},productIds:[],comboIds:['m1']}]};
+ const result=await save(f,{card:value});
+ assert.equal('translated' in result,false);
+ assert.equal(f.translator(),0);
+ assert.deepEqual(f.writes.map(([kind,path])=>[kind,path]),[['set','brands/b1/menuCards/l1']]);
+ assert.equal(f.store.has('brands/b1/menuCardTranslations/l1'),false);
 });
 
 test('an inactive location cannot be read or saved',async()=>{
@@ -179,79 +176,15 @@ test('saving stores ownership and audit fields and detects a concurrent save',as
  assert.equal(editor.card.revision,2);assert.deepEqual(editor.card.sections[0].productIds,['p2']);
 });
 
-test('saving translates every text the card shows without English and keeps person-written English',async()=>{
+test('saving never translates: no AI call, and the stored English is left as Work released it',async()=>{
  const f=fixture();
- f.store.get('products/p1').allergenIds=['a1','a2'];
- const untitled={published:true,coverProductId:'p1',sections:[{id:'pizza',title:{da:'Pizza'},productIds:['p1','p2']},{id:'drinks',title:{da:'Drikkevarer',en:'Drinks'},productIds:[]}]};
- assert.equal((await save(f,{card:untitled})).translated,true);
- const sent=f.batches.flat().map(item=>item.productName||item.description);
- assert.deepEqual(sent.sort(),['Gluten','Margherita','Pizza','Tomat og ost'],'Cola (Coke), Mælk (Milk) and the empty Drinks section are not translated');
- assert.ok(f.batches.flat().some(item=>item.description==='Tomat og ost'&&item.productName===''),'a description is sent as a description');
- assert.ok(f.batches.every(items=>items.length<=2),'texts are sent in batches');
- const stored=f.store.get('brands/b1/menuCardTranslations/l1');
- assert.deepEqual(Object.fromEntries(stored.entries.map(e=>[e.da,e.en])),{Pizza:'EN Pizza',Margherita:'EN Margherita',Gluten:'EN Gluten','Tomat og ost':'EN Tomat og ost'});
- assert.equal(stored.brandId,'b1');assert.equal(stored.locationId,'l1');
- assert.deepEqual(f.writes.filter(([,path])=>path.startsWith('products/')),[],'products are never written');
- // Nothing new: no Gemini call. A changed Danish description is translated again and the old entry is dropped.
- const calls=f.batches.length;
- await save(f,{revision:1,card:untitled});
- assert.equal(f.batches.length,calls);
- f.store.get('products/p1').description='Tomat, ost og basilikum';
- await save(f,{revision:2,card:untitled});
- assert.deepEqual(f.batches.slice(calls).flat().map(item=>item.description),['Tomat, ost og basilikum']);
- const entries=f.store.get('brands/b1/menuCardTranslations/l1').entries.map(e=>e.da);
- assert.ok(entries.includes('Tomat, ost og basilikum')&&!entries.includes('Tomat og ost'));
-});
-
-test('a failed translation keeps the saved card and reports it',async()=>{
- const f=fixture({gemini:()=>{throw new Error('quota');}});
- const result=await save(f,{card:{published:true,coverProductId:null,sections:[{id:'pizza',title:{da:'Pizza'},productIds:['p1']}]}});
- assert.equal(result.translated,false);assert.equal(result.revision,1);
- assert.equal(f.store.get('brands/b1/menuCards/l1').revision,1);
- assert.equal(f.store.get('brands/b1/menuCardTranslations/l1').attemptedAt,'SERVER_TIME');
- assert.deepEqual(f.store.get('brands/b1/menuCardTranslations/l1').entries,[]);
-});
-
-test('a failed batch keeps the others; texts that cannot be sent stay Danish and are not retried; entries of a concurrent run survive',async()=>{
- let call=0,f;
- const long='M'.repeat(121);
- f=fixture({gemini:items=>{
-  call++;
-  if(call===1)throw new Error('translation_failed');
-  // Another run stores an entry while this one is translating.
-  if(call===3){const doc=f.store.get('brands/b1/menuCardTranslations/l1');f.store.set('brands/b1/menuCardTranslations/l1',{...doc,entries:[...doc.entries,{da:'Ny ret',en:'New dish'}]});}
-  return items.map(item=>({id:item.id,productName:item.productName&&`EN ${item.productName}`,description:item.description&&`EN ${item.description}`}));
- }});
- f.store.get('products/p1').productName=long;
- f.store.set('brands/b1/menuCardTranslations/l1',{entries:[{da:'Gammel ret',en:'Old dish'}]});
- const value={published:true,coverProductId:null,sections:[{id:'a',title:{da:'Pizza'},productIds:['p1']},{id:'b',title:{da:'Drikke'},productIds:['p2']}]};
- const stored=()=>Object.fromEntries(f.store.get('brands/b1/menuCardTranslations/l1').entries.map(e=>[e.da,e.en]));
- assert.equal((await save(f,{card:value})).translated,false,'a failed batch is reported');
- assert.deepEqual(stored(),{[long]:long,'Tomat og ost':'EN Tomat og ost'},'the over-long name stays Danish, the other batch is stored, a known entry no longer on the card is dropped');
- const before=f.batches.length;
- assert.equal((await save(f,{revision:1,card:value})).translated,true);
- assert.deepEqual(f.batches.slice(before).flat().map(item=>item.productName).sort(),['Drikke','Pizza'],'only the failed texts are retried; the over-long name is not');
- assert.equal(stored()['Ny ret'],'New dish','an entry another run added meanwhile is kept');
- assert.equal(stored().Pizza,'EN Pizza');
-});
-
-test('a text that is both a name and a description counts as translated once it is stored',async()=>{
- const f=fixture();
- f.store.get('products/p1').allergenIds=['a1'];f.store.get('products/p1').description='Gluten';
- assert.equal((await save(f,{card:{published:true,coverProductId:null,sections:[{id:'a',title:{da:'Pizza'},productIds:['p1']}]}})).translated,true);
-});
-
-test('a run that started before a newer save does not drop entries the newer card uses again',async()=>{
- let f;
- f=fixture({gemini:items=>{
-  // While this run translates, the card is saved again and uses Gammel ret again.
-  const cardDoc=f.store.get('brands/b1/menuCards/l1');f.store.set('brands/b1/menuCards/l1',{...cardDoc,revision:cardDoc.revision+1});
-  return items.map(item=>({id:item.id,productName:item.productName&&`EN ${item.productName}`,description:''}));
- }});
- f.store.set('brands/b1/menuCardTranslations/l1',{entries:[{da:'Gammel ret',en:'Old dish'}]});
- await save(f,{card:{published:true,coverProductId:null,sections:[{id:'a',title:{da:'Pizza'},productIds:['p2']}]}});
- const stored=Object.fromEntries(f.store.get('brands/b1/menuCardTranslations/l1').entries.map(e=>[e.da,e.en]));
- assert.deepEqual(stored,{'Gammel ret':'Old dish',Pizza:'EN Pizza'},'the card changed meanwhile, so nothing is pruned');
+ const released={entries:[{da:'Gammel ret',en:'Old dish'}]};
+ f.store.set('brands/b1/menuCardTranslations/l1',released);
+ const result=await save(f,{card:{published:true,coverProductId:'p1',sections:[{id:'pizza',title:{da:'Pizza'},productIds:['p1','p2']}]}});
+ assert.equal(result.revision,1);assert.equal('translated' in result,false);
+ assert.equal(f.translator(),0);
+ assert.deepEqual(f.writes.map(([kind,path])=>[kind,path]),[['set','brands/b1/menuCards/l1']],'only the card is written');
+ assert.deepEqual(f.store.get('brands/b1/menuCardTranslations/l1'),released);
 });
 
 test('the dashboard lists every viewable active location with its card status and dish count',async()=>{
