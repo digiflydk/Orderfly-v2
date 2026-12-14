@@ -58,7 +58,8 @@ export function BrandLayoutClient({
   // Location routes render their header with server-fetched location data.
   const showMenuHeader = isOrderPage && !isClub && segments[0] === 'checkout';
   const Content = isClub || (isOrderPage && !showMenuHeader) ? 'div' : 'main';
-  const showFooter = true;
+  // The QR menu card (/menukort/{location}, MENU_CARD_ROUTE) is a full-screen reader without the storefront footer.
+  const showFooter = segments[0] !== 'menukort';
 
   return (
       <div
