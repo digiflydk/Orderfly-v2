@@ -94,6 +94,12 @@ This ensures that even if a user bypasses client-side UI restrictions, the serve
 - Guard usage: called at the start of every write Server Action (e.g., `src/app/superadmin/products/actions.ts`)
 ---
 
+## QR-menukort (`orderfly.menu_cards`)
+
+`orderfly.menu_cards` has `view` and `edit` and is granted to nobody at rollout; an administrator adds it to roles in mPanel. Every server action in `src/lib/menu-card/admin.ts` checks the exact brand and location with `requireOrderflyAccess`: `view` to read a card, `edit` to save it. A save also requires an active location of the brand, and every product ID on the card (cover included) must be a product of that brand sold at the location. "Foreslå alle oversættelser" requires `orderfly.menu_cards:edit` and `orderfly.catalog:edit` on the location and writes nothing. "Gem oversættelser" requires `orderfly.catalog:edit` on each product's own scope (the same check as the product sheet; a brand-wide product needs brand-wide catalogue edit) and writes only `translations.en`. "Lav QR-kode" is shown only with `orderfly.qr_codes:create`; the QR module rechecks it. Regression: `node --test tests/unit/menu-card-admin.cjs`.
+
+---
+
 ## Stripe secrets are write-only (#57)
 
 `platform_settings/payment_gateway` holds the Stripe keys. Only server modules read the secret and webhook keys (`src/lib/server/payment-settings.ts`, `server-only`). The Superadmin settings page receives a redacted view (`src/lib/payment-gateway-secrets.ts`): publishable keys plus `secretKeySet` / `webhookSecretSet` flags, never the secret values. The secret fields are empty and show "Gemt – udfyld kun for at erstatte" when a value is stored. Saving with an empty secret field keeps the stored secret, and only a newly typed value replaces it. The optional webhook secret can be removed with the explicit "Fjern gemt webhook secret" choice. Firestore rules deny all direct client access, so the document is reachable only through these authorized server paths.

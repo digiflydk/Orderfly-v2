@@ -9,10 +9,15 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'QR-koder', robots: { index: false, follow: false } };
 
-export default async function QrCodesPage() {
+const prefillId = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value) ? value : null;
+const prefillText = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+export default async function QrCodesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   try {
-    const initial = await loadQrWorkspace();
-    return <QrWorkspace initial={initial} />;
+    const initial = await loadQrWorkspace(), query = await searchParams, brandId = prefillId(query.brandId);
+    // Other modules (QR-menukort) link here to prefill the create form only; saving validates as usual.
+    const prefill = brandId ? { brandId, locationId: prefillId(query.locationId), destination: prefillText(query.destination, 2048), name: prefillText(query.name, 120) } : undefined;
+    return <QrWorkspace initial={initial} prefill={prefill} />;
   } catch (error) {
     if (error instanceof AuthorityError && error.status === 401) redirect('/admin-login');
     if (error instanceof AuthorityError && error.status === 403) return <AccessDeniedPage />;

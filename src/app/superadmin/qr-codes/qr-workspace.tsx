@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { QrManager, type QrBrandChoice, type QrCapabilities, type QrCodeSummary, type QrManagerApi } from './qr-manager';
+import { QrManager, type QrBrandChoice, type QrCapabilities, type QrCodeSummary, type QrManagerApi, type QrPrefill } from './qr-manager';
 import { QrAnalytics, type QrAnalyticsFilter } from './qr-analytics';
 import { QrBulkTools, type QrBulkToolsApi } from './qr-bulk-tools';
 import { QrPrintTools, type QrPrintToolsProps } from './qr-print-tools';
@@ -81,7 +81,7 @@ function initialPeriod() {
 }
 
 /** Transport and state only. The server rechecks every action and native scope. */
-export function QrWorkspace({ initial }: { initial: QrWorkspaceData }) {
+export function QrWorkspace({ initial, prefill }: { initial: QrWorkspaceData; prefill?: QrPrefill }) {
   const [data, setData] = useState(initial);
   const dataRef = useRef(data); dataRef.current = data;
   const [refreshError, setRefreshError] = useState(false);
@@ -222,7 +222,7 @@ export function QrWorkspace({ initial }: { initial: QrWorkspaceData }) {
     {<nav aria-label="QR-modul" className="flex flex-wrap gap-2 rounded-xl border bg-white p-2 shadow-sm"><button type="button" aria-current={tab === 'manage' ? 'page' : undefined} className="rounded-lg px-4 py-2 text-sm font-semibold aria-[current=page]:bg-slate-800 aria-[current=page]:text-white" onClick={() => setTab('manage')}>Administration</button>{data.analytics && <button type="button" aria-current={tab === 'analytics' ? 'page' : undefined} className="rounded-lg px-4 py-2 text-sm font-semibold aria-[current=page]:bg-slate-800 aria-[current=page]:text-white" onClick={() => setTab('analytics')}>Statistik</button>}{bulkAllowed && <button type="button" aria-current={tab === 'bulk' ? 'page' : undefined} className="rounded-lg px-4 py-2 text-sm font-semibold aria-[current=page]:bg-slate-800 aria-[current=page]:text-white" onClick={() => setTab('bulk')}>CSV-import</button>}<button type="button" aria-current={tab === 'history' ? 'page' : undefined} className="rounded-lg px-4 py-2 text-sm font-semibold aria-[current=page]:bg-slate-800 aria-[current=page]:text-white" onClick={() => setTab('history')}>Historik</button></nav>}
     {data.truncated && <p role="alert">Oversigten er ufuldstændig. Flere QR-koder findes end de viste. Søgning og filtre gælder kun de indlæste koder.</p>}
     {refreshError && <p role="alert">Ændringen er gemt, men oversigten kunne ikke genindlæses. Den bekræftede kode er bevaret. Genindlæs siden for en ny oversigt.</p>}
-    <div hidden={tab !== 'manage'}><QrManager brands={data.brands} initialCodes={data.codes} capabilities={data.capabilities} api={api} dynamicEnabled={data.dynamicEnabled === true} allTime={data.analytics ? data.allTime : undefined} analyticsCodeKeys={data.analyticsCodeKeys} onAnalytics={data.analytics ? code => { if (!dataRef.current.analyticsCodeKeys?.includes(codeKey(code))) return; setTab('analytics'); void loadAnalytics({ ...filters, qrId: codeKey(code), campaign: '', placement: '' }); } : undefined}
+    <div hidden={tab !== 'manage'}><QrManager prefill={prefill} brands={data.brands} initialCodes={data.codes} capabilities={data.capabilities} api={api} dynamicEnabled={data.dynamicEnabled === true} allTime={data.analytics ? data.allTime : undefined} analyticsCodeKeys={data.analyticsCodeKeys} onAnalytics={data.analytics ? code => { if (!dataRef.current.analyticsCodeKeys?.includes(codeKey(code))) return; setTab('analytics'); void loadAnalytics({ ...filters, qrId: codeKey(code), campaign: '', placement: '' }); } : undefined}
       renderExtras={(draft, context, change, uploadBusy, needsSave) => <QrPrintTools key={JSON.stringify([context.id, draft.brandId, draft.locationId])} draft={draft} context={context} canExport={data.capabilities.export} needsSave={needsSave} onUploadBusy={uploadBusy} onDesignChange={style => change({style})} render={renderPrint} />} /></div>
     <div hidden={tab !== 'bulk' || !bulkAllowed}><QrBulkTools brands={data.brands} api={bulkApi} onCommitted={afterBulk} disabled={!bulkAllowed} /></div>
     {tab === 'history' && <QrHistory codes={data.codes.map(code => ({ id: codeKey(code), name: `${data.brands.find(brand => brand.id === code.brandId)?.name || code.brandId} · ${code.name}` }))} load={loadHistory} />}

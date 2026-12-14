@@ -24,7 +24,8 @@ export type QrManagerApi = {
   preview: (draft: QrDraft, context: { id?: string; revision?: string }) => Promise<QrPreview>;
   download: (draft: QrDraft, format: 'png' | 'svg', context: { id?: string; revision?: string }) => Promise<{ url: string; filename: string }>;
 };
-export type QrManagerProps = { brands: QrBrandChoice[]; initialCodes: QrCodeSummary[]; capabilities: QrCapabilities; api: QrManagerApi; dynamicEnabled?: boolean;
+export type QrPrefill = Pick<QrDraft, 'brandId' | 'locationId' | 'destination' | 'name'>;
+export type QrManagerProps = { prefill?: QrPrefill; brands: QrBrandChoice[]; initialCodes: QrCodeSummary[]; capabilities: QrCapabilities; api: QrManagerApi; dynamicEnabled?: boolean;
   allTime?: Record<string, QrLifetime | null>; onAnalytics?: (code: QrCodeSummary) => void; analyticsCodeKeys?: string[];
   renderExtras?: (draft: QrDraft, context: { id?: string; revision?: string }, change: (patch: Partial<QrDraft>) => void, uploadBusy: (busy: boolean) => void, needsSave: boolean) => React.ReactNode };
 
@@ -102,7 +103,7 @@ function QrThumbnail({ code, api, enabled }: { code: QrCodeSummary; api: QrManag
   return <div ref={target} className="qr-thumbnail">{image ? <img src={image} alt={`QR-kode: ${code.name}`} width={96} height={96} /> : <span className="qr-thumbnail-placeholder">{failed ? 'Preview utilgængeligt' : 'QR'}</span>}</div>;
 }
 
-export function QrManager({ brands, initialCodes, capabilities, api, dynamicEnabled = true, renderExtras, allTime, onAnalytics, analyticsCodeKeys = [] }: QrManagerProps) {
+export function QrManager({ prefill, brands, initialCodes, capabilities, api, dynamicEnabled = true, renderExtras, allTime, onAnalytics, analyticsCodeKeys = [] }: QrManagerProps) {
   const [codes, setCodes] = useState(initialCodes);
   // Refresh only catalogue rows. A sibling bulk refresh must never discard an
   // unresolved editor operation, its original request key or draft.
@@ -139,6 +140,14 @@ export function QrManager({ brands, initialCodes, capabilities, api, dynamicEnab
     generation.current++; retry.current = null; setPreview(null); setError(''); setNotice(''); setEditing(code && !duplicate ? code : null);
     setDraft(code ? { ...draftOf(code), name: duplicate ? `${code.name} (kopi)` : code.name } : { ...blank(defaultBrand?.id), kind: dynamicEnabled ? 'dynamic' : 'static', locationId: defaultBrand?.allowWholeBrand === false ? defaultBrand.locations[0]?.id || null : null });
   };
+  // Opens the create form once with values from a linking module, within the user's own brand/location choices.
+  useEffect(() => {
+    const brand = brands.find(choice => choice.id === prefill?.brandId);
+    if (!prefill || !brand || !capabilities.create || !dynamicEnabled) return;
+    const locationId = brand.locations.some(location => location.id === prefill.locationId) ? prefill.locationId : brand.allowWholeBrand === false ? brand.locations[0]?.id ?? null : null;
+    setDraft({ ...blank(brand.id), name: prefill.name, destination: prefill.destination, locationId });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const close = () => { if (running.current || uncertain) return; generation.current++; setDraft(null); setEditing(null); setPreview(null); setError(''); retry.current = null; };
   const run = async (operation: () => Promise<void>, mutation = false, isRetry = false) => {
     if (running.current || uncertain && !isRetry) return;

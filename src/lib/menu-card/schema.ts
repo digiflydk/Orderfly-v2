@@ -58,3 +58,6 @@ export function menuCardPath(brandId: string, locationId: string): string {
 
 /** Public guest address on the brand's own host, e.g. https://esmeralda.orderfly.dk/menukort/amager. */
 export const MENU_CARD_ROUTE = 'menukort';
+
+/** Products per translation suggestion or save in the menu-card admin; suggestions run in batches of MAX_TRANSLATION_BATCH. */
+export const MAX_TRANSLATION_PRODUCTS = 200;
