@@ -59,7 +59,9 @@ function DishSheet({ dish, language, copy, onClose }: { dish: MenuCardDish; lang
           <h2 id="mc-dish-name" style={SERIF}>{dish.name}</h2>
           <span className="mc-sheet-price">{menuCardPriceLabel(dish.price, language)}</span>
         </div>
+        {dish.schedule && <p className="mc-schedule">{dish.schedule}</p>}
         {dish.description && <p className="mc-sheet-description">{dish.description}</p>}
+        {!!dish.contents?.length && <ul className="mc-menu-contents" aria-label={copy.menuContents}>{dish.contents.map(line => <li key={line}>{line}</li>)}</ul>}
         {dish.vegetarian && <div><span className="mc-badge">{copy.vegetarian}</span></div>}
         {dish.allergens.length > 0 && <section className="mc-allergens" aria-labelledby="mc-allergens">
           <h3 id="mc-allergens">{copy.allergens}</h3>
@@ -189,6 +191,7 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
                 {d.image && <Picture image={d.image} className="mc-dish-image" />}
                 <span className="mc-dish-text">
                   <span className="mc-dish-line"><span className="mc-dish-name">{d.name}</span><span aria-hidden="true" className="mc-dots" /><span className="mc-dish-price">{menuCardPriceLabel(d.price, language)}</span></span>
+                  {d.schedule && <span className="mc-schedule">{d.schedule}</span>}
                   {d.description && <span className="mc-dish-description">{d.description}</span>}
                 </span>
               </button>

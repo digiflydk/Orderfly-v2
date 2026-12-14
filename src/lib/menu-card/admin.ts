@@ -9,8 +9,8 @@ import { brandSubdomainUrl, storefrontPath } from '@/lib/brand-subdomain';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { storefrontMedia } from '@/lib/storefront-media';
 import { getPublicAllergens } from '@/lib/server/public-allergens';
-import { MENU_CARD_ROUTE, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, type MenuCardInput } from './schema';
-import { menuCardPrice, menuCardProductVisible, type MenuCardProduct } from './pages';
+import { MENU_CARD_ROUTE, menuCardComboIds, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, parseStoredMenuCard, type MenuCardInput } from './schema';
+import { menuCardComboVisible, menuCardPrice, menuCardProductVisible, type MenuCardCombo, type MenuCardProduct } from './pages';
 import { translateMenuCard } from './translations';
 
 export const MENU_CARD_PERMISSIONS = { view: 'orderfly.menu_cards:view', edit: 'orderfly.menu_cards:edit', qrCreate: 'orderfly.qr_codes:create' } as const;
@@ -24,10 +24,12 @@ export type MenuCardEditorProduct = {
   id: string; name: string; description: string; price: number; menuCardPrice: number; imageUrl: string | null;
   categoryId: string; visible: boolean;
 };
+/** A menu (Combo Deal) offered at the location; `price` is the pickup price, which the card shows. */
+export type MenuCardEditorCombo = { id: string; name: string; price: number; imageUrl: string | null; visible: boolean };
 export type MenuCardEditor = {
   brandId: string; locationId: string; locationName: string;
   card: (MenuCardInput & { revision: number; updatedAt: string | null }) | null;
-  products: MenuCardEditorProduct[]; categories: Array<{ id: string; name: string }>;
+  products: MenuCardEditorProduct[]; combos: MenuCardEditorCombo[]; categories: Array<{ id: string; name: string }>;
   publicUrl: string | null; previewPath: string | null; canEdit: boolean; canCreateQr: boolean;
 };
 export type MenuCardOverviewRow = {
@@ -42,7 +44,7 @@ type Row = Record<string, any>;
 const soldAt = (product: Row, locationId: string) => !Array.isArray(product.locationIds) || !product.locationIds.length || product.locationIds.includes(locationId);
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const sortOrder = (row: Row) => typeof row.sortOrder === 'number' ? row.sortOrder : 999999;
-function parse<T>(schema: z.ZodType<T>, input: unknown): T {
+function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new MenuCardError('invalid_input', parsed.error.issues.find(issue => issue.code === 'custom')?.message || 'Kontrollér menukortets felter.');
   return parsed.data;
@@ -64,6 +66,15 @@ function locationProducts(snapshots: FirebaseFirestore.DocumentSnapshot[], brand
   }
   return snapshots.map(product => ({ ...product.data()!, id: product.id }));
 }
+/** Every menu must exist in this brand and name the location explicitly (as the storefront requires); expired or inactive menus may stay. */
+function locationCombos(snapshots: FirebaseFirestore.DocumentSnapshot[], brandId: string, locationId: string) {
+  for (const combo of snapshots) {
+    const data = combo.data();
+    if (!combo.exists || data?.brandId !== brandId || !Array.isArray(data.locationIds) || !data.locationIds.includes(locationId))
+      throw new MenuCardError('invalid_combo', 'En valgt menu findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
+  }
+  return snapshots.map(combo => ({ ...combo.data()!, id: combo.id }) as unknown as MenuCardCombo);
+}
 
 /** The menu-card status of every active location the user may view, for the module's dashboard. */
 export async function readMenuCardOverview(): Promise<MenuCardOverviewRow[]> {
@@ -73,11 +84,12 @@ export async function readMenuCardOverview(): Promise<MenuCardOverviewRow[]> {
   const cards = await Promise.all(locations.map(location => db.doc(menuCardPath(location.brandId, location.id)).get()));
   return locations.map((location, index): MenuCardOverviewRow => {
     const data = cards[index].exists ? cards[index].data()! : null;
-    const sections: Array<{ productIds?: unknown }> = Array.isArray(data?.sections) ? data.sections : [];
+    const sections: Array<{ productIds?: unknown; comboIds?: unknown }> = Array.isArray(data?.sections) ? data.sections : [];
+    const count = (ids: unknown) => Array.isArray(ids) ? ids.length : 0;
     return {
       brandId: location.brandId, brandName: brandNames.get(location.brandId)!, locationId: location.id, locationName: location.name,
       status: !data ? 'missing' : data.published === true ? 'published' : 'draft',
-      dishes: sections.reduce((sum, section) => sum + (Array.isArray(section.productIds) ? section.productIds.length : 0), 0),
+      dishes: sections.reduce((sum, section) => sum + count(section.productIds) + count(section.comboIds), 0),
       updatedAt: data?.updatedAt?.toDate?.().toISOString() ?? null,
     };
   }).sort((a, b) => a.brandName.localeCompare(b.brandName, 'da') || a.locationName.localeCompare(b.locationName, 'da'));
@@ -88,17 +100,18 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
   const { brandId, locationId } = parse(scopeSchema, input);
   await requireOrderflyAccess(brandId, [locationId], MENU_CARD_PERMISSIONS.view);
   const db = getAdminDb();
-  const [brand, location, saved, products, categories] = await Promise.all([
+  const [brand, location, saved, products, combos, categories] = await Promise.all([
     db.collection('brands').doc(brandId).get(),
     activeLocation(db.collection('locations').doc(locationId).get(), brandId),
     db.doc(menuCardPath(brandId, locationId)).get(),
     db.collection('products').where('brandId', '==', brandId).get(),
+    db.collection('comboMenus').where('brandId', '==', brandId).where('locationIds', 'array-contains', locationId).get(),
     db.collection('categories').where('locationIds', 'array-contains', locationId).get(),
   ]);
   const [canEdit, canCreateQr] = await Promise.all([MENU_CARD_PERMISSIONS.edit, MENU_CARD_PERMISSIONS.qrCreate].map(permission => allowed(brandId, locationId, permission)));
   let card: MenuCardEditor['card'] = null;
   if (saved.exists) {
-    const data = saved.data()!, stored = menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, sections: data.sections });
+    const data = saved.data()!, stored = parseStoredMenuCard(data);
     if (!stored.success || data.brandId !== brandId || data.locationId !== locationId) throw new MenuCardError('invalid_card', 'Det gemte menukort kan ikke læses. Kontakt en administrator.', 500);
     card = { ...stored.data, revision: Number(data.revision) || 0, updatedAt: data.updatedAt?.toDate?.().toISOString() ?? null };
   }
@@ -116,6 +129,12 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
         imageUrl: typeof product.imageUrl === 'string' && product.imageUrl ? storefrontMedia(product.imageUrl, 'products', product.id, ['imageUrl']) : null,
         categoryId: text(product.categoryId), visible: menuCardProductVisible(product as never, { brandId, locationId }),
       })),
+    combos: combos.docs.map(doc => ({ ...doc.data(), id: doc.id } as Row)).sort((a, b) => text(a.comboName).localeCompare(text(b.comboName), 'da'))
+      .map(combo => ({
+        id: combo.id, name: text(combo.comboName), price: Number(combo.pickupPrice ?? combo.deliveryPrice) || 0,
+        imageUrl: typeof combo.imageUrl === 'string' && combo.imageUrl ? storefrontMedia(combo.imageUrl, 'comboMenus', combo.id, ['imageUrl']) : null,
+        visible: menuCardComboVisible(combo as MenuCardCombo, { brandId, locationId }),
+      })),
     categories: categories.docs.filter(doc => doc.data().isActive === true && (!doc.data().brandId || doc.data().brandId === brandId))
       .sort((a, b) => sortOrder(a.data()) - sortOrder(b.data())).map(doc => ({ id: doc.id, name: text(doc.data().categoryName) || doc.id })),
   };
@@ -130,20 +149,29 @@ export async function saveMenuCard(input: unknown) {
   const { brandId, locationId, revision, card } = parse(saveSchema, input);
   await requireOrderflyAccess(brandId, [locationId], MENU_CARD_PERMISSIONS.edit);
   const { actorId } = await orderflySession(), db = getAdminDb(), ref = db.doc(menuCardPath(brandId, locationId));
-  const { saved, products } = await db.runTransaction(async tx => {
-    const [stored, , snapshots] = await Promise.all([
+  const { saved, products, combos } = await db.runTransaction(async tx => {
+    const [stored, , snapshots, comboSnapshots] = await Promise.all([
       tx.get(ref),
       activeLocation(tx.get(db.collection('locations').doc(locationId)), brandId),
       Promise.all(menuCardProductIds(card).map(id => tx.get(db.collection('products').doc(id)))),
+      Promise.all(menuCardComboIds(card).map(id => tx.get(db.collection('comboMenus').doc(id)))),
     ]);
     const current = stored.exists ? Number(stored.data()?.revision) || 0 : 0;
     if (current !== revision) throw new MenuCardError('conflict', 'Menukortet er ændret af en anden, siden du åbnede det. Genindlæs for at se den nyeste version.', 409);
     const products = locationProducts(snapshots, brandId, locationId) as unknown as MenuCardProduct[];
+    const combos = locationCombos(comboSnapshots, brandId, locationId);
     tx.set(ref, { ...card, brandId, locationId, revision: current + 1, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorId });
-    return { saved: { ...card, revision: current + 1 }, products };
+    return { saved: { ...card, revision: current + 1 }, products, combos };
   });
   let translated = true;
-  try { translated = (await translateMenuCard({ ...saved, brandId, locationId }, products, await getPublicAllergens())).missing === 0; }
+  try {
+    // Menu components that are not on the card are read for their names only; other brands' products are ignored.
+    const loaded = new Set(products.map(product => product.id));
+    const componentIds = [...new Set(combos.flatMap(combo => (combo.productGroups ?? []).flatMap(group => group.productIds ?? [])))].filter(id => !loaded.has(id));
+    const components = componentIds.length ? (await db.getAll(...componentIds.map(id => db.collection('products').doc(id))))
+      .filter(doc => doc.exists && doc.data()?.brandId === brandId).map(doc => ({ ...doc.data(), id: doc.id }) as unknown as MenuCardProduct) : [];
+    translated = (await translateMenuCard({ ...saved, brandId, locationId }, [...products, ...components], await getPublicAllergens(), { combos })).missing === 0;
+  }
   catch (error) { translated = false; console.error('[menu-cards] Automatic translation failed', error); }
   return { ...saved, translated };
 }

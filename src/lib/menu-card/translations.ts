@@ -4,7 +4,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { MAX_TRANSLATION_BATCH, suggestMenuTranslations, type MenuTranslator } from '@/ai/flows/translate-menu-text';
 import type { Allergen } from '@/types';
 import { MENU_CARD_LIMITS, menuCardPath, type MenuCard } from './schema';
-import { menuCardUntranslated, type MenuCardAutoTranslations, type MenuCardProduct } from './pages';
+import { menuCardUntranslated, type MenuCardAutoTranslations, type MenuCardCombo, type MenuCardProduct } from './pages';
 
 /**
  * Automatic English for a QR menu card (owner decision 2026-12-14: translation is not a manual step).
@@ -26,8 +26,8 @@ export async function readMenuCardTranslations(brandId: string, locationId: stri
 }
 
 /** The texts the card shows that have neither person-written nor automatic English. */
-export function missingMenuCardTranslations(card: MenuCard, products: MenuCardProduct[], allergens: Allergen[], auto: MenuCardAutoTranslations) {
-  const { names, descriptions } = menuCardUntranslated(card, products, allergens);
+export function missingMenuCardTranslations(card: MenuCard, products: MenuCardProduct[], allergens: Allergen[], auto: MenuCardAutoTranslations, combos: MenuCardCombo[] = []) {
+  const { names, descriptions } = menuCardUntranslated(card, products, allergens, combos);
   return { names: names.filter(t => !Object.hasOwn(auto, t)), descriptions: descriptions.filter(t => !Object.hasOwn(auto, t)), wanted: new Set([...names, ...descriptions]) };
 }
 
@@ -38,13 +38,13 @@ export function missingMenuCardTranslations(card: MenuCard, products: MenuCardPr
  */
 export async function translateMenuCard(
   card: MenuCard & { revision: number }, products: MenuCardProduct[], allergens: Allergen[],
-  options: { retry?: boolean } = {}, translate?: MenuTranslator,
+  options: { retry?: boolean; combos?: MenuCardCombo[] } = {}, translate?: MenuTranslator,
 ): Promise<{ translated: number; missing: number }> {
   const db = getAdminDb(), ref = db.doc(menuCardTranslationsPath(card.brandId, card.locationId));
   const cardRef = db.doc(menuCardPath(card.brandId, card.locationId));
   const claimed = await db.runTransaction(async tx => {
     const data = (await tx.get(ref)).data() as Stored | undefined;
-    const missing = missingMenuCardTranslations(card, products, allergens, entries(data));
+    const missing = missingMenuCardTranslations(card, products, allergens, entries(data), options.combos);
     if (!missing.names.length && !missing.descriptions.length) return null;
     if (options.retry && (data?.attemptedAt?.toMillis?.() ?? 0) > Date.now() - AUTO_TRANSLATION_RETRY_MS) return null;
     tx.set(ref, { brandId: card.brandId, locationId: card.locationId, attemptedAt: FieldValue.serverTimestamp() }, { merge: true });

@@ -9,6 +9,7 @@ Felterne, som QR-menukortet bruger fra produkt- og allergenarket. Rettighed: `or
 | Pris på menukort | `priceMenuCard` (tal ≥ 0) | Tom = afhentningsprisen (`price`) bruges. Vises kun på QR-menukortet og påvirker aldrig bestilling, kurv eller betaling. |
 | Navn på engelsk | `translations.en.productName` (højst 120 tegn) | Tom = det danske navn vises på engelsk. |
 | Beskrivelse på engelsk | `translations.en.description` (højst 1000 tegn) | Tom = den danske beskrivelse vises på engelsk. |
+| Kun i menuer | `comboOnly` (sand/falsk) | Slået til = retten vises ikke i webshoppen eller som ret på QR-menukortet og kan kun vælges i menuer (Combo Deals), hvor den også står i menuens indholdslinjer på kortet. Et gem uden feltet lader værdien stå. |
 
 - Et tømt felt fjerner værdien ved gem. Er begge engelske felter tomme, fjernes `translations.en` helt.
 - Et gem uden de engelske felter (fx fra et ældre skema) lader de gemte oversættelser stå.
@@ -31,4 +32,4 @@ Den offentlige allergen-API (`/api/public/allergens`) er uændret.
 
 ## Test
 
-`tests/unit/menu-card-product-sheet.cjs` (gem og ryd pris og oversættelser, for lang tekst, forslagets adgangskontrol og at det aldrig skriver) og `tests/unit/product-save-browser.cjs` (produktarket i browseren). Gemini er mocket i alle tests.
+`tests/unit/menu-card-product-sheet.cjs` (gem og ryd pris, oversættelser og "Kun i menuer", for lang tekst, forslagets adgangskontrol og at det aldrig skriver) og `tests/unit/product-save-browser.cjs` (produktarket i browseren, også "Kun i menuer" slået til, genindlæst og slået fra). Gemini er mocket i alle tests.
