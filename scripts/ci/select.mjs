@@ -31,10 +31,13 @@ export const FULL_RUN = [
 ];
 
 // Security by content, so a new file or a file in an unexpected place is caught too (changedSince):
-// a changed src file that, before or after the change, issues or checks sessions, compares secrets or signs
-// requests runs everything; so does any changed line (added or removed) that calls an authorization check.
-export const SECURITY_CONTENT = /timingSafeEqual|createHmac|randomBytes|cookies\(\)|[Ss]ecret\b|SECRET|Bearer |canAccess|verifyIdToken|createSessionCookie|setSession|isValidMachineSecret|redirect\(['"]\/(admin-)?login/;
-export const AUTHORIZATION_LINE = /requireOrderflyAccess|orderflySession|verifiedOrderflyIdentity|authorizeTransaction|executeAuthority|AuthorityError|nativeCatalog|[Pp]ermission/;
+// a changed src file that, before or after the change, issues or checks sessions, reads credentials from a
+// request, compares secrets or signs requests runs everything; so does any changed line (added or removed)
+// that calls an authorization gate, names a permission, denies access or compares a brand/location boundary.
+// The gates are every name the authentication/access libraries (AUTH_LIBRARIES) export, plus the fixed list.
+export const SECURITY_CONTENT = /timingSafeEqual|createHmac|randomBytes|cookies\(\)|[Ss]ecret\b|SECRET|Bearer |canAccess|verifyIdToken|createSessionCookie|setSession|isValidMachineSecret|redirect\(['"]\/(admin-)?login|headers\.get\(['"](authorization|x-[\w-]*(token|secret|signature|key))|_TOKEN\b|WWW-Authenticate/i;
+export const AUTHORIZATION_LINE = /requireOrderflyAccess|orderflySession|verifiedOrderflyIdentity|authorizeTransaction|executeAuthority|AuthorityError|nativeCatalog|[Pp]ermission|['"`](orderfly|opsfly)\.[\w-]+:[\w-]+|Unauthori[sz]ed|[Ff]orbidden|status:\s*40[13]\b|\b(brandId|locationId|tenantId)\s*[!=]==?|[!=]==?\s*[\w.?]*\b(brandId|locationId|tenantId)\b/;
+const AUTH_LIBRARIES = /^(authentication, access or session|authentication, login or session entry point|session issuing, machine secret or role and permission change)$/;
 
 // Files whose steps are those that run or load them.
 export const TEST_FILES = '{tests/unit/**,tests/fixtures/**,tests/helpers/**}';
@@ -234,15 +237,18 @@ export function changedSince(base, root) {
       return JSON.stringify(json);
     } catch { return null; }
   };
-  const show = (rev, file) => { try { return git('show', `${rev}:${file}`); } catch { return ''; } };
+  const show = (rev, file) => { try { return execFileSync('git', ['show', `${rev}:${file}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
   const readNow = file => { try { return readFileSync(path.join(root, file), 'utf8'); } catch { return null; } };
   const tracked = [...new Set([...git('ls-files', '--cached', '--others', '--exclude-standard').split('\n'), ...deleted])].filter(Boolean);
+  const names = new Set(tracked.filter(f => /^src\/.*\.(c|m)?[jt]sx?$/.test(f) && AUTH_LIBRARIES.test(classify(f).full ?? ''))
+    .flatMap(f => [...(readNow(f) ?? '').matchAll(/export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]{3,})/g)].map(m => m[1])));
+  const gates = names.size ? new RegExp(`\\b(${[...names].join('|')})\\b`) : null;
   const security = file => {
     if (!/^src\/.*\.(c|m)?[jt]sx?$/.test(file)) return null;
     const hit = [show(mergeBase, file), readNow(file) ?? ''].map(text => text.match(SECURITY_CONTENT)?.[0]).find(Boolean);
     if (hit) return `security-sensitive code (${hit.trim()})`;
-    const line = git('diff', mergeBase, '--', file).split('\n').find(l => /^[+-](?![+-])/.test(l) && AUTHORIZATION_LINE.test(l));
-    return line ? `authorization check changed (${line.match(AUTHORIZATION_LINE)[0]})` : null;
+    const line = git('diff', mergeBase, '--', file).split('\n').find(l => /^[+-](?![+-])/.test(l) && (AUTHORIZATION_LINE.test(l) || gates?.test(l)));
+    return line ? `authorization check changed (${(line.match(AUTHORIZATION_LINE) ?? line.match(gates))[0]})` : null;
   };
   return {
     mergeBase, tracked,

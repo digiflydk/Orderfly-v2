@@ -154,6 +154,26 @@ test('security by content: secret, session or signature code and changed authori
   } finally { rmSync(repo.dir, { recursive: true, force: true }); }
 });
 
+test('gates exported by the access libraries, permission names, denials, tenant comparisons and request credentials count as security', () => {
+  const repo = tempRepo();
+  try {
+    execFileSync('mkdir', ['-p', 'src/lib/access', 'src/app/x', 'src/lib/print'], { cwd: repo.dir });
+    const write = (file, text) => writeFileSync(path.join(repo.dir, file), text);
+    write('src/lib/access/gate.ts', 'export async function requireShopOwner() {}\n');
+    const lines = { gate: 'await requireShopOwner();', permission: "await mutate('d', id, 'orderfly.discounts:delete');", denial: "return json({ error: 'Unauthorized' }, { status: 401 });", tenant: 'if (doc.brandId !== order.brandId) return;' };
+    for (const [name, line] of Object.entries(lines)) write(`src/app/x/${name}.ts`, `export async function run() {\n  ${line}\n  return 1;\n}\n`);
+    write('src/lib/print/device.ts', "const a = 1;\n");
+    repo.git('add', '.'); repo.git('commit', '-qm', 'add');
+    const base = repo.git('rev-parse', 'HEAD');
+    for (const name of Object.keys(lines)) write(`src/app/x/${name}.ts`, 'export async function run() {\n  return 1;\n}\n');
+    write('src/lib/print/device.ts', "const auth = request.headers.get('authorization');\n");
+    repo.git('commit', '-qam', 'edit');
+    const byFile = Object.fromEntries(changedSince(base, repo.dir).changed.map(c => [c.file, c.security]));
+    for (const name of Object.keys(lines)) assert.match(byFile[`src/app/x/${name}.ts`] ?? '', /authorization check changed/, name);
+    assert.match(byFile['src/lib/print/device.ts'], /security-sensitive code/);
+  } finally { rmSync(repo.dir, { recursive: true, force: true }); }
+});
+
 test('a dependency change in package.json forces a full run', () => {
   const repo = tempRepo();
   try {
