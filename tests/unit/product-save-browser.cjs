@@ -162,6 +162,20 @@ test('"Kun i menuer" hides a product from the webshop and is saved, reloaded and
  assert.equal(f.records.get('products/'+lastId).comboOnly,false);
 });
 
+test('"Kun i restauranten" keeps a product off the webshop and is saved, reloaded and cleared',async t=>{
+ const page=await setup(t);
+ const toggle=page.getByRole('switch',{name:'Kun i restauranten'});
+ assert.equal(await toggle.getAttribute('aria-checked'),'false');
+ await toggle.click();
+ await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.equal(f.records.get('products/'+lastId).dineInOnly,true);
+ await page.goto(origin+'/superadmin/products/edit/'+lastId);
+ assert.equal(await page.getByRole('switch',{name:'Kun i restauranten'}).getAttribute('aria-checked'),'true');
+ await page.getByRole('switch',{name:'Kun i restauranten'}).click();
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.equal(f.records.get('products/'+lastId).dineInOnly,false);
+});
+
 test('editing can move a product to another brand and reload its valid selections',async t=>{
  const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');
  await page.getByLabel('QA Sauce',{exact:true}).check();

@@ -1,4 +1,5 @@
 import type { CartItem, ProductForMenu } from '@/types';
+import { orderableOnline } from '@/lib/online-product';
 
 /** Keep configured offer order and authoritative menu records; never invent recommendations. */
 export function relevantUpsellProducts(offered: ProductForMenu[], catalog: ProductForMenu[], cart: CartItem[], limit = Infinity): ProductForMenu[] {
@@ -9,7 +10,7 @@ export function relevantUpsellProducts(offered: ProductForMenu[], catalog: Produ
   const seen = new Set<string>();
   return offered.flatMap(candidate => {
     const product = known.get(candidate.id);
-    if (!product || product.comboOnly === true || product.isActive === false || included.has(product.id) || seen.has(product.id)) return [];
+    if (!product || !orderableOnline(product) || product.isActive === false || included.has(product.id) || seen.has(product.id)) return [];
     seen.add(product.id);
     return [product];
   }).slice(0, limit);

@@ -26,8 +26,8 @@ test('quantity, topping and combo selections survive with current catalog prices
   assert.equal(restore([f.choice], catalog, { ...f.scope, deliveryType: 'delivery' }).items[0].price, 80);
 });
 
-test('deleted/inactive/wrong-brand/wrong-location products and unavailable toppings are removed', () => {
-  for (const mutation of [c => c.products.splice(0), c => c.products[0].isActive = false, c => c.products[0].brandId = 'other', c => c.products[0].locationIds = ['other'], c => c.toppings[0].isActive = false, c => c.groups[0].minSelection = 2]) {
+test('deleted/inactive/wrong-brand/wrong-location, combo-only or restaurant-only products and unavailable toppings are removed', () => {
+  for (const mutation of [c => c.products.splice(0), c => c.products[0].isActive = false, c => c.products[0].brandId = 'other', c => c.products[0].locationIds = ['other'], c => c.toppings[0].isActive = false, c => c.groups[0].minSelection = 2, c => c.products[0].dineInOnly = true, c => c.products[0].comboOnly = true]) {
     const catalog = f.catalog(); mutation(catalog);
     assert.equal(restore([{ ...f.choice, toppings: ['Cheese'] }], catalog).removed, 1);
   }

@@ -4,6 +4,7 @@ import { memo } from 'react';
 
 import type { Category, ProductForMenu, StandardDiscount } from '@/types';
 import { ProductCard, ProductCardSkeleton } from "@/components/product/product-card";
+import { orderableOnline } from '@/lib/online-product';
 
 interface CategorySectionProps {
   category: Category;
@@ -16,7 +17,7 @@ interface CategorySectionProps {
 
 export const CategorySection = memo(function CategorySection({ category, products, activeDiscounts, categoryRef }: CategorySectionProps) {
   
-  const visibleProducts = products.filter(product => product.comboOnly !== true);
+  const visibleProducts = products.filter(orderableOnline);
   if (visibleProducts.length === 0) {
     return null;
   }

@@ -159,6 +159,7 @@ const baseFields = {
   toppingOverrides: toppingOverridesSchema.default({}),
   isTestData: z.preprocess(asBool,z.boolean()).optional(),
   comboOnly: z.preprocess(asBool,z.boolean()).optional(),
+  dineInOnly: z.preprocess(asBool,z.boolean()).optional(),
   imageUrl: z.any().optional(),
 };
 
@@ -392,6 +393,7 @@ export function ProductFormPage({
             product.isActive ?? false,
           isTestData: product.isTestData || false,
           comboOnly: product.comboOnly === true,
+          dineInOnly: product.dineInOnly === true,
           isFeatured:
             product.isFeatured ?? false,
           isNew: product.isNew ?? false,
@@ -424,6 +426,7 @@ export function ProductFormPage({
           isActive: true,
           isTestData: false,
           comboOnly: false,
+          dineInOnly: false,
           isFeatured: false,
           isNew: false,
           isPopular: false,
@@ -1180,6 +1183,7 @@ export function ProductFormPage({
                 <CardContent className="space-y-4">
                   <FormField control={form.control} name="isTestData" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><input type="hidden" name="isTestData" value={field.value === true ? 'true' : 'false'} /><Switch checked={field.value===true} onCheckedChange={field.onChange} /><span>Testdata: skjul i menuen og afvis i checkout</span></label>} />
                   <FormField control={form.control} name="comboOnly" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><Switch checked={field.value===true} onCheckedChange={field.onChange} aria-label="Kun i menuer" /><span><span className="block font-medium">Kun i menuer</span><span className="block text-sm text-muted-foreground">Retten vises ikke i webshoppen eller på QR-menukortet og kan kun vælges i menuer (Combo Deals).</span></span></label>} />
+                  <FormField control={form.control} name="dineInOnly" render={({field})=><label className="flex gap-3 rounded-lg border p-4"><Switch checked={field.value===true} onCheckedChange={field.onChange} aria-label="Kun i restauranten" /><span><span className="block font-medium">Kun i restauranten</span><span className="block text-sm text-muted-foreground">Retten vises kun på QR-menukortet og kan ikke bestilles i webshoppen.</span></span></label>} />
                   <FormField
                     control={form.control}
                     name="locationIds"

@@ -20,6 +20,7 @@ Each workflow has its own concurrency group (`firestore-rules`, `firestore-index
 
 - [test-order-cleanup-2026-10-18.md](test-order-cleanup-2026-10-18.md): sletning af testordrerne fra live-testen 2026-10-18.
 - [esmeralda-campaign-menus.md](esmeralda-campaign-menus.md): Esmeraldas kampagnemenuer i Amager (`esmeralda-campaign-menus-2026-12-14`), oprettes automatisk efter merge.
+- [esmeralda-menu-card-nempos.md](esmeralda-menu-card-nempos.md): retter og drikke fra nemPOS, der manglede på Amagers QR-menukort (`esmeralda-menu-card-nempos-2026-12-14`), oprettes som "Kun i restauranten" og lægges på kortet automatisk efter merge.
 
 ## Writing a migration
 

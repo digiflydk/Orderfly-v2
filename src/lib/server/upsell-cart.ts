@@ -5,6 +5,7 @@ import { comboSelectionAdjustments } from '@/lib/combo-pricing';
 import { comboEligible } from '@/lib/combo-eligibility';
 import { minimumCheckoutPrices, type CatalogPriceLine } from '@/lib/checkout-price-validation';
 import { money } from '@/lib/money';
+import { orderableOnline } from '@/lib/online-product';
 
 export type UpsellCartItem = {
   upsellId?: string;
@@ -26,7 +27,7 @@ export async function upsellCart(db: Firestore, input: UpsellCartItem[], scope: 
     const product = products.find(p => p.id === item.id);
     const row = comboRows.find(row => row.id === item.id && row.exists);
     const combo = row ? {...row.data(), id: row.id} as ComboMenu : undefined;
-    if (item.itemType === 'combo' ? !combo || !comboEligible(combo, scope) : !product || product.comboOnly) continue;
+    if (item.itemType === 'combo' ? !combo || !comboEligible(combo, scope) : !product || !orderableOnline(product)) continue;
     let price: number;
     try {
       const raw = combo ? (scope.deliveryType === 'delivery' ? combo.deliveryPrice : combo.pickupPrice)

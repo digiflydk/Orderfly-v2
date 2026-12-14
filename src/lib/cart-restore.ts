@@ -7,6 +7,7 @@ import type { CartChoice } from './cart-snapshot';
 import { minimumCheckoutPrices } from './checkout-price-validation';
 import { comboEligible } from './combo-eligibility';
 import { isSyntheticProduct } from './synthetic-product';
+import { orderableOnline } from '@/lib/online-product';
 
 export type RestoreCatalog = { products: Product[]; combos: ComboMenu[]; toppings: Topping[]; groups: ToppingGroup[]; discounts: StandardDiscount[]; upsells: Upsell[] };
 export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog, scope: { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery'; now?: Date }) {
@@ -19,7 +20,7 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
     const product = choice.itemType === 'product' ? catalog.products.find(p => p.id === choice.id || `${p.id}-offer` === choice.id) : undefined;
     const combo = choice.itemType === 'combo' ? catalog.combos.find(c => c.id === choice.id) : undefined;
     const record = product || combo;
-    if (!record || product?.comboOnly === true || !scoped(record) || (combo && !comboEligible(combo, {...scope, now}))) { removed++; continue; }
+    if (!record || (product && !orderableOnline(product)) || !scoped(record) || (combo && !comboEligible(combo, {...scope, now}))) { removed++; continue; }
     const rawPrice = product ? (scope.deliveryType === 'delivery' ? product.priceDelivery ?? product.price : product.price)
       : scope.deliveryType === 'delivery' ? combo!.deliveryPrice : combo!.pickupPrice;
     if (typeof rawPrice !== 'number' || !Number.isFinite(rawPrice) || rawPrice < 0) { removed++; continue; }

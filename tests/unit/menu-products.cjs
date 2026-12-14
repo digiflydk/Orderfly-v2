@@ -50,5 +50,9 @@ test('combo-only metadata survives scoped component hydration but is excluded fr
  assert.equal(products.find(p=>p.id==='dip').comboOnly,true);
  const {searchMenu}=loadTs('src/lib/menu-display.ts');
  assert.deepEqual(searchMenu(products,'').map(p=>p.id),['one']);
+ f.rows.set('products/espresso',{brandId:'a',locationIds:['l'],isActive:true,price:30,productName:'Espresso',dineInOnly:true});
+ const withEspresso=await f.api.publicMenuProducts('l',['one','espresso'],'a');
+ assert.equal(withEspresso.find(p=>p.id==='espresso').dineInOnly,true,'restaurant-only flag reaches the storefront');
+ assert.deepEqual(searchMenu(withEspresso,'').map(p=>p.id),['one'],'restaurant-only products are not sold in the webshop');
  assert.deepEqual(searchMenu(products,'Chili'),[]);
 });
