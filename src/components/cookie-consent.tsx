@@ -152,7 +152,7 @@ export function CookieConsent({ brandId, isModalOpen, setIsModalOpen, compact = 
   return <>
     {showBanner && (bar ? <section data-cookie-banner="bar" role="region" aria-label={texts.banner_title}
         className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-1.5 border-b bg-background px-2 shadow-lg">
-        <p className="min-w-0 flex-1 truncate pl-1 text-xs font-semibold">{texts.banner_title}</p>
+        <p className="min-w-[4.5rem] flex-1 line-clamp-2 pl-1 text-xs font-semibold leading-tight">{texts.banner_title}</p>
         <Button className="min-h-11 h-11 shrink whitespace-normal px-2 text-xs leading-tight" variant="ghost" onClick={handleCustomize}>{texts.customize_button}</Button>
         <Button className="min-h-11 h-11 shrink whitespace-normal px-2 text-xs leading-tight" variant="outline" onClick={rejectOptional}>{rejectLabel}</Button>
         <Button className="min-h-11 h-11 shrink whitespace-normal px-2 text-xs leading-tight" onClick={handleAcceptAll}>{texts.accept_all_button}</Button>

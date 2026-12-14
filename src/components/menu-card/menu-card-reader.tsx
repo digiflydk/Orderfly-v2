@@ -197,11 +197,11 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
         </div>
       </div>
       {/* Always visible at the bottom: categories first, then back and forward. */}
-      <nav className="mc-nav" aria-label={copy.contents}>
+      <nav className="mc-nav" aria-label={copy.browse}>
         <button type="button" className="mc-nav-contents" aria-label={copy.contents} onClick={openContents}><Icon d={ICON.grid} /><span>{copy.contents}</span></button>
         <button type="button" className="mc-icon mc-nav-prev" aria-label={copy.prev} disabled={index === 0} onClick={() => go(index - 1)}><Icon d={ICON.prev} /></button>
         <button type="button" className="mc-nav-next" aria-label={following ? `${copy.nextUp}: ${following.title}` : copy.nextUp} disabled={!following} onClick={() => go(index + 1)}>
-          <span><small>{copy.nextUp}</small>{following?.title}</span><Icon d={ICON.next} />
+          <span><small>{copy.nextUp}</small><strong>{following?.title}</strong></span><Icon d={ICON.next} />
         </button>
       </nav>
     </div>;

@@ -127,6 +127,8 @@ test('the QR menu card banner is one slim line at the top with all three choices
     for(const name of ['Afvis valgfrie','Accepter alle','Tilpas indstillinger']){
       const b=await panel.getByRole('button',{name,exact:true}).boundingBox();assert.ok(b.height>=44&&b.x>=0&&b.x+b.width<=width,`${name} at ${width}px`);
     }
+    const title=panel.getByText(texts.banner_title,{exact:true});
+    assert.equal(await title.evaluate(e=>e.getBoundingClientRect().width>=60&&e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth),true,`the line says it is about cookies at ${width}px`);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:path.join(dir,`bar-${width}.png`)});
     await panel.getByRole('button',{name:'Afvis valgfrie'}).click();await panel.waitFor({state:'detached'});

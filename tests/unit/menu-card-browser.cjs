@@ -65,7 +65,7 @@ async function smallTargets(page){
 }
 
 const navNames=page=>page.locator('.mc-nav button').evaluateAll(b=>b.map(e=>e.getAttribute('aria-label')));
-const nextNameFits=page=>page.locator('.mc-nav-next span').evaluate(e=>e.scrollWidth<=e.clientWidth&&e.innerText.includes('Salater'));
+const nextNameFits=page=>page.locator('.mc-nav-next strong').evaluate(e=>e.scrollWidth<=e.clientWidth&&e.textContent==='Salater');
 // The bottom navigation is visible at the bottom of the screen at any scroll position.
 const navAtBottom=async page=>{const box=await page.locator('.mc-nav').boundingBox();return Math.round(box.y+box.height)===page.viewportSize().height;};
 for(const width of [320,390])test(`full-screen cover → categories → one scrolling page per category → dish sheet at ${width}px`,async t=>{
@@ -219,7 +219,14 @@ test('the slim cookie line at the top never hides the menu card controls',async 
  await page.evaluate(()=>{const s=document.createElement('section');s.dataset.cookieBanner='bar';s.style.cssText='position:fixed;inset:0 0 auto 0;height:56px;z-index:50;background:#fff';document.body.append(s);});
  const lang=await page.getByRole('button',{name:'Skift sprog til engelsk'}).boundingBox();assert.ok(lang.y>=56,'the language button sits below the cookie line');
  const openButton=await page.getByRole('button',{name:'Åbn menukortet'}).boundingBox();assert.ok(openButton.y+openButton.height>page.viewportSize().height-48);
- await page.getByRole('button',{name:'Åbn menukortet'}).click();await page.getByRole('button',{name:/^Pizza/}).click();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),true,'the cover still fits the screen');
+ await page.getByRole('button',{name:'Åbn menukortet'}).click();
+ assert.ok((await page.getByText('Vælg en kategori',{exact:false}).boundingBox()).y>=56+44,'the categories hint is not hidden');
+ await page.getByRole('button',{name:/^Pizza/}).click();
+ assert.equal((await page.locator('.mc-bar').boundingBox()).y,56);
+ const bar=await page.locator('.mc-bar').boundingBox(),paper=await page.locator('.mc-paper').boundingBox();
+ assert.ok(paper.y>=bar.y+bar.height,'the page starts below the title bar');
+ assert.equal(await page.getByRole('navigation',{name:'Bladr i menukortet'}).count(),1);
  await page.mouse.wheel(0,5000);await page.waitForFunction(()=>scrollY>200);
  assert.equal((await page.locator('.mc-bar').boundingBox()).y,56,'the title bar stays below the cookie line');
  assert.equal(await navAtBottom(page),true);

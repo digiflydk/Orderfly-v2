@@ -37,7 +37,7 @@ Retter uden billede vises uden billede. Prisen skrives "95 kr."; en pris på 0 s
 
 ## Cookie-banner
 
-På menukortet vises cookie-banneret som én smal linje (56 px) øverst i stedet for nederst (`CookieConsent` med `bar`, valgt i `src/app/[brandSlug]/layout-client.tsx`), så "Åbn menukortet" og bundnavigationen altid kan ses. Linjen har de samme tre valg: "Tilpas", "Afvis valgfrie" og "Accepter alle". Så længe linjen vises, rykker menukortets topbjælke og forsidens øverste række ned under den. Resten af webshoppen beholder sit banner nederst.
+På menukortet vises cookie-banneret som én smal linje (56 px) øverst i stedet for nederst (`CookieConsent` med `bar`, valgt i `src/app/[brandSlug]/layout-client.tsx`), så "Åbn menukortet" og bundnavigationen altid kan ses. Linjen har brandets cookie-overskrift (fx "Vi bruger cookies", på op til to linjer, også ved 320 px) og de samme tre valg: tilpas (brandets `customize_button`-tekst), "Afvis valgfrie" og "Accepter alle". Så længe linjen vises, starter hele menukortet (også forhåndsvisnings-banneret og den faste titellinje) under den. Resten af webshoppen beholder sit banner nederst.
 
 ## Sprog
 
@@ -49,7 +49,7 @@ På menukortet vises cookie-banneret som én smal linje (56 px) øverst i stedet
 
 ## Tilgængelighed
 
-Alle handlinger er rigtige knapper på mindst 44 × 44 px, ikonknapper har et navn (fx "Forrige kategori", "Kategorier", "Skift sprog til engelsk"); næste-knappen hedder "Næste: {kategori}". Ret-arket er en `dialog` med fokus i arket, Tab bliver i arket, og fokus går tilbage til retten, når det lukkes. Ved skift af skærm flyttes fokus til skærmens overskrift.
+Alle handlinger er rigtige knapper på mindst 44 × 44 px, ikonknapper har et navn (fx "Forrige kategori", "Kategorier", "Skift sprog til engelsk"); næste-knappen hedder "Næste: {kategori}", og bundlinjen er et `nav`-område med navnet "Bladr i menukortet". Ret-arket er en `dialog` med fokus i arket, Tab bliver i arket, og fokus går tilbage til retten, når det lukkes. Ved skift af skærm flyttes fokus til skærmens overskrift.
 
 ## Cache og ydelse
 
