@@ -390,7 +390,7 @@ export const STEPS = [
  {
   "name": "QR menu card admin and public page browser regression",
   "source": "ui-tests",
-  "run": "node --test tests/unit/menu-card-admin.cjs tests/unit/menu-card-admin-browser.cjs",
+  "run": "node --test tests/unit/menu-card-admin.cjs tests/unit/menu-card-admin-browser.cjs tests/unit/menu-card-public.cjs tests/unit/menu-card-browser.cjs",
   "needs": []
  },
  {
