@@ -56,7 +56,7 @@ Alle handlinger er rigtige knapper på mindst 44 × 44 px, ikonknapper har et na
 
 ## SEO
 
-Siden har titlen "Menukort – {brand} {afdeling}", en beskrivelse og må indekseres (`index, follow`), så den består Googles SEO-tjek (ejerens ønske, release 1.8.1). Dens canonical er afdelingens webshop-menu (`https://{brand}.orderfly.dk/{afdeling}`, samme som `storefrontMenuMetadata`), så søgemaskiner samler signalerne på én side pr. restaurant, og kortet konkurrerer ikke med webshoppen. Den står ikke i `sitemap.xml`. Forhåndsvisning (`?preview=1`) og ugyldige adresser er `noindex, nofollow`. Metadata dannes af `menuCardMetadata` i `src/lib/storefront-seo.ts` og testes i `tests/unit/storefront-seo.cjs`.
+Siden har titlen "Menukort – {brand} {afdeling}", en beskrivelse og må indekseres (`index, follow`), så den består SEO-tjekket i Lighthouse/PageSpeed (`is-crawlable`; ejerens ønske, release 1.8.1). Dens canonical er afdelingens webshop-menu (`https://{brand}.orderfly.dk/{afdeling}`, samme som `storefrontMenuMetadata`), så søgemaskiner (canonical er et hint) samler signalerne på én side pr. restaurant, og kortet konkurrerer ikke med webshoppen. Den står ikke i `sitemap.xml`. Forhåndsvisning (`?preview=1`) og ugyldige adresser er `noindex, nofollow`. Metadata dannes af `menuCardMetadata` i `src/lib/storefront-seo.ts` og testes i `tests/unit/storefront-seo.cjs`.
 
 ## Test
 

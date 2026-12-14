@@ -162,7 +162,7 @@ Filer følger mønstret fra upsells og QR:
   - `?lang=en` giver et direkte link.
   - Valget huskes, mens siden er åben.
 - **Ingen bestilling, ingen kurv.** Webshoppens bestillingshoved vises ikke.
-- **SEO:** (ændret i 1.8.1: må indekseres med webshoppens menu som canonical, se offentlig-side.md) `noindex` og ikke i sitemap. Kortet er til gæster ved bordet, ikke til søgemaskiner; webshoppen er den side, der skal findes.
+- **SEO:** ikke i sitemap; webshoppen er den side, der skal findes. (Oprindeligt `noindex`; fra 1.8.1 må kortet indekseres med webshoppens menu som canonical, se offentlig-side.md.)
 - **Ydelse:** Billederne i den lille størrelse (192 px) på siderne og den store i ret-visningen, lazy-loaded. Mål: første side vises på under 1 sekund på 4G.
 
 ### C6. mPanel (parret PR i esmeralda-restaurant-operations)
