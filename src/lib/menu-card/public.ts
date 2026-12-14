@@ -53,6 +53,6 @@ export async function loadPublicMenuCard(brandSlug: string, locationSlug: string
   const products = Object.values(menu.productsByCategory).flat() as unknown as MenuCardProduct[];
   const isV2 = storefrontV2Enabled(brand);
   const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, { isV2 })])) as PublicMenuCard['views'];
-  if (!views.da.pages.length) notFound();
+  if (!views.da.sections.length) notFound();
   return { brandName: brand.name, locationName: location.name, preview: !card.published, views };
 }
