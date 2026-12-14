@@ -22,17 +22,17 @@ export type PublicMenuCard = {
 };
 
 /** The stored card, or null when it is missing, invalid or not this brand's and location's. */
-async function readMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
+async function readMenuCard(brandId: string, locationId: string): Promise<(MenuCard & { revision: number }) | null> {
   const data = (await getAdminDb().doc(menuCardPath(brandId, locationId)).get()).data();
   if (!data || data.brandId !== brandId || data.locationId !== locationId) return null;
   const parsed = menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, sections: data.sections });
-  return parsed.success ? { ...parsed.data, brandId, locationId } : null;
+  return parsed.success ? { ...parsed.data, brandId, locationId, revision: Number(data.revision) || 0 } : null;
 }
 const cachedMenuCard = unstable_cache(readMenuCard, ['menu-card-public-v1'], { revalidate: 60, tags: ['storefront'] });
 const cachedTranslations = unstable_cache(readMenuCardTranslations, ['menu-card-translations-v1'], { revalidate: 60, tags: ['storefront'] });
 
 /** Uncached card for an authorized preview; null when the viewer may not see unpublished cards. */
-async function previewMenuCard(brandId: string, locationId: string): Promise<MenuCard | null> {
+async function previewMenuCard(brandId: string, locationId: string) {
   try {
     await requireOrderflyAccess(brandId, [locationId], 'orderfly.menu_cards:view');
   } catch (error) {

@@ -1,5 +1,5 @@
 import 'server-only';
-import { FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { MAX_TRANSLATION_BATCH, suggestMenuTranslations, type MenuTranslator } from '@/ai/flows/translate-menu-text';
 import type { Allergen } from '@/types';
@@ -37,19 +37,18 @@ export function missingMenuCardTranslations(card: MenuCard, products: MenuCardPr
  * card never calls Gemini twice for the same gap. Returns how many texts were translated and how many are still missing.
  */
 export async function translateMenuCard(
-  card: MenuCard, products: MenuCardProduct[], allergens: Allergen[],
+  card: MenuCard & { revision: number }, products: MenuCardProduct[], allergens: Allergen[],
   options: { retry?: boolean } = {}, translate?: MenuTranslator,
 ): Promise<{ translated: number; missing: number }> {
   const db = getAdminDb(), ref = db.doc(menuCardTranslationsPath(card.brandId, card.locationId));
   const cardRef = db.doc(menuCardPath(card.brandId, card.locationId));
-  const revision = async (tx: Transaction) => Number((await tx.get(cardRef)).data()?.revision) || 0;
   const claimed = await db.runTransaction(async tx => {
-    const data = (await tx.get(ref)).data() as Stored | undefined, cardRevision = await revision(tx);
+    const data = (await tx.get(ref)).data() as Stored | undefined;
     const missing = missingMenuCardTranslations(card, products, allergens, entries(data));
     if (!missing.names.length && !missing.descriptions.length) return null;
     if (options.retry && (data?.attemptedAt?.toMillis?.() ?? 0) > Date.now() - AUTO_TRANSLATION_RETRY_MS) return null;
     tx.set(ref, { brandId: card.brandId, locationId: card.locationId, attemptedAt: FieldValue.serverTimestamp() }, { merge: true });
-    return { ...missing, known: entries(data), cardRevision };
+    return { ...missing, known: entries(data) };
   });
   if (!claimed) return { translated: 0, missing: 0 };
   // Names go in the name field and descriptions in the description field, so each gets the right style and limit.
@@ -69,11 +68,11 @@ export async function translateMenuCard(
     .map(t => [texts[Number(t.id)], t.productName || t.description]).filter(([, en]) => en));
   await db.runTransaction(async tx => {
     const current = entries((await tx.get(ref)).data() as Stored | undefined), merged = { ...current, ...kept, ...translated };
-    // Drop only texts this run knew were no longer on the card, and only while the card is the one it read:
-    // a newer save may use them again. Entries another run added meanwhile stay.
-    const prune = await revision(tx) === claimed.cardRevision;
+    // Drop only texts this run knew were no longer on the card, and only while the stored card is the one this run
+    // translated: a newer save may use them again. Entries another run added meanwhile stay.
+    const prune = (Number((await tx.get(cardRef)).data()?.revision) || 0) === card.revision;
     const keep = (da: string) => !prune || claimed.wanted.has(da) || !Object.hasOwn(claimed.known, da);
     tx.set(ref, { entries: Object.keys(merged).filter(keep).map(da => ({ da, en: merged[da] })) }, { merge: true });
   });
-  return { translated: Object.keys(translated).length, missing: items.length - Object.keys(translated).length };
+  return { translated: Object.keys(translated).length, missing: items.filter(item => !Object.hasOwn(translated, texts[Number(item.id)])).length };
 }

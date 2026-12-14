@@ -45,8 +45,8 @@ The global catalog of all menu items across all brands.
 | `price` | number | ✅ | Base price for pickup |
 | `priceDelivery` | number | | Optional delivery-specific price |
 | `priceMenuCard` | number | | Optional dine-in price shown only on the QR menu card; absent = `price`. Never used for ordering or checkout |
-| `translations.en.productName` | string ≤ 120 | | Approved English name for the QR menu card; absent = Danish name |
-| `translations.en.description` | string ≤ 1000 | | Approved English description for the QR menu card; absent = Danish description |
+| `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the automatic translation (`menuCardTranslations`), else the Danish name |
+| `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the automatic translation (`menuCardTranslations`), else the Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |
 | `toppingGroupIds`| string[] | | Reference to `topping_groups` |
 | `allergenIds` | string[] | | Reference to `allergens` |

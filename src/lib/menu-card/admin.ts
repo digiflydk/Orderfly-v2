@@ -143,7 +143,7 @@ export async function saveMenuCard(input: unknown) {
     return { saved: { ...card, revision: current + 1 }, products };
   });
   let translated = true;
-  try { translated = (await translateMenuCard({ ...card, brandId, locationId }, products, await getPublicAllergens())).missing === 0; }
+  try { translated = (await translateMenuCard({ ...saved, brandId, locationId }, products, await getPublicAllergens())).missing === 0; }
   catch (error) { translated = false; console.error('[menu-cards] Automatic translation failed', error); }
   return { ...saved, translated };
 }

@@ -176,6 +176,12 @@ test('a failed batch keeps the others; texts that cannot be sent stay Danish and
  assert.equal(stored().Pizza,'EN Pizza');
 });
 
+test('a text that is both a name and a description counts as translated once it is stored',async()=>{
+ const f=fixture();
+ f.store.get('products/p1').allergenIds=['a1'];f.store.get('products/p1').description='Gluten';
+ assert.equal((await save(f,{card:{published:true,coverProductId:null,sections:[{id:'a',title:{da:'Pizza'},productIds:['p1']}]}})).translated,true);
+});
+
 test('a run that started before a newer save does not drop entries the newer card uses again',async()=>{
  let f;
  f=fixture({gemini:items=>{

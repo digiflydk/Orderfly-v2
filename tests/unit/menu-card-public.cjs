@@ -68,6 +68,21 @@ test('a guest visit shows automatic English and translates missing texts after t
  assert.equal(failing.calls.gemini,1);
 });
 
+test('a visit that rendered an older card than the stored one does not prune translations',async()=>{
+ const translations={entries:[{da:'Kebab',en:'Kebab EN'}]};
+ const gemini=items=>items.map(item=>({id:item.id,productName:item.productName&&`EN ${item.productName}`,description:''}));
+ // The page rendered revision 1 (e.g. from the cache); the card was saved again as revision 2 meanwhile.
+ const stale=setup({card:storedCard({revision:1}),translations,gemini});
+ await stale.load();
+ stale.docs.set('brands/b1/menuCards/l1',storedCard({revision:2}));
+ await stale.calls.after[0]();
+ assert.ok(stale.docs.get('brands/b1/menuCardTranslations/l1').entries.some(e=>e.da==='Kebab'),'a newer card may use the entry');
+ // When the rendered card is the stored one, texts no longer on it are dropped.
+ const current=setup({card:storedCard({revision:2}),translations,gemini});
+ await current.load();await current.calls.after[0]();
+ assert.ok(!current.docs.get('brands/b1/menuCardTranslations/l1').entries.some(e=>e.da==='Kebab'));
+});
+
 test('an unpublished card is not found without preview, and preview requires the view permission',async()=>{
  await rejects(setup({card:storedCard({published:false})}).load());
  const denied=setup({card:storedCard({published:false})});
