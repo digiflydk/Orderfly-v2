@@ -8,12 +8,9 @@ export type MenuCardProduct = Pick<Product, 'id' | 'brandId' | 'categoryId' | 'p
 
 export type MenuCardImage = { thumb: string; full: string; cutout: boolean };
 export type MenuCardDish = { id: string; name: string; description: string; price: number; image: MenuCardImage | null; vegetarian: boolean; allergens: string[] };
-export type MenuCardPage = { sectionId: string; title: string; compact: boolean; dishes: MenuCardDish[] };
-export type MenuCardSectionSummary = { id: string; title: string; firstPage: number; lastPage: number; image: MenuCardImage | null };
-export type MenuCardView = { language: MenuCardLanguage; cover: MenuCardDish | null; sections: MenuCardSectionSummary[]; pages: MenuCardPage[] };
-
-export const DISHES_PER_PAGE = 5;
-export const COMPACT_DISHES_PER_PAGE = 7;
+/** One scrolling page per category; `compact` when no dish has a description (drinks). */
+export type MenuCardSection = { id: string; title: string; compact: boolean; image: MenuCardImage | null; dishes: MenuCardDish[] };
+export type MenuCardView = { language: MenuCardLanguage; cover: MenuCardDish | null; sections: MenuCardSection[] };
 
 /** Visible on this location's card: same rules as the storefront plus no combo-only components. */
 export function menuCardProductVisible(product: MenuCardProduct, card: Pick<MenuCard, 'brandId' | 'locationId'>): boolean {
@@ -61,18 +58,12 @@ export function buildMenuCardView(
 ): MenuCardView {
   const byId = new Map(products.filter(p => menuCardProductVisible(p, card)).map(p => [p.id, p]));
   const allergens = new Map(allergenList.map(a => [a.id, a]));
-  const pages: MenuCardPage[] = [], sections: MenuCardSectionSummary[] = [];
-  for (const section of card.sections) {
+  const sections = card.sections.flatMap(section => {
     const dishes = section.productIds.flatMap(id => byId.has(id) ? [dish(byId.get(id)!, language, allergens, options.isV2)] : []);
-    if (!dishes.length) continue;
-    const title = (language === 'en' && section.title.en) || section.title.da;
-    const compact = dishes.every(d => !d.description);
-    const size = compact ? COMPACT_DISHES_PER_PAGE : DISHES_PER_PAGE;
-    const firstPage = pages.length + 1;
-    for (let i = 0; i < dishes.length; i += size) pages.push({ sectionId: section.id, title, compact, dishes: dishes.slice(i, i + size) });
+    if (!dishes.length) return [];
     const withImage = dishes.find(d => d.image?.cutout) ?? dishes.find(d => d.image);
-    sections.push({ id: section.id, title, firstPage, lastPage: pages.length, image: withImage?.image ?? null });
-  }
+    return [{ id: section.id, title: (language === 'en' && section.title.en) || section.title.da, compact: dishes.every(d => !d.description), image: withImage?.image ?? null, dishes }];
+  });
   const coverProduct = card.coverProductId ? byId.get(card.coverProductId) : undefined;
-  return { language, cover: coverProduct ? dish(coverProduct, language, allergens, options.isV2) : null, sections, pages };
+  return { language, cover: coverProduct ? dish(coverProduct, language, allergens, options.isV2) : null, sections };
 }

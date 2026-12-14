@@ -36,8 +36,8 @@ test('a published card renders in Danish and English from the cached read',async
  assert.deepEqual(calls.reads,['brands/b1/menuCards/l1']);
  assert.equal(calls.cached,1);
  assert.deepEqual(calls.access,[],'public visits never check a session');
- assert.equal(card.views.da.pages[0].dishes[0].description,'Tomat og mozzarella');
- assert.equal(card.views.en.pages[0].dishes[0].description,'Tomato and mozzarella');
+ assert.equal(card.views.da.sections[0].dishes[0].description,'Tomat og mozzarella');
+ assert.equal(card.views.en.sections[0].dishes[0].description,'Tomato and mozzarella');
  assert.equal(card.views.da.cover.id,'p1');
 });
 
@@ -89,15 +89,16 @@ test('a card without any visible dish is not found',async()=>{
  await rejects(setup({card:storedCard({sections:[{id:'pizza',title:{da:'Pizza'},productIds:['gone']}]})}).load());
 });
 
-test('presentation helpers format prices, page ranges and the page title',()=>{
- const {menuCardPriceLabel,menuCardPageRange,menuCardTitle}=loadTs('src/lib/menu-card/presentation.ts');
+test('presentation helpers format prices, dish counts and the page title',()=>{
+ const {menuCardPriceLabel,menuCardDishCount,menuCardTitle}=loadTs('src/lib/menu-card/presentation.ts');
  assert.equal(menuCardPriceLabel(95,'da'),'95 kr.');
  assert.equal(menuCardPriceLabel(0,'da'),'Inkl.');
  assert.equal(menuCardPriceLabel(0,'en'),'Incl.');
  assert.equal(menuCardPriceLabel(1049.5,'da'),'1.049,5 kr.');
- assert.equal(menuCardPageRange(2,4,'da'),'Side 2–4');
- assert.equal(menuCardPageRange(5,5,'da'),'Side 5');
- assert.equal(menuCardPageRange(2,4,'en'),'Pages 2–4');
+ assert.equal(menuCardDishCount(11,'da'),'11 retter');
+ assert.equal(menuCardDishCount(1,'da'),'1 ret');
+ assert.equal(menuCardDishCount(1,'en'),'1 dish');
+ assert.equal(menuCardDishCount(3,'en'),'3 dishes');
  assert.equal(menuCardTitle('Esmeralda Pizza','Esmeralda Pizza Amager'),'Menukort – Esmeralda Pizza Amager');
  assert.equal(menuCardTitle('Esmeralda','Amager'),'Menukort – Esmeralda Amager');
 });

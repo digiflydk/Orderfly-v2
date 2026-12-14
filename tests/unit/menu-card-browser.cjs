@@ -44,7 +44,7 @@ before(async()=>{
   if(url.pathname==='/favicon.ico'){res.statusCode=204;return res.end();}
   if(url.pathname==='/fonts/inter/inter-latin-wght-normal.woff2'){res.setHeader('Content-Type','font/woff2');return res.end(fs.readFileSync('public'+url.pathname));}
   if(url.pathname!=='/'){res.statusCode=404;return res.end();}
-  res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');
+  res.setHeader('Content-Type','text/html; charset=utf-8');res.end('<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><style>body{margin:0}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true,executablePath:process.env.CART_CHROMIUM_PATH,args:['--no-sandbox','--disable-dev-shm-usage']});
@@ -62,18 +62,24 @@ async function smallTargets(page){
  return page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.offsetParent).map(b=>({name:b.getAttribute('aria-label')||b.textContent.trim().slice(0,30),...b.getBoundingClientRect().toJSON()})).filter(b=>b.width<44||b.height<44));
 }
 
-for(const width of [320,390])test(`cover → categories → page reader → dish sheet at ${width}px`,async t=>{
+const barLabels=page=>page.locator('.mc-bar button').evaluateAll(b=>b.map(e=>e.getAttribute('aria-label')));
+for(const width of [320,390])test(`full-screen cover → categories → one scrolling page per category → dish sheet at ${width}px`,async t=>{
  const page=await open(t,{width});
  assert.equal(await page.getByRole('heading',{level:1}).textContent(),'Menukort');
- assert.equal(await page.getByText('Esmeralda Amager · 5 sider').count(),1);
+ assert.equal(await page.getByText('Esmeralda Amager · 3 kategorier').count(),1);
  assert.equal(await page.locator('.mc-cover-cutout').getAttribute('loading'),null,'the cover image is not lazy');
+ const viewport=page.viewportSize();
+ assert.ok((await page.locator('.mc-cover-cutout').boundingBox()).height>viewport.height*0.4,'the cover dish fills the screen');
+ const openButton=await page.getByRole('button',{name:'Åbn menukortet'}).boundingBox();
+ assert.ok(openButton.y+openButton.height>viewport.height-48,'the open button sits at the bottom');
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight),true,'the cover never scrolls');
  assert.equal(await page.getByText('Your phone is in English.').count(),0);
  assert.equal(await noOverflow(page),true);assert.equal(await orderingControls(page),0);
  await page.screenshot({path:path.join(dir,`cover-${width}.png`)});
 
  await page.getByRole('button',{name:'Åbn menukortet'}).click();
  await page.getByRole('heading',{level:1,name:'Kategorier'}).waitFor();
- assert.deepEqual(await page.locator('.mc-section').evaluateAll(rows=>rows.map(r=>r.innerText.replace(/\s+/g,' ').trim())),['Pizza Side 1–3','Salater Side 4','Drikkevarer Side 5']);
+ assert.deepEqual(await page.locator('.mc-section').evaluateAll(rows=>rows.map(r=>r.innerText.replace(/\s+/g,' ').trim())),['Pizza 11 retter','Salater 1 ret','Drikkevarer 3 retter']);
  assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Kategorier','focus moves to the new screen');
  assert.deepEqual(await smallTargets(page),[]);
  await page.screenshot({path:path.join(dir,`categories-${width}.png`)});
@@ -81,24 +87,32 @@ for(const width of [320,390])test(`cover → categories → page reader → dish
  await page.getByRole('button',{name:/^Pizza/}).click();
  const status=page.locator('.mc-bar-title p');
  await page.getByRole('heading',{level:2,name:'Pizza'}).waitFor();
- assert.equal(await status.textContent(),'Side 1 af 5');
- assert.equal(await page.locator('.mc-dish').count(),5,'at most five dishes per page');
- assert.equal(await page.getByRole('button',{name:'Forrige side'}).isDisabled(),true);
+ assert.equal(await status.textContent(),'1 af 3');
+ assert.deepEqual(await barLabels(page),['Kategorier','Forrige kategori','Næste kategori'],'the categories icon comes first, then back and forward');
+ assert.equal(await page.locator('.mc-dish').count(),11,'all pizzas are on the pizza page');
+ assert.equal(await page.locator('.mc-thumb, .mc-progress, .mc-arrow').count(),0,'no page thumbnails');
+ assert.equal(await page.getByRole('button',{name:'Forrige kategori'}).isDisabled(),true);
  assert.equal(await noOverflow(page),true);assert.equal(await orderingControls(page),0);
  assert.deepEqual(await smallTargets(page),[]);
  assert.equal(await page.locator('.mc-dish img').first().getAttribute('loading'),'lazy');
- assert.match(await page.locator('.mc-dish img').first().getAttribute('src'),/-192\.webp$|thumb/,'pages use the small image');
+ assert.match(await page.locator('.mc-dish img').first().getAttribute('src'),/-192\.webp$|thumb/,'the list uses the small image');
  await page.screenshot({path:path.join(dir,`page-${width}.png`)});
+ await page.mouse.wheel(0,5000);
+ await page.waitForFunction(()=>scrollY>200);
+ assert.equal((await page.locator('.mc-bar').boundingBox()).y,0,'the menu bar stays on top while scrolling');
+ await page.screenshot({path:path.join(dir,`page-scrolled-${width}.png`)});
 
- await page.getByRole('button',{name:'Næste side'}).click();assert.equal(await status.textContent(),'Side 2 af 5');
- const stage=await page.locator('.mc-stage').boundingBox(),y=stage.y+stage.height/2;
+ await page.getByRole('button',{name:'Næste Salater'}).click();
+ await page.getByRole('heading',{level:2,name:'Salater'}).waitFor();
+ assert.equal(await status.textContent(),'2 af 3');
+ assert.equal(await page.evaluate(()=>scrollY),0,'a new category starts at the top');
+ const stage=await page.locator('.mc-paper').boundingBox(),y=stage.y+40;
  const swipe=async(from,to)=>{await page.mouse.move(from,y);await page.mouse.down();await page.mouse.move(to,y,{steps:5});await page.mouse.up();};
- await swipe(stage.x+stage.width*0.8,stage.x+stage.width*0.2);assert.equal(await status.textContent(),'Side 3 af 5','swipe left turns forward');
- await swipe(stage.x+stage.width*0.2,stage.x+stage.width*0.8);assert.equal(await status.textContent(),'Side 2 af 5','swipe right turns back');
+ await swipe(stage.x+stage.width*0.8,stage.x+stage.width*0.2);assert.equal(await status.textContent(),'3 af 3','swipe left goes to the next category');
+ await swipe(stage.x+stage.width*0.2,stage.x+stage.width*0.8);assert.equal(await status.textContent(),'2 af 3','swipe right goes back');
  assert.equal(await page.getByRole('dialog').count(),0,'a swipe never opens a dish');
- await page.keyboard.press('ArrowRight');assert.equal(await status.textContent(),'Side 3 af 5');
- await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');assert.equal(await status.textContent(),'Side 1 af 5');
- assert.equal(await page.locator('.mc-progress > div').evaluate(e=>e.style.width),'20%');
+ await page.keyboard.press('ArrowRight');assert.equal(await status.textContent(),'3 af 3');
+ await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');assert.equal(await status.textContent(),'1 af 3');
 
  const dishButton=page.locator('.mc-dish').first();
  await dishButton.click();
@@ -107,65 +121,71 @@ for(const width of [320,390])test(`cover → categories → page reader → dish
  assert.match(await dialog.locator('img').getAttribute('src'),/pizza-.*\.webp$/);
  assert.equal(await dialog.getByText('95 kr.').count(),1);
  assert.equal(await dialog.getByText('Vegetar',{exact:true}).count(),1);
+ assert.equal(await dialog.getByRole('heading',{name:'Allergener'}).count(),1);
  assert.equal(await dialog.getByText('Gluten',{exact:true}).count(),1);
  assert.deepEqual(await dialog.getByRole('button').allTextContents().then(names=>names.filter(Boolean)),['Tilbage'],'one text action, no ordering');
  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Luk','focus moves into the sheet');
  await page.keyboard.press('Tab');await page.keyboard.press('Tab');
  assert.equal(await page.evaluate(()=>!!document.activeElement?.closest('[role=dialog]')),true,'focus stays in the sheet');
- await page.keyboard.press('ArrowRight');assert.equal(await status.textContent(),'Side 1 af 5','arrows do not turn pages behind the sheet');
+ await page.keyboard.press('ArrowRight');assert.equal(await status.textContent(),'1 af 3','arrows do not change category behind the sheet');
  await page.screenshot({path:path.join(dir,`dish-${width}.png`)});
  await page.keyboard.press('Escape');
  assert.equal(await page.getByRole('dialog').count(),0);
  assert.equal(await dishButton.evaluate(e=>e===document.activeElement),true,'focus returns to the dish');
 
- await page.getByRole('button',{name:'Side 4',exact:true}).click();
+ await page.getByRole('button',{name:'Næste kategori'}).click();
  await page.getByRole('heading',{level:2,name:'Salater'}).waitFor();
  assert.equal(await page.locator('.mc-dish img').count(),0,'a dish without photo shows no image');
  assert.equal(await page.getByText(/Foto mangler/i).count(),0);
  await page.locator('.mc-dish').first().click();
  const salad=page.getByRole('dialog',{name:'Salat uden foto'});await salad.waitFor();
  assert.equal(await salad.locator('img').count(),0);
- assert.equal(await salad.getByText('Allergener er endnu ikke registreret for denne ret. Spørg venligst personalet.').count(),1);
+ assert.equal(await salad.locator('.mc-allergens').count(),0,'no allergen box without allergen information');
+ assert.equal(await salad.getByText(/Allergener/).count(),0);
  await salad.getByRole('button',{name:'Tilbage'}).click();
  await page.keyboard.press('ArrowRight');
  await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
  assert.equal(await page.locator('.mc-compact .mc-dish').count(),3);
  assert.equal(await page.locator('.mc-dish-price').first().textContent(),'Inkl.');
- assert.equal(await page.getByRole('button',{name:'Næste side'}).isDisabled(),true);
+ assert.equal(await page.getByRole('button',{name:'Næste kategori'}).isDisabled(),true);
+ assert.equal(await page.locator('.mc-next-section').count(),0,'the last category has no next button');
  assert.equal(await noOverflow(page),true);
 
  await page.getByRole('button',{name:'Kategorier'}).click();
  assert.equal(await page.locator('.mc-section[data-active]').innerText().then(t=>t.split('\n')[0]),'Drikkevarer');
  await page.getByRole('button',{name:'Tilbage'}).click();
  await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
- await page.getByRole('button',{name:'Luk'}).click();
- await page.getByRole('button',{name:'Åbn menukortet'}).waitFor();
 });
 
-test('the language toggle switches to English and back without leaving the page',async t=>{
+test('the language toggle switches to English and back and keeps the category',async t=>{
  const page=await open(t);
  await page.getByRole('button',{name:'Åbn menukortet'}).click();
- await page.getByRole('button',{name:/^Pizza/}).click();
- await page.getByRole('button',{name:'Næste side'}).click();
+ await page.getByRole('button',{name:/^Salater/}).click();
+ await page.getByRole('button',{name:'Kategorier'}).click();
  await page.getByRole('button',{name:'Skift sprog til engelsk'}).click();
  assert.equal(await page.locator('main').getAttribute('lang'),'en');
- await page.getByRole('heading',{level:2,name:'Pizzas'}).waitFor();
- assert.equal(await page.locator('.mc-bar-title p').textContent(),'Page 2 of 5','the reader stays on the same page');
- await page.getByRole('button',{name:'Previous page'}).click();
+ assert.deepEqual(await page.locator('.mc-section').evaluateAll(rows=>rows.map(r=>r.innerText.replace(/\s+/g,' ').trim())),['Pizzas 11 dishes','Salads 1 dish','Drinks 3 dishes']);
+ await page.getByRole('button',{name:'Back'}).click();
+ await page.getByRole('heading',{level:2,name:'Salads'}).waitFor();
+ assert.equal(await page.locator('.mc-bar-title p').textContent(),'2 of 3','the reader stays in the same category');
+ await page.locator('.mc-dish').first().click();
+ assert.equal(await page.getByRole('dialog',{name:'Salad without photo'}).locator('.mc-allergens').count(),0);
+ await page.getByRole('dialog').getByRole('button',{name:'Back'}).click();
+ await page.getByRole('button',{name:'Previous category'}).click();
  await page.locator('.mc-dish').first().click();
  const dialog=page.getByRole('dialog');
  assert.equal(await dialog.getByText('Tomato sauce and mozzarella.').count(),1);
+ assert.equal(await dialog.getByRole('heading',{name:'Allergens'}).count(),1);
  assert.equal(await dialog.getByText('Gluten (wheat)').count(),1);
  assert.equal(await dialog.getByText('Vegetarian',{exact:true}).count(),1);
  await dialog.getByRole('button',{name:'Back'}).click();
- await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');await page.keyboard.press('ArrowRight');
- await page.locator('.mc-dish').first().click();
- assert.equal(await page.getByRole('dialog').getByText('Allergens have not yet been registered for this dish. Please ask our staff.').count(),1);
- await page.getByRole('dialog').getByRole('button',{name:'Back'}).click();
- await page.keyboard.press('ArrowRight');
+ await page.getByRole('button',{name:'Next Salads'}).click();
+ await page.getByRole('button',{name:'Next Drinks'}).click();
  assert.equal(await page.locator('.mc-dish-price').first().textContent(),'Incl.');
  await page.screenshot({path:path.join(dir,'english-390.png')});
+ await page.getByRole('button',{name:'Categories'}).click();
  await page.getByRole('button',{name:'Change language to Danish'}).click();
+ await page.getByRole('button',{name:'Tilbage'}).click();
  await page.getByRole('heading',{level:2,name:'Drikkevarer'}).waitFor();
 });
 
@@ -190,16 +210,20 @@ test('an English phone gets a suggestion, never an automatic switch; ?lang=en op
  assert.equal(await danishLink.getByText('Your phone is in English.').count(),0,'a language chosen in the link is respected');
 });
 
-test('preview banner, and the page turn animates only without reduced motion',async t=>{
+test('preview banner, and the category change animates only without reduced motion',async t=>{
  const preview=await open(t,{query:'?preview=1'});
  assert.equal(await preview.getByRole('status').textContent(),'Forhåndsvisning – ikke publiceret');
+ await preview.getByRole('button',{name:'Åbn menukortet'}).click();await preview.getByRole('button',{name:/^Pizza/}).click();
+ await preview.mouse.wheel(0,5000);await preview.waitForFunction(()=>scrollY>200);
+ const banner=await preview.getByRole('status').boundingBox(),bar=await preview.locator('.mc-bar').boundingBox();
+ assert.equal(banner.y,0);assert.ok(bar.y>=banner.height-1,'the menu bar stays below the preview banner');
  const reduced=await open(t);
  assert.equal(await reduced.getByRole('status').count(),0);
  await reduced.getByRole('button',{name:'Åbn menukortet'}).click();await reduced.getByRole('button',{name:/^Pizza/}).click();
- await reduced.getByRole('button',{name:'Næste side'}).click();
+ await reduced.getByRole('button',{name:'Næste kategori'}).click();
  assert.equal(await reduced.locator('.mc-paper').evaluate(e=>getComputedStyle(e).animationName),'none');
  const motion=await open(t,{reducedMotion:'no-preference'});
  await motion.getByRole('button',{name:'Åbn menukortet'}).click();await motion.getByRole('button',{name:/^Pizza/}).click();
- await motion.getByRole('button',{name:'Næste side'}).click();
+ await motion.getByRole('button',{name:'Næste kategori'}).click();
  assert.equal(await motion.locator('.mc-paper').evaluate(e=>getComputedStyle(e).animationName),'mc-turn-next');
 });

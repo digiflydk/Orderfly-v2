@@ -6,6 +6,8 @@ Prototype af gæsteoplevelsen (Esmeralda Amager, rigtige retter, dansk/engelsk/t
 
 ## Formål
 
+> Ændret i release 1.8.0 efter ejerens ønske: kortet føles som en app med fuldskærms-forside, én scrollende side pr. kategori (ingen 5-retters sider, ingen sideminiaturer) og en fast menulinje. Den gældende beskrivelse står i [offentlig-side.md](offentlig-side.md).
+
 Gæsten scanner en QR-kode på bordet og får restaurantens menukort på mobilen. Kortet er bygget som et blad (iPaper-agtigt), som man kan bladre i, og det kan vises på dansk og engelsk. Retter, billeder og priser hentes fra produktkataloget i Orderfly, så kortet altid er opdateret. Første version er kun til at læse i; der kan ikke bestilles fra kortet.
 
 ## Del A – Beslutninger (ejeren, 2026-12-13/14)

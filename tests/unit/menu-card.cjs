@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {menuCardInputSchema,productTranslationSchema,menuCardProductIds}=loadTs('src/lib/menu-card/schema.ts');
-const {buildMenuCardView,menuCardPrice,menuCardProductVisible,DISHES_PER_PAGE,COMPACT_DISHES_PER_PAGE}=loadTs('src/lib/menu-card/pages.ts');
+const {buildMenuCardView,menuCardPrice,menuCardProductVisible}=loadTs('src/lib/menu-card/pages.ts');
 const {RESERVED_LOCATION_SLUGS,locationSlugError}=loadTs('src/lib/brand-subdomain.ts');
 
 const brand='b1', loc='l1';
@@ -27,17 +27,15 @@ test('only active, own-brand, own-location, non-test, non-combo products are vis
 
 test('hidden or deleted products are skipped and empty sections disappear',()=>{
  const view=buildMenuCardView(card([section('a',['p1','gone','p2']),section('b',['p3'])]),[product('p1'),product('p2'),product('p3',{isActive:false})],[], 'da',{isV2:false});
- assert.deepEqual(view.pages.map(p=>p.dishes.map(d=>d.id)),[['p1','p2']]);
- assert.deepEqual(view.sections.map(s=>[s.id,s.firstPage,s.lastPage]),[['a',1,1]]);
+ assert.deepEqual(view.sections.map(s=>[s.id,s.dishes.map(d=>d.id)]),[['a',['p1','p2']]]);
 });
 
-test('sections paginate with page ranges; description-less sections are compact',()=>{
+test('every category is one page with all its dishes in card order; description-less categories are compact',()=>{
  const pizzas=Array.from({length:12},(_,i)=>product(`p${i}`));
  const drinks=Array.from({length:8},(_,i)=>product(`d${i}`,{description:'  '}));
  const view=buildMenuCardView(card([section('pizza',pizzas.map(p=>p.id)),section('soda',drinks.map(p=>p.id))]),[...pizzas,...drinks],[],'da',{isV2:false});
- assert.equal(DISHES_PER_PAGE,5);assert.equal(COMPACT_DISHES_PER_PAGE,7);
- assert.deepEqual(view.pages.map(p=>[p.sectionId,p.dishes.length,p.compact]),[['pizza',5,false],['pizza',5,false],['pizza',2,false],['soda',7,true],['soda',1,true]]);
- assert.deepEqual(view.sections.map(s=>[s.id,s.firstPage,s.lastPage]),[['pizza',1,3],['soda',4,5]]);
+ assert.deepEqual(view.sections.map(s=>[s.id,s.dishes.length,s.compact]),[['pizza',12,false],['soda',8,true]]);
+ assert.deepEqual(view.sections[0].dishes.map(d=>d.id),pizzas.map(p=>p.id));
 });
 
 test('English uses approved translations and falls back to Danish per field',()=>{
@@ -45,22 +43,22 @@ test('English uses approved translations and falls back to Danish per field',()=
  const allergens=[{id:'g',allergenName:'Gluten',isActive:true,translations:{en:{allergenName:'Gluten (wheat)'}}},{id:'m',allergenName:'Mælk',isActive:true},{id:'x',allergenName:'Gammel',isActive:false}];
  const c=card([section('s',['p1'],{da:'Sandwich',en:'Sandwiches'})]);
  const en=buildMenuCardView(c,[{...p1,allergenIds:['g','m','x','missing']}],allergens,'en',{isV2:false});
- const d=en.pages[0].dishes[0];
- assert.equal(en.pages[0].title,'Sandwiches');
+ const d=en.sections[0].dishes[0];
+ assert.equal(en.sections[0].title,'Sandwiches');
  assert.equal(d.name,'House sandwich (V)');
  assert.equal(d.description,'Beskrivelse p1','missing English description falls back to Danish');
  assert.deepEqual(d.allergens,['Gluten (wheat)','Mælk']);
  assert.equal(d.vegetarian,true);
  const da=buildMenuCardView(c,[p1],allergens,'da',{isV2:false});
- assert.equal(da.pages[0].title,'Sandwich');assert.equal(da.pages[0].dishes[0].name,'Husets sandwich (V)');
+ assert.equal(da.sections[0].title,'Sandwich');assert.equal(da.sections[0].dishes[0].name,'Husets sandwich (V)');
 });
 
 test('dishes without a photo are shown without an image; cover must be visible',()=>{
  const view=buildMenuCardView(card([section('s',['p1','p2'])],{coverProductId:'p2'}),[product('p1'),product('p2',{imageUrl:'https://img/x.jpg'})],[],'da',{isV2:false});
- assert.equal(view.pages[0].dishes[0].image,null);
- assert.deepEqual(view.pages[0].dishes[1].image,{thumb:'https://img/x.jpg',full:'https://img/x.jpg',cutout:false});
+ assert.equal(view.sections[0].dishes[0].image,null);
+ assert.deepEqual(view.sections[0].dishes[1].image,{thumb:'https://img/x.jpg',full:'https://img/x.jpg',cutout:false});
  assert.equal(view.cover.id,'p2');
- assert.deepEqual(view.sections[0].image,view.pages[0].dishes[1].image);
+ assert.deepEqual(view.sections[0].image,view.sections[0].dishes[1].image);
  assert.equal(buildMenuCardView(card([],{coverProductId:'p9'}),[product('p9',{isActive:false})],[],'da',{isV2:false}).cover,null);
 });
 
@@ -68,9 +66,9 @@ test('Esmeralda cutouts are used only through the source-aware helper',()=>{
  const pizzas=require('../fixtures/esmeralda-pizza-images.json');
  const p={...pizzas[0],isActive:true,locationIds:[]};
  const c={...card([section('pizza',[p.id])]),brandId:p.brandId};
- const v2=buildMenuCardView(c,[p],[],'da',{isV2:true}).pages[0].dishes[0].image;
+ const v2=buildMenuCardView(c,[p],[],'da',{isV2:true}).sections[0].dishes[0].image;
  assert.equal(v2.cutout,true);assert.match(v2.full,/^\/images\/esmeralda-v2\/menu\/pizza-.*\.webp$/);assert.match(v2.thumb,/-192\.webp$/);
- assert.equal(buildMenuCardView(c,[p],[],'da',{isV2:false}).pages[0].dishes[0].image.cutout,false);
+ assert.equal(buildMenuCardView(c,[p],[],'da',{isV2:false}).sections[0].dishes[0].image.cutout,false);
 });
 
 test('card input is strict, bounded and rejects duplicates',()=>{

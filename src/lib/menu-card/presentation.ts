@@ -2,8 +2,8 @@ import type { MenuCardLanguage } from './schema';
 
 /** Guest-facing texts of the QR menu card. Product, section and allergen texts come from the card view. */
 export const menuCardCopy = {
-  da: { menu: 'Menukort', pages: 'sider', open: 'Åbn menukortet', hint: 'Bladr som i et rigtigt menukort', contents: 'Kategorier', pick: 'Vælg en kategori, eller swipe dig frit gennem kortet.', close: 'Luk', back: 'Tilbage', page: 'Side', pageRange: 'Side', pageNav: 'Sider', of: 'af', tap: 'Tryk på en ret for billede og detaljer', prev: 'Forrige side', next: 'Næste side', allergens: 'Allergener', noAllergens: 'Allergener er endnu ikke registreret for denne ret. Spørg venligst personalet.', vegetarian: 'Vegetar', language: 'Skift sprog til engelsk', included: 'Inkl.' },
-  en: { menu: 'Menu', pages: 'pages', open: 'Open the menu', hint: 'Flip through it like a real menu', contents: 'Categories', pick: 'Pick a category, or swipe freely through the menu.', close: 'Close', back: 'Back', page: 'Page', pageRange: 'Pages', pageNav: 'Pages', of: 'of', tap: 'Tap a dish for photo and details', prev: 'Previous page', next: 'Next page', allergens: 'Allergens', noAllergens: 'Allergens have not yet been registered for this dish. Please ask our staff.', vegetarian: 'Vegetarian', language: 'Change language to Danish', included: 'Incl.' },
+  da: { menu: 'Menukort', categories: 'kategorier', open: 'Åbn menukortet', contents: 'Kategorier', pick: 'Vælg en kategori, eller swipe dig videre til den næste.', close: 'Luk', back: 'Tilbage', of: 'af', dish: 'ret', dishes: 'retter', tap: 'Tryk på en ret for billede og detaljer', prev: 'Forrige kategori', next: 'Næste kategori', nextUp: 'Næste', allergens: 'Allergener', vegetarian: 'Vegetar', language: 'Skift sprog til engelsk', included: 'Inkl.' },
+  en: { menu: 'Menu', categories: 'categories', open: 'Open the menu', contents: 'Categories', pick: 'Pick a category, or swipe on to the next one.', close: 'Close', back: 'Back', of: 'of', dish: 'dish', dishes: 'dishes', tap: 'Tap a dish for photo and details', prev: 'Previous category', next: 'Next category', nextUp: 'Next', allergens: 'Allergens', vegetarian: 'Vegetarian', language: 'Change language to Danish', included: 'Incl.' },
 } satisfies Record<MenuCardLanguage, Record<string, string>>;
 
 /** Shown in Danish only, when the phone prefers English and no language was chosen in the link. */
@@ -16,10 +16,10 @@ export function menuCardPriceLabel(price: number, language: MenuCardLanguage): s
   return `${new Intl.NumberFormat(language === 'en' ? 'en-GB' : 'da-DK', { maximumFractionDigits: 2 }).format(price)} kr.`;
 }
 
-/** "Side 5" or "Side 2–4". */
-export function menuCardPageRange(firstPage: number, lastPage: number, language: MenuCardLanguage): string {
+/** "1 ret" or "11 retter". */
+export function menuCardDishCount(count: number, language: MenuCardLanguage): string {
   const copy = menuCardCopy[language];
-  return firstPage === lastPage ? `${copy.page} ${firstPage}` : `${copy.pageRange} ${firstPage}–${lastPage}`;
+  return `${count} ${count === 1 ? copy.dish : copy.dishes}`;
 }
 
 /** "Menukort – Esmeralda Pizza Amager", without repeating a brand name the location name already holds. */
