@@ -16,6 +16,7 @@ import { getPublicCookieTexts } from '@/lib/server/public-cookie-texts';
 import { STOREFRONT_COOKIE_LANGUAGE } from '@/lib/cookie-texts';
 import { shouldShowCookieBanner } from '@/lib/cookie-banner-state';
 import { storefrontInstallMetadata, storefrontInstallHostAllowed } from '@/lib/storefront-home-screen';
+import { storefrontV2Enabled } from '@/lib/esmeralda-v2-host';
 
 export async function generateMetadata({ params }: { params: Promise<{ brandSlug: string }> }): Promise<Metadata> {
   const { brandSlug } = await resolveParams(params);
@@ -62,8 +63,7 @@ export default async function BrandLayout({
     );
   }
 
-  // The approved V2 presentation is now Esmeralda's standard storefront.
-  const v2 = brand.slug === 'esmeralda';
+  const v2 = storefrontV2Enabled(brand);
   const cookieBanner = v2 ? await (async () => {
     const [texts, jar] = await Promise.all([getPublicCookieTexts(brand.id, STOREFRONT_COOKIE_LANGUAGE), cookies()]);
     return { texts, show: shouldShowCookieBanner(jar.get('orderfly_cookie_consent')?.value, texts.consent_version) };
