@@ -167,13 +167,23 @@ test('an inactive location cannot be read or saved',async()=>{
 test('saving stores ownership and audit fields and detects a concurrent save',async()=>{
  const f=fixture();
  assert.equal((await save(f)).revision,1);
- assert.deepEqual(f.store.get('brands/b1/menuCards/l1'),{published:true,coverProductId:null,coverComboId:null,sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['p1'],comboIds:[]}],brandId:'b1',locationId:'l1',revision:1,updatedAt:'SERVER_TIME',updatedBy:'actor-1'});
+ assert.deepEqual(f.store.get('brands/b1/menuCards/l1'),{published:true,showImages:true,coverProductId:null,coverComboId:null,sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['p1'],comboIds:[]}],brandId:'b1',locationId:'l1',revision:1,updatedAt:'SERVER_TIME',updatedBy:'actor-1'});
  const stale=save(f,{card:card(['p2'])});
  await assert.rejects(stale,error=>error.code==='conflict'&&error.status===409&&/ændret af en anden/.test(error.message));
  assert.deepEqual(f.store.get('brands/b1/menuCards/l1').sections[0].productIds,['p1']);
  assert.equal((await save(f,{revision:1,card:card(['p2'])})).revision,2);
  const editor=await f.admin.readMenuCardEditor({brandId:'b1',locationId:'l1'});
  assert.equal(editor.card.revision,2);assert.deepEqual(editor.card.sections[0].productIds,['p2']);
+});
+
+test('the photo setting is saved and read back; a value that is not true or false is rejected without a write',async()=>{
+ const f=fixture();
+ assert.equal((await save(f,{card:card(['p1'],{showImages:false})})).showImages,false);
+ assert.equal(f.store.get('brands/b1/menuCards/l1').showImages,false);
+ assert.equal((await f.admin.readMenuCardEditor({brandId:'b1',locationId:'l1'})).card.showImages,false);
+ const writes=f.writes.length;
+ await assert.rejects(save(f,{revision:1,card:card(['p1'],{showImages:'off'})}),error=>error.code==='invalid_input');
+ assert.equal(f.writes.length,writes);
 });
 
 test('saving never translates: no AI call, and the stored English is left as Work released it',async()=>{

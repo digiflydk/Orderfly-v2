@@ -18,9 +18,9 @@ type Notice = { error: boolean; text: string } | null;
 type Item = MenuCardEditorProduct | MenuCardEditorCombo;
 type ItemKey = 'productIds' | 'comboIds';
 
-const EMPTY_CARD: MenuCardInput = { published: false, coverProductId: null, coverComboId: null, sections: [] };
+const EMPTY_CARD: MenuCardInput = { published: false, showImages: true, coverProductId: null, coverComboId: null, sections: [] };
 const newSectionId = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const cardOf = (card: MenuCardInput | null): MenuCardInput | null => card && { published: card.published, coverProductId: card.coverProductId, coverComboId: card.coverComboId, sections: card.sections };
+const cardOf = (card: MenuCardInput | null): MenuCardInput | null => card && { published: card.published, showImages: card.showImages, coverProductId: card.coverProductId, coverComboId: card.coverComboId, sections: card.sections };
 const isProduct = (item: Item): item is MenuCardEditorProduct => 'menuCardPrice' in item;
 /** Cover choice as one select value: a dish (`p:`) or a menu (`c:`). */
 const coverValue = (card: MenuCardInput) => card.coverProductId ? `p:${card.coverProductId}` : card.coverComboId ? `c:${card.coverComboId}` : '';
@@ -30,9 +30,10 @@ const move = <T,>(list: T[], index: number, by: -1 | 1) => {
   [next[index], next[target]] = [next[target], next[index]];
   return next;
 };
-function missing(item: Item) {
+/** What a dish or menu lacks on this card; a photo only counts when the card shows photos. */
+function missing(item: Item, showImages: boolean) {
   return [
-    ...(!item.imageUrl ? ['billede'] : []),
+    ...(showImages && !item.imageUrl ? ['billede'] : []),
     ...(isProduct(item) && item.menuCardPrice < item.price ? ['menukort-pris under afhentningspris'] : []),
   ];
 }
@@ -122,7 +123,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
     finally { setBusy(false); }
   };
   const qrHref = editor.publicUrl && `/superadmin/qr-codes?${new URLSearchParams({ brandId: editor.brandId, locationId: editor.locationId, destination: editor.publicUrl, name: `QR-menukort ${editor.locationName}` })}`;
-  const gaps = [...cardProducts, ...cardCombos].map(item => ({ item, missing: missing(item) })).filter(row => row.missing.length);
+  const gaps = [...cardProducts, ...cardCombos].map(item => ({ item, missing: missing(item, draft?.showImages ?? true) })).filter(row => row.missing.length);
   const pickerResults = picker ? [...catalog[picker.key].values()].filter(item => item.visible && !onCard[picker.key].has(item.id) && item.name.toLocaleLowerCase('da').includes(picker.search.trim().toLocaleLowerCase('da'))).slice(0, 12) : [];
   const limit = { productIds: MENU_CARD_LIMITS.productsPerSection, comboIds: MENU_CARD_LIMITS.combosPerSection };
   const noun = { productIds: { one: 'ret', many: 'retter', unknown: 'Ukendt ret' }, comboIds: { one: 'menu', many: 'menuer', unknown: 'Ukendt menu' } };
@@ -157,6 +158,13 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
           <Switch checked={draft.published} disabled={!canEdit} aria-label="Publicér menukortet" onCheckedChange={published => setDraft({ ...draft, published })} />
           {draft.published ? 'Publiceret' : 'Skjult for gæster'}
         </label>
+        <span className="grid gap-1 text-sm">
+          <label className="flex items-center gap-2 font-medium">
+            <Switch checked={draft.showImages} disabled={!canEdit} aria-label="Vis billeder af retterne" aria-describedby="menu-card-images-hint" onCheckedChange={showImages => setDraft({ ...draft, showImages })} />
+            Vis billeder af retterne
+          </label>
+          <span id="menu-card-images-hint" className="text-muted-foreground">Slå fra for et klassisk menukort uden billeder. Forsidebilledet vises stadig.</span>
+        </span>
         <AdminSelectField label="Forsidebillede" value={coverValue(draft)} disabled={!canEdit} onChange={event => {
           const [kind, id] = event.target.value.split(':');
           setDraft({ ...draft, coverProductId: kind === 'p' ? id : null, coverComboId: kind === 'c' ? id : null });
@@ -219,7 +227,7 @@ export function MenuCardEditorPage({ initial }: { initial: MenuCardEditor }) {
       <section aria-labelledby="menu-card-gaps" className="space-y-3 rounded-lg border bg-white p-4">
         <h2 id="menu-card-gaps" className="text-lg font-semibold">Mangler</h2>
         {gaps.length ? <ul className="space-y-1 text-sm">{gaps.map(({ item, missing }) => <li key={item.id}><span className="font-medium">{item.name}</span>: {missing.join(', ')}</li>)}</ul>
-          : <p className="text-sm text-muted-foreground">Alle retter og menuer på kortet har billede og en gyldig pris.</p>}
+          : <p className="text-sm text-muted-foreground">Alle retter og menuer på kortet har {draft.showImages ? 'billede og ' : ''}en gyldig pris.</p>}
       </section>
     </>}
   </div>;

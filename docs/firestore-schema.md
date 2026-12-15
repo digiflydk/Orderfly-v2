@@ -74,6 +74,7 @@ One document per location, ID `{locationId}` (`menuCardPath` in `src/lib/menu-ca
 |---|---|---|---|
 | `brandId`, `locationId` | string | ✅ | Match the path; the location is an active location of the brand when saved |
 | `published` | boolean | ✅ | Unpublished = the public page is 404 (except the admin preview) |
+| `showImages` | boolean | | Shows dish photos on the guest card (dishes, menus, categories, dish sheet); `false` = a classic card without photos, the cover keeps its photo. Absent on cards saved before the setting existed (= true) |
 | `coverProductId` | string \| null | ✅ | Dish on the cover |
 | `coverComboId` | string \| null | | Menu (`comboMenus`) on the cover instead of a dish; at most one of the two is set. Absent on cards saved before 1.11.0 (= null) |
 | `sections` | `{id, title: {da, en?}, productIds[], comboIds[]}`[] | ✅ | At most 30 sections of 60 products and 30 menus; a product and a menu appear once on the card. Every product ID was a product of the brand sold at the location when saved; every `comboIds` entry was a `comboMenus` document of the brand whose `locationIds` contains the location. `comboIds` is absent on cards saved before 1.11.0 (= none) |

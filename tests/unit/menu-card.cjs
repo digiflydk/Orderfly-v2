@@ -93,6 +93,19 @@ test('dishes without a photo are shown without an image; cover must be visible',
  assert.equal(buildMenuCardView(card([],{coverProductId:'p9'}),[product('p9',{isActive:false})],[],'da',{isV2:false}).cover,null);
 });
 
+test('a card without photos shows no dish, menu or category image but keeps its cover photo',()=>{
+ const photo='https://img/x.jpg', combo={id:'m',brandId:brand,locationIds:[loc],comboName:'Menu',isActive:true,pickupPrice:99,imageUrl:photo,productGroups:[{groupName:'Ret',productIds:['p1']}]};
+ const c=card([section('s',['p1','p2'],{da:'s'},['m'])],{coverProductId:'p2',showImages:false});
+ const view=buildMenuCardView(c,[product('p1',{imageUrl:photo}),product('p2',{imageUrl:photo})],[],'da',{isV2:false,combos:[combo]});
+ assert.equal(view.images,false);
+ assert.deepEqual(view.sections[0].dishes.map(d=>[d.id,d.image]),[['p1',null],['p2',null],['combo:m',null]]);
+ assert.equal(view.sections[0].image,null);
+ assert.equal(view.cover.image.full,photo,'the cover keeps its photo');
+ const shown=buildMenuCardView({...c,showImages:true},[product('p1',{imageUrl:photo}),product('p2')],[],'da',{isV2:false,combos:[combo]});
+ assert.equal(shown.images,true);assert.equal(shown.sections[0].dishes[0].image.full,photo);assert.equal(shown.sections[0].dishes[2].image.full,photo);
+ assert.equal(buildMenuCardView(card([section('s',['p1'])]),[product('p1',{imageUrl:photo})],[],'da',{isV2:false}).images,true,'a card without the setting shows photos');
+});
+
 test('Esmeralda cutouts are used only through the source-aware helper',()=>{
  const pizzas=require('../fixtures/esmeralda-pizza-images.json');
  const p={...pizzas[0],isActive:true,locationIds:[]};
@@ -108,6 +121,8 @@ test('card input is strict, bounded and rejects duplicates',()=>{
  assert.deepEqual(menuCardProductIds({...ok,coverProductId:'c'}).sort(),['a','b','c']);
  const parsed=menuCardInputSchema.parse(ok);
  assert.deepEqual([parsed.coverComboId,parsed.sections[0].comboIds],[null,[]],'cards saved before menus existed parse with no menus');
+ assert.equal(parsed.showImages,true,'cards saved before the photo setting show photos');
+ assert.equal(menuCardInputSchema.parse({...ok,showImages:false}).showImages,false);
  assert.deepEqual(menuCardComboIds({coverComboId:'c',sections:[{comboIds:['a','b']},{comboIds:['c']}]}).sort(),['a','b','c']);
  for(const bad of [
   {...ok,extra:1},
@@ -120,6 +135,7 @@ test('card input is strict, bounded and rejects duplicates',()=>{
   {...ok,sections:[{...ok.sections[0],comboIds:Array.from({length:31},(_,i)=>`m${i}`)}]},
   {...ok,sections:[{...ok.sections[0],comboIds:['m','m']}]},
   {...ok,coverProductId:'a',coverComboId:'m'},
+  {...ok,showImages:'no'},
  ]) assert.equal(menuCardInputSchema.safeParse(bad).success,false,JSON.stringify(bad).slice(0,80));
  assert.equal(productTranslationSchema.safeParse({productName:'',description:''}).success,true);
  assert.equal(productTranslationSchema.safeParse({productName:'x'.repeat(121),description:''}).success,false);
