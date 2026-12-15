@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.14.0 | 2026-12-15 | #961 | A QR menu card link shared on WhatsApp, Messenger or by text message now shows a large photo (the card's cover picture, otherwise its first dish photo) with the card's title and description. |
 | 1.13.0 | 2026-12-15 | QR-menukort, CI | Staff can turn dish photos on or off per QR menu card ("Vis billeder af retterne") to try a classic text menu; the cover photo stays. The new categories "Menu´er & tilbud" and "Juice og øl (Alkoholfri)" are in English on the English card. Before each release Orderfly now runs every test by default and a smaller set only for low-risk changes (documentation, menu card, games, websites), and four test files that were never run are now part of the run. |
 | 1.12.0 | 2026-12-14 | QR-menukort | A dish or drink can be marked "Kun i restauranten" so it is shown on the QR menu card but never sold in the webshop, and Esmeralda Amager's menu card gets the 63 dishes and drinks from the till that were missing (pizzas, pastas, starters, steaks, sides, desserts and gelato, coffee and tea, mocktails, Italian sodas, juice and beer) plus Cheese burger, three Galvanina sodas and the 1.5 l bottles, all at till prices and in English on the English card. |
 | 1.11.2 | 2026-12-14 | Campaign menus | The photos of the new lunch menus and the pizza & pasta menu now show in the webshop and on the QR menu card; they were missing from the published site. |
