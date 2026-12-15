@@ -25,11 +25,13 @@ export function menuCardDishCount(count: number, language: MenuCardLanguage): st
 }
 
 /**
- * Link preview of a shared card (WhatsApp, Messenger, SMS): title, text and a large photo. Only an https
- * address a messenger can fetch is used; without one the preview is text only.
+ * Link preview of a shared card (WhatsApp, Messenger, SMS): title, text and a large photo, the first candidate a
+ * messenger can fetch: an https address, or a site path (Esmeralda's own photos) on the card's host. Inline data
+ * images are skipped; without a usable photo the preview is text only.
  */
-export function menuCardShareMetadata(title: string, description: string, url: string, siteName: string, image: string | undefined): Pick<Metadata, 'openGraph' | 'twitter'> {
-  const photo = image && /^https:\/\//.test(image) ? image : undefined;
+export function menuCardShareMetadata(title: string, description: string, url: string, siteName: string, images: (string | undefined)[]): Pick<Metadata, 'openGraph' | 'twitter'> {
+  const origin = new URL(url).origin;
+  const photo = images.map(image => /^https:\/\//.test(image ?? '') ? image : /^\/[^/]/.test(image ?? '') ? origin + image : undefined).find(Boolean);
   return {
     openGraph: { type: 'website', locale: 'da_DK', siteName, title, description, url, ...(photo ? { images: [{ url: photo }] } : {}) },
     twitter: { card: photo ? 'summary_large_image' : 'summary', title, description, ...(photo ? { images: [photo] } : {}) },

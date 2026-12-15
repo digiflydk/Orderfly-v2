@@ -214,14 +214,17 @@ test('presentation helpers format prices, dish counts and the page title',()=>{
  assert.equal(menuCardTitle('Esmeralda','Amager'),'Menukort – Esmeralda Amager');
 });
 
-test('a shared card link previews with a large photo; without an https photo the preview is text only',()=>{
+test('a shared card link previews with the first usable photo; without one the preview is text only',()=>{
  const {menuCardShareMetadata}=loadTs('src/lib/menu-card/presentation.ts');
  const url='https://esmeralda.orderfly.dk/menukort/amager';
- const m=menuCardShareMetadata('Menukort – Esmeralda Pizza Amager','Se menukortet',url,'Esmeralda Pizza','https://img/pizza.jpg');
+ const m=menuCardShareMetadata('Menukort – Esmeralda Pizza Amager','Se menukortet',url,'Esmeralda Pizza',[undefined,'https://img/pizza.jpg','/x.webp']);
  assert.deepEqual(m.openGraph,{type:'website',locale:'da_DK',siteName:'Esmeralda Pizza',title:'Menukort – Esmeralda Pizza Amager',description:'Se menukortet',url,images:[{url:'https://img/pizza.jpg'}]});
  assert.deepEqual(m.twitter,{card:'summary_large_image',title:'Menukort – Esmeralda Pizza Amager',description:'Se menukortet',images:['https://img/pizza.jpg']});
- for(const image of [undefined,'data:image/png;base64,AA','/local.jpg','http://img/x.jpg']){
-  const x=menuCardShareMetadata('T','D',url,'S',image);assert.equal(x.openGraph.images,undefined);assert.equal(x.twitter.card,'summary');assert.equal(x.twitter.images,undefined);
+ // Esmeralda's own photos are site paths: they resolve on the card's host, after skipping unusable candidates.
+ const own=menuCardShareMetadata('T','D',url,'S',['data:image/png;base64,AA','//evil/x.jpg','/images/esmeralda-v2/menu/pizza-1.webp']);
+ assert.deepEqual(own.openGraph.images,[{url:'https://esmeralda.orderfly.dk/images/esmeralda-v2/menu/pizza-1.webp'}]);
+ for(const images of [[],[undefined],['data:image/png;base64,AA','http://img/x.jpg','//evil/x.jpg']]){
+  const x=menuCardShareMetadata('T','D',url,'S',images);assert.equal(x.openGraph.images,undefined);assert.equal(x.twitter.card,'summary');assert.equal(x.twitter.images,undefined);
  }
 });
 

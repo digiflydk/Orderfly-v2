@@ -23,9 +23,9 @@ export async function generateMetadata({ params, searchParams }: AsyncPageProps<
   // Previews and invalid slugs get no link preview; a shared card shows its cover, else its first dish photo.
   if (preview || !meta.description) return meta;
   const { views } = await loadCard(brandSlug, locationSlug, false);
-  const image = views.da.cover?.image ?? views.da.sections.flatMap(section => section.dishes).find(dish => dish.image)?.image;
+  const images = [views.da.cover, ...views.da.sections.flatMap(section => section.dishes)].map(dish => dish?.image?.full);
   const url = brandSubdomainUrl(brand.slug) + storefrontPath(brand.slug, true, MENU_CARD_ROUTE, location.slug);
-  return { ...meta, ...menuCardShareMetadata(String(meta.title), meta.description, url, brand.name.trim(), image?.full) };
+  return { ...meta, ...menuCardShareMetadata(String(meta.title), meta.description, url, brand.name.trim(), images) };
 }
 
 export default async function MenuCardPage({ params, searchParams }: AsyncPageProps<Params>) {
