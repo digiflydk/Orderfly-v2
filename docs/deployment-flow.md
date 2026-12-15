@@ -20,7 +20,7 @@ Work branches from `main`, opens pull requests into `main`, runs the tests itsel
 
 1. PM defines the product need, defect or priority; PO creates the issue.
 2. Work implements on a branch from current `main`, adds tests and updates documentation, and opens a PR into `main`.
-3. Work runs `npm run ci` on the exact head commit (every former CI test step, including the build) and posts the summary on the PR.
+3. Work runs `npm run ci -- --base <main SHA>` on the exact head commit (the risk-selected CI steps plus the fixed core, or every step for shared runtime, release infrastructure, database and unknown changes; see [Risk-based test selection](development-workflow.md#risk-based-test-selection)) and posts the summary on the PR.
 4. Independent code review passes (Codex, or a Claude review agent when Codex is unavailable).
 5. Work merges under the automatic merge rule.
 6. Deployment is automatic: Firebase App Hosting deploys `main`, and the Firestore workflows deploy merged rules, indexes and migrations (below).
@@ -116,7 +116,7 @@ A Work-managed development issue is not Done until all applicable items are true
 
 - implementation completed
 - relevant automated tests added or updated
-- `npm run ci` green on the merged head
+- `npm run ci` green on the merged head (`PASSED` or `PASSED (risk-selected)`)
 - independent code review green
 - documentation updated
 - the automatic merge rule in AGENTS.md met (or explicit PO/PM acceptance)
