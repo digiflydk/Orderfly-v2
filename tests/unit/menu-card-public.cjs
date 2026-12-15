@@ -214,6 +214,17 @@ test('presentation helpers format prices, dish counts and the page title',()=>{
  assert.equal(menuCardTitle('Esmeralda','Amager'),'Menukort – Esmeralda Amager');
 });
 
+test('a shared card link previews with a large photo; without an https photo the preview is text only',()=>{
+ const {menuCardShareMetadata}=loadTs('src/lib/menu-card/presentation.ts');
+ const url='https://esmeralda.orderfly.dk/menukort/amager';
+ const m=menuCardShareMetadata('Menukort – Esmeralda Pizza Amager','Se menukortet',url,'Esmeralda Pizza','https://img/pizza.jpg');
+ assert.deepEqual(m.openGraph,{type:'website',locale:'da_DK',siteName:'Esmeralda Pizza',title:'Menukort – Esmeralda Pizza Amager',description:'Se menukortet',url,images:[{url:'https://img/pizza.jpg'}]});
+ assert.deepEqual(m.twitter,{card:'summary_large_image',title:'Menukort – Esmeralda Pizza Amager',description:'Se menukortet',images:['https://img/pizza.jpg']});
+ for(const image of [undefined,'data:image/png;base64,AA','/local.jpg','http://img/x.jpg']){
+  const x=menuCardShareMetadata('T','D',url,'S',image);assert.equal(x.openGraph.images,undefined);assert.equal(x.twitter.card,'summary');assert.equal(x.twitter.images,undefined);
+ }
+});
+
 test('subdomain middleware rewrites /menukort/{location} to the brand route',()=>{
  const {brandSubdomainRewrite,storefrontPath}=loadTs('src/lib/brand-subdomain.ts');
  assert.equal(brandSubdomainRewrite('/menukort/amager','esmeralda'),'/esmeralda/menukort/amager');
