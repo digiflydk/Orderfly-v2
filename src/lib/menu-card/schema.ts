@@ -17,9 +17,11 @@ const title = z.object({
  * Editable part of a menu card. Stored at brands/{brandId}/menuCards/{locationId}; one card per location.
  * A section lists dishes (`productIds`) and menus (`comboIds`, Combo Deals in comboMenus); the cover is one
  * dish or one menu. `comboIds` and `coverComboId` default to empty, so cards saved before 1.11.0 still parse.
+ * `showImages` (default true, so older cards keep their photos) hides the dish photos on the guest card; the cover keeps its own.
  */
 export const menuCardInputSchema = z.object({
   published: z.boolean(),
+  showImages: z.boolean().default(true),
   coverProductId: menuCardId.nullable(),
   coverComboId: menuCardId.nullable().default(null),
   sections: z.array(z.object({
@@ -49,7 +51,7 @@ export type MenuCardInput = z.infer<typeof menuCardInputSchema>;
 
 /** The editable fields of a stored card document, validated (other stored fields are ignored). */
 export function parseStoredMenuCard(data: Record<string, unknown>) {
-  return menuCardInputSchema.safeParse({ published: data.published, coverProductId: data.coverProductId, coverComboId: data.coverComboId, sections: data.sections });
+  return menuCardInputSchema.safeParse({ published: data.published, showImages: data.showImages, coverProductId: data.coverProductId, coverComboId: data.coverComboId, sections: data.sections });
 }
 export type MenuCardSection = MenuCardInput['sections'][number];
 export type MenuCard = MenuCardInput & { brandId: string; locationId: string; updatedAt?: string; updatedBy?: string };

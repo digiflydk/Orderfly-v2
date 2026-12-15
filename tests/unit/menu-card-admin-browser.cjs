@@ -114,6 +114,9 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   await page.getByRole('button',{name:'Tilføj kategori',exact:true}).click();
   await page.getByRole('button',{name:'Flyt Desserter op'}).click();
   await page.getByRole('switch',{name:'Publicér menukortet'}).click();
+  const photos=page.getByRole('switch',{name:'Vis billeder af retterne'});
+  assert.equal(await photos.isChecked(),true,'a new card shows dish photos');
+  assert.equal(await photos.getAttribute('aria-describedby').then(id=>page.locator(`#${id}`).innerText()),'Slå fra for et klassisk menukort uden billeder. Forsidebilledet vises stadig.');
   await page.getByLabel('Forsidebillede').selectOption('p:p1');
   assert.equal((await calls(page,'save')).length,0,'nothing is saved before the user presses save');
   // A client-side link like the admin sidebar's Next.js Link: it navigates with pushState, so beforeunload never fires.
@@ -134,7 +137,7 @@ for(const width of [390,1440])test(`create a card from a category, edit dishes, 
   assert.equal(qr.pathname,'/superadmin/qr-codes');
   assert.deepEqual(Object.fromEntries(qr.searchParams),{brandId:'b1',locationId:'l1',destination:'https://esmeralda.orderfly.dk/menukort/amager',name:'QR-menukort Amager'});
   const [saved]=await calls(page,'save');
-  assert.deepEqual({...saved,card:{...saved.card,sections:saved.card.sections.map(({id,...rest})=>(assert.match(id,/^[a-z0-9-]{1,40}$/),rest))}},{brandId:'b1',locationId:'l1',revision:0,card:{published:true,coverProductId:'p1',coverComboId:null,sections:[
+  assert.deepEqual({...saved,card:{...saved.card,sections:saved.card.sections.map(({id,...rest})=>(assert.match(id,/^[a-z0-9-]{1,40}$/),rest))}},{brandId:'b1',locationId:'l1',revision:0,card:{published:true,showImages:true,coverProductId:'p1',coverComboId:null,sections:[
    {title:{da:'Desserter'},productIds:[],comboIds:[]},{title:{da:'Pizza'},productIds:['p1','p4'],comboIds:[]}]}});
   assert.equal(await page.getByRole('button',{name:'Gem menukort'}).isDisabled(),true);
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
@@ -165,12 +168,16 @@ for(const width of [390,1440])test(`menus are added from the location's Combo De
   assert.deepEqual(await names(menus),['Frokostmenu','Pizzamenu']);
   await page.getByRole('button',{name:'Fjern Frokostmenu'}).click();
   assert.deepEqual(await names(menus),['Pizzamenu']);
-  assert.match(await page.getByRole('region',{name:'Mangler'}).innerText(),/Pizzamenu: billede/,'a menu without an image is listed as missing one');
+  const gaps=page.getByRole('region',{name:'Mangler'});
+  assert.match(await gaps.innerText(),/Pizzamenu: billede/,'a menu without an image is listed as missing one');
+  await page.getByRole('switch',{name:'Vis billeder af retterne'}).click();
+  assert.doesNotMatch(await gaps.innerText(),/billede/,'a card without photos does not ask for photos');
   await page.getByLabel('Forsidebillede').selectOption('c:m1');
   await page.getByRole('button',{name:'Gem menukort'}).click();
   await page.getByRole('status').filter({hasText:'Menukortet er gemt.'}).waitFor();
   const [saved]=await calls(page,'save');
-  assert.deepEqual({...saved.card,sections:saved.card.sections.map(({id,...rest})=>rest)},{published:false,coverProductId:null,coverComboId:'m1',sections:[{title:{da:'Menuer'},productIds:[],comboIds:['m1']}]});
+  assert.deepEqual({...saved.card,sections:saved.card.sections.map(({id,...rest})=>rest)},{published:false,showImages:false,coverProductId:null,coverComboId:'m1',sections:[{title:{da:'Menuer'},productIds:[],comboIds:['m1']}]});
+  assert.equal(await page.getByRole('switch',{name:'Vis billeder af retterne'}).isChecked(),false,'the saved setting stays off');
   await page.getByLabel('Forsidebillede').selectOption('');
   await page.getByLabel('Forsidebillede').selectOption('c:m1');
   assert.equal(await page.getByRole('button',{name:'Gem menukort'}).isDisabled(),true,'choosing the same cover again is not a change');

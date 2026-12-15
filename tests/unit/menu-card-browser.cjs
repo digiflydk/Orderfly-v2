@@ -37,14 +37,17 @@ const combos=[
   productGroups:[{id:'g',groupName:'Vælg salat',productIds:['Salat uden foto']}]},
 ];
 const menuCard={...card,coverProductId:null,coverComboId:'m1',sections:[{id:'menuer',title:{da:'Menuer',en:'Menus'},productIds:[],comboIds:['m1','m2']},...card.sections]};
-const comboViews=viewsFor([...products,component],true,{combos,openingHours:Object.fromEntries(week.map(day=>[day,{isOpen:true,open:'11:00',close:'22:00'}]))},menuCard);
+const comboOptions={combos,openingHours:Object.fromEntries(week.map(day=>[day,{isOpen:true,open:'11:00',close:'22:00'}]))};
+const comboViews=viewsFor([...products,component],true,comboOptions,menuCard);
+// The same card with the dish photos turned off (a classic menu card); its menu cover keeps its photo.
+const plainViews=viewsFor([...products,component],true,comboOptions,{...menuCard,showImages:false});
 function file(name,code){const p=path.join(dir,name+'.js');fs.writeFileSync(p,code);return p;}
 before(async()=>{
  dir=fs.mkdtempSync(path.join(os.tmpdir(),'menu-card-browser-'));
  // The server page passes the language from ?lang= and the preview flag; the fixture mirrors that contract.
  const entry=file('entry',`import React from'react';import{createRoot}from'react-dom/client';import{MenuCardReader}from ${JSON.stringify(path.join(root,'src/components/menu-card/menu-card-reader.tsx'))};
  const q=new URLSearchParams(window.location.search);
- createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={q.has('photo')?${JSON.stringify(photoViews)}:q.has('combos')?${JSON.stringify(comboViews)}:${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
+ createRoot(document.getElementById('root')).render(<div data-commerce-root data-brand-slug="esmeralda" data-storefront-version="2"><MenuCardReader brandName="Esmeralda" locationName="Esmeralda Amager" preview={q.has('preview')} views={q.has('photo')?${JSON.stringify(photoViews)}:q.has('plain')?${JSON.stringify(plainViews)}:q.has('combos')?${JSON.stringify(comboViews)}:${JSON.stringify(views)}} initialLanguage={q.get('lang')==='en'?'en':'da'} languageInLink={q.has('lang')}/></div>);`);
  const loader=file('loader',`const ts=require(${JSON.stringify(require.resolve('typescript'))});module.exports=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText;`);
  const cssLoader=file('css-loader','module.exports=()=>"export {};";');
  await new Promise((resolve,reject)=>webpackModule.webpack({mode:'development',devtool:false,entry,output:{path:dir,filename:'bundle.js',publicPath:'/'},resolve:{alias:{'@':path.join(root,'src')},extensions:['.tsx','.ts','.js'],modules:[path.join(root,'node_modules'),'node_modules']},module:{rules:[{test:/\.tsx?$/,exclude:/node_modules/,use:[loader]},{test:/menu-card-browser-.*entry\.js$/,use:[loader]},{test:/\.css$/,use:[cssLoader]}]}}).run((e,s)=>e?reject(e):s.hasErrors()?reject(Error(s.toString({all:false,errors:true}))):resolve()));
@@ -219,6 +222,39 @@ for(const width of [320,390])test(`a menu shows its schedule in the list and its
  const english=page.getByRole('dialog');
  assert.equal(await english.getByText('Fri–Sun from 15:00').count(),1);
  assert.match((await english.getByRole('list',{name:'The menu includes'}).getByRole('listitem').allInnerTexts())[0],/· Calzone with ham, mushrooms and extra cheese$/,'components use their English names');
+});
+
+for(const width of [320,390])test(`a card without photos shows no dish, menu or category pictures and promises no photo, but keeps its cover, at ${width}px`,async t=>{
+ const page=await open(t,{width,query:'?plain'});
+ assert.equal(await page.locator('.mc-cover-photo').getAttribute('src'),'/image.svg','the cover keeps its photo');
+ await page.getByRole('button',{name:'Åbn menukortet'}).click();
+ await page.getByRole('heading',{level:1,name:'Kategorier'}).waitFor();
+ assert.equal(await page.locator('main img, main .mc-section-image').count(),0,'categories have no pictures and no empty picture boxes');
+ assert.deepEqual(await smallTargets(page),[]);
+ await page.screenshot({path:path.join(dir,`plain-categories-${width}.png`)});
+ for(const name of ['Menuer','Pizza','Drikkevarer']){
+  await page.getByRole('button',{name:new RegExp(`^${name}`)}).click();
+  await page.getByRole('heading',{level:2,name}).waitFor();
+  assert.equal(await page.locator('main img').count(),0,`no dish pictures on ${name}`);
+  assert.equal(await page.getByText('Tryk på en ret for detaljer').count(),1);
+  assert.equal(await page.getByText(/billede/).count(),0,'the hint does not promise a photo');
+  assert.equal(await noOverflow(page),true);
+  if(name==='Menuer')await page.screenshot({path:path.join(dir,`plain-page-${width}.png`)});
+  await page.getByRole('button',{name:'Kategorier'}).click();
+ }
+ await page.getByRole('button',{name:/^Menuer/}).click();
+ await page.getByRole('button',{name:/^Weekendmenu for to/}).click();
+ const dialog=page.getByRole('dialog',{name:'Weekendmenu for to'});await dialog.waitFor();
+ assert.equal(await dialog.locator('img').count(),0,'the sheet has no picture');
+ assert.equal(await dialog.getByRole('list',{name:'Menuen indeholder'}).count(),1);
+ assert.deepEqual(await smallTargets(page),[]);
+ await page.screenshot({path:path.join(dir,`plain-sheet-${width}.png`)});
+ await dialog.getByRole('button',{name:'Tilbage'}).click();
+ await page.getByRole('button',{name:'Kategorier'}).click();
+ await page.getByRole('button',{name:'Skift sprog til engelsk'}).click();
+ await page.getByRole('button',{name:/^Menus/}).click();
+ assert.equal(await page.getByText('Tap a dish for details').count(),1);
+ assert.equal(await page.locator('main img').count(),0);
 });
 
 test('the language toggle switches to English and back and keeps the category',async t=>{

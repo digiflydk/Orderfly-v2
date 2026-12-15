@@ -164,7 +164,7 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
       <ul className="mc-sections">
         {view.sections.map((section, i) => <li key={section.id}>
           <button type="button" className="mc-section" data-active={(contentsFrom === 'section' && i === index) || undefined} onClick={() => show(i, false)}>
-            {section.image ? <Picture image={section.image} className="mc-section-image" /> : <span className="mc-section-image" />}
+            {section.image ? <Picture image={section.image} className="mc-section-image" /> : view.images && <span className="mc-section-image" />}
             <span className="mc-section-text"><span className="mc-section-title">{section.title}</span><span className="mc-muted">{menuCardDishCount(section.dishes.length, language)}</span></span>
             <Icon d={ICON.next} size={16} />
           </button>
@@ -184,7 +184,7 @@ export function MenuCardReader({ brandName, locationName, preview, views, initia
         <div key={current.id} className="mc-paper" data-turn={turn ?? undefined}>
           <div className="mc-paper-brand">{brandName.toUpperCase()}</div>
           <h2 className="mc-paper-title" style={SERIF}>{current.title}</h2>
-          <p className="mc-paper-hint">{copy.tap}</p>
+          <p className="mc-paper-hint">{view.images ? copy.tap : copy.tapDetails}</p>
           <ul className={current.compact ? 'mc-dishes mc-compact' : 'mc-dishes'}>
             {current.dishes.map(d => <li key={d.id}>
               <button type="button" className="mc-dish" onClick={() => setDishId(d.id)}>

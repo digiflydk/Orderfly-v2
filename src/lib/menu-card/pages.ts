@@ -23,7 +23,8 @@ export type MenuCardDish = {
 const MENU_CARD_COMBO_PREFIX = 'combo:';
 /** One scrolling page per category; `compact` when no dish has a description (drinks). */
 export type MenuCardSection = { id: string; title: string; compact: boolean; image: MenuCardImage | null; dishes: MenuCardDish[] };
-export type MenuCardView = { language: MenuCardLanguage; cover: MenuCardDish | null; sections: MenuCardSection[] };
+/** `images` is false when the card hides dish photos: dishes, menus and categories then have no image (the cover keeps its own). */
+export type MenuCardView = { language: MenuCardLanguage; images: boolean; cover: MenuCardDish | null; sections: MenuCardSection[] };
 
 type Scope = Pick<MenuCard, 'brandId' | 'locationId'>;
 /** Sold at this location under the storefront rules; combo-only products count (they are menu components). */
@@ -125,6 +126,8 @@ export function buildMenuCardView(
   options: { isV2: boolean; auto?: MenuCardAutoTranslations; combos?: MenuCardCombo[]; openingHours?: Location['openingHours'] },
 ): MenuCardView {
   const auto = options.auto ?? {};
+  // A card cached before showImages existed has no value: it shows photos, as before.
+  const images = card.showImages !== false;
   const byId = new Map(products.filter(p => menuCardProductVisible(p, card)).map(p => [p.id, p]));
   const components = new Map(products.filter(p => offered(p, card)).map(p => [p.id, p])), sold = [...components.values()];
   const combos = new Map((options.combos ?? []).filter(c => menuCardComboShown(c, card, sold)).map(c => [c.id, c]));
@@ -132,11 +135,11 @@ export function buildMenuCardView(
   const productDish = (id: string) => byId.has(id) ? [dish(byId.get(id)!, language, allergens, options.isV2, auto)] : [];
   const menuDish = (id: string) => combos.has(id) ? [comboDish(combos.get(id)!, language, components, auto, options.openingHours)] : [];
   const sections = card.sections.flatMap(section => {
-    const dishes = [...section.productIds.flatMap(productDish), ...section.comboIds.flatMap(menuDish)];
+    const dishes = [...section.productIds.flatMap(productDish), ...section.comboIds.flatMap(menuDish)].map(d => images ? d : { ...d, image: null });
     if (!dishes.length) return [];
     const withImage = dishes.find(d => d.image?.cutout) ?? dishes.find(d => d.image);
     return [{ id: section.id, title: language === 'en' ? english(section.title.en, section.title.da, auto) : section.title.da, compact: dishes.every(d => !d.description), image: withImage?.image ?? null, dishes }];
   });
   const cover = card.coverProductId ? productDish(card.coverProductId) : card.coverComboId ? menuDish(card.coverComboId) : [];
-  return { language, cover: cover[0] ?? null, sections };
+  return { language, images, cover: cover[0] ?? null, sections };
 }

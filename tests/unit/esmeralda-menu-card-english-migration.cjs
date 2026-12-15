@@ -24,6 +24,7 @@ test('stores English for every text on the card, keeps other entries, and is ide
  assert.equal(stored.Forretter,'Starters');assert.equal(stored['Ny ret'],'New dish','entries not in the migration stay');
  assert.equal(stored['34. Husets sandwich'],'34. House sandwich');
  assert.equal(stored['Frokost: Pizza + sodavand'],'Lunch: Pizza + soft drink','campaign menus are covered');assert.equal(stored['Vælg pizza'],'Choose a pizza');
+ assert.equal(stored['Menu´er & tilbud'],'Menus & offers','section titles added after 1.11.1');
  assert.ok([...m.ENGLISH.keys()].every(da=>stored[da]===m.ENGLISH.get(da)));
  assert.ok([...m.ENGLISH.keys()].some(da=>da.includes('\r\n')),'descriptions are keyed exactly as stored, line breaks included');
  assert.deepEqual(await m.plan(db),[],'idempotent');

@@ -17,7 +17,7 @@ const combo=(id,extra={})=>({id,brandId:'b1',locationIds:['l1'],comboName:'Pizza
  productGroups:[{id:'g1',groupName:'Vælg pizza',productIds:['p1','k1'],minSelection:1,maxSelection:1},{id:'g2',groupName:'Vælg sodavand',productIds:['p2'],minSelection:1,maxSelection:1}],...extra});
 const storedCard=(extra={})=>({brandId:'b1',locationId:'l1',published:true,coverProductId:'p1',sections:[{id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['p1','p2']}],updatedAt:'2026-12-14T10:00:00.000Z',updatedBy:'emp-1',...extra});
 
-function setup({card=storedCard(),place={brand,location},allowed=false,accessError,translations,combos=[]}={}){
+function setup({card=storedCard(),place={brand,location},allowed=false,accessError,translations,combos=[],menu=products}={}){
  const calls={access:[],cached:0,reads:[],translator:0};
  const docs=new Map([['brands/b1/menuCards/l1',card],['brands/b1/menuCardTranslations/l1',translations]]);
  // Read-only database: a guest visit never writes.
@@ -29,7 +29,7 @@ function setup({card=storedCard(),place={brand,location},allowed=false,accessErr
   '@/lib/firebase-admin':{getAdminDb:()=>db},
   '@/ai/flows/translate-menu-text':{suggestMenuTranslations:async()=>{calls.translator++;throw new Error('the QR menu card never calls AI');}},
   '@/lib/data/brand-location':{getBrandAndLocation:async(brandSlug,locationSlug)=>{assert.deepEqual([brandSlug,locationSlug],['esmeralda','amager']);return place;}},
-  '@/lib/server/catalog':{getMenuForRender:async({brandId,locationId})=>{assert.deepEqual([brandId,locationId],['b1','l1']);return{categories:[],productsByCategory:{c:products},fallbackUsed:false};}},
+  '@/lib/server/catalog':{getMenuForRender:async({brandId,locationId})=>{assert.deepEqual([brandId,locationId],['b1','l1']);return{categories:[],productsByCategory:{c:menu},fallbackUsed:false};}},
   '@/lib/server/public-allergens':{getPublicAllergens:async()=>[]},
   '@/lib/access/orderfly-session':{requireOrderflyAccess:async(...args)=>{calls.access.push(args);if(accessError)throw accessError;if(!allowed)throw new AuthorityError('forbidden');return{};}},
   '@/lib/access/authority':{AuthorityError},
@@ -111,6 +111,21 @@ test('a missing, foreign or invalid card document is not found',async()=>{
   storedCard({sections:[{id:'a',title:{da:'A'},productIds:['p1']},{id:'b',title:{da:'B'},productIds:['p1']}]}),
   storedCard({coverProductId:undefined}),
  ])await rejects(setup({card}).load(),JSON.stringify(card));
+});
+
+test('a card with photos turned off shows no dish or menu photos in either language, preview included; the cover keeps its photo',async()=>{
+ const photos=products.map(p=>({...p,imageUrl:`https://img/${p.id}.jpg`}));
+ for(const [card,preview] of [[storedCard({showImages:false,sections:[{id:'pizza',title:{da:'Pizza'},productIds:['p1','p2'],comboIds:['m1']}]}),false],[storedCard({showImages:false,published:false}),true]]){
+  const view=await setup({card,combos:[combo('m1')],allowed:true,menu:photos}).load(preview);
+  assert.equal(view.preview,preview);
+  if(!preview)assert.ok(view.views.da.sections[0].dishes.some(d=>d.id==='combo:m1'),'the menu is on the card');
+  for(const language of ['da','en']){
+   assert.equal(view.views[language].images,false);
+   assert.ok(view.views[language].sections.every(s=>s.image===null&&s.dishes.every(d=>d.image===null)),language);
+   assert.equal(view.views[language].cover.image.full,'https://img/p1.jpg');
+  }
+ }
+ assert.equal((await setup().load()).views.da.images,true,'a card saved before the setting shows photos');
 });
 
 test('a card without any visible dish is not found',async()=>{
