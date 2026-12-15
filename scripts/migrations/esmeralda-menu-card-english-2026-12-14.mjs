@@ -113,6 +113,9 @@ export const ENGLISH = new Map([
   ["Klassisk italiensk dessert med bløde ladyfingers dyppet i espresso, lag af cremet mascarpone og et let drys kakao. En rund og fyldig afslutning på måltidet.", "Classic Italian dessert of soft ladyfingers dipped in espresso, layers of creamy mascarpone and a light dusting of cocoa. A rich, rounded end to the meal."],
   ["2 skiver nutella pizza med jordbær og flormelis.\r\n\r\nvis mere", "2 slices of Nutella pizza with strawberries and icing sugar."],
   ["Nutella pizza med jordbær og flormelis.\r\n\r\nvis mere", "Nutella pizza with strawberries and icing sugar."],
+  // Section titles added on the card after 1.11.1 (release 1.13.0).
+  ["Menu´er & tilbud", "Menus & offers"],
+  ["Juice og øl (Alkoholfri)", "Juices & alcohol-free beer"],
   // Campaign menus (release 1.11.0): names, descriptions, choice groups and their dishes.
   ["Frokost: Pizza + sodavand", "Lunch: Pizza + soft drink"],
   ["Frokost: Burgermenu", "Lunch: Burger menu"],
