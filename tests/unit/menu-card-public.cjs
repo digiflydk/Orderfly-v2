@@ -136,13 +136,14 @@ test('menus on the card: shown all day with their schedule, contents and pickup 
  const combos=[
   combo('m1'),
   combo('lunch',{comboName:'Frokostmenu',activeDays:['monday'],activeTimeSlots:[{start:'11:00',end:'15:00'}],imageUrl:null}),
+  combo('partial',{productGroups:[{id:'g',groupName:'Vælg',minSelection:1,productIds:['p1','gone']}]}),
   combo('expired',{endDate:'2020-01-31T22:59:59.999Z'}),
   combo('future',{startDate:'2999-01-01T00:00:00.000Z'}),
   combo('inactive',{isActive:false}),
   combo('test',{isTestData:true}),
   combo('foreign',{brandId:'b2'}),
   combo('elsewhere',{locationIds:['l2']}),
-  combo('incomplete',{productGroups:[{id:'g',groupName:'Vælg',productIds:['p1','gone']}]}),
+  combo('incomplete',{productGroups:[{id:'g',groupName:'Vælg',productIds:['p1']},{id:'g2',groupName:'Vælg',minSelection:1,productIds:['gone']}]}),
  ];
  const card=storedCard({coverProductId:null,coverComboId:'m1',sections:[
   {id:'pizza',title:{da:'Pizza',en:'Pizza'},productIds:['p1']},
@@ -150,7 +151,8 @@ test('menus on the card: shown all day with their schedule, contents and pickup 
  ]});
  const view=await setup({card,combos,translations:{entries:[{da:'Vælg pizza',en:'Choose a pizza'},{da:'Pizzamenu',en:'Pizza menu'}]}}).load();
  const da=view.views.da,en=view.views.en;
- assert.deepEqual(da.sections.map(s=>[s.id,s.dishes.map(d=>d.id)]),[['pizza',['p1']],['menuer',['combo:m1','combo:lunch']]],'a menu outside its weekday and time is still shown');
+ assert.deepEqual(da.sections.map(s=>[s.id,s.dishes.map(d=>d.id)]),[['pizza',['p1']],['menuer',['combo:m1','combo:lunch','combo:partial']]],'a menu outside its weekday and time is still shown');
+ assert.deepEqual(da.sections[1].dishes[2].contents,['Vælg: Margherita'],'a menu that can still be completed is shown with only the options sold here (PO decision 2026-12-16)');
  assert.deepEqual(da.sections[1].dishes[0],{id:'combo:m1',name:'Pizzamenu',description:'Pizza og sodavand',price:149,image:{thumb:'https://img/menu.jpg',full:'https://img/menu.jpg',cutout:false},vegetarian:false,allergens:[],
   schedule:'Fre–søn fra kl. 15',contents:['Vælg pizza: Margherita · Hawaii','Vælg sodavand: Cola']},'restaurant price = pickup price; combo-only components are listed');
  assert.equal(da.sections[1].dishes[1].schedule,'Man kl. 11–15');

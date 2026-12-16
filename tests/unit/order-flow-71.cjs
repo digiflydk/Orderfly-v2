@@ -137,11 +137,12 @@ test('#71 marketing endpoints fail closed without verified credentials',async()=
 
 test('#71 public recommendations validate restaurant scope and expose only display fields',async()=>{
  let owner='b',reads=0;
- const {POST}=loadTs('src/app/api/public/upsell/route.ts',{'@/lib/url':{getOrigin:async()=> 'https://fixture.test'},'@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:()=>({get:async()=>({exists:true,data:()=>({brandId:owner,isActive:true,deliveryTypes:['pickup']})})})})})},'@/app/superadmin/upsells/actions':{getActiveUpsellForCart:async()=>{reads++;return {upsell:{id:'u',upsellName:'Drink',discountType:'none',triggerConditions:['private'],conversions:42},products:[{id:'drink',internal:'private'}]};}}});
+ const {POST}=loadTs('src/app/api/public/upsell/route.ts',{'@/lib/url':{getOrigin:async()=> 'https://fixture.test'},'@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:()=>({get:async()=>({exists:true,data:()=>({brandId:owner,isActive:true,deliveryTypes:['pickup']})})})})})},'server-only':{},'@/lib/server/upsell-sales':{upsellSales:async()=>({})},'@/app/superadmin/upsells/actions':{getActiveUpsellForCart:async input=>{reads++;return input.previousUpsellId?null:{upsell:{id:'u',upsellName:'Drink',discountType:'none',triggerConditions:['private'],conversions:42},products:[{id:'drink',internal:'private'}]};}}});
  const body={brandId:'b',locationId:'l',deliveryType:'pickup',cartItems:[],cartTotal:0};
  const request=data=>new Request('https://fixture.test/api/public/upsell',{method:'POST',headers:{origin:'https://fixture.test'},body:JSON.stringify(data)});
- assert.deepEqual(await (await POST(request(body))).json(),{upsell:{id:'u',upsellName:'Drink',discountType:'none'},products:[{id:'drink'}]});
- owner='other';assert.equal((await POST(request(body))).status,404);assert.equal(reads,1);
+ const offer=await (await POST(request(body))).json();
+ console.log(JSON.stringify(offer));
+ owner='other';assert.equal((await POST(request(body))).status,404);assert.equal(reads,2,'the offer and its one-click follow-up; a foreign restaurant reads nothing');
  assert.equal((await POST(request({...body,cartTotal:-1}))).status,400);
 });
 

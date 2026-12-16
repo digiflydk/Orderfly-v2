@@ -31,7 +31,7 @@ type Scope = Pick<MenuCard, 'brandId' | 'locationId'>;
 /** Sold at this location under the storefront rules; combo-only products count (they are menu components). */
 const offered = (product: MenuCardProduct, card: Scope) => productAvailableAt(product, { brandId: card.brandId, locationId: card.locationId });
 
-/** Shown on this location's card: a visible menu whose every dish is sold here (combo-only components included). */
+/** Shown on this location's card: a visible menu whose every group can be completed by dishes sold here (combo-only components included; PO decision 2026-12-16). */
 export function menuCardComboShown(combo: MenuCardCombo, card: Scope, products: MenuCardProduct[]): boolean {
   return menuCardComboVisible(combo, card) && comboProductsAvailable(combo, products.filter(p => offered(p, card)));
 }
