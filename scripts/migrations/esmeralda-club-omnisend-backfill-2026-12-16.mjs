@@ -13,7 +13,7 @@ const atLeast = (v, min) => { const a = String(v).split('.').map(Number), b = mi
 const unmarked = contact => contact?.brandId === BRAND_ID && contact.clubMember !== true;
 // The contact's latest consent is a subscription that has been synced and is not in progress: sync it again.
 const resync = (contact, event, job) => contact.state === 'synced' && event?.brandId === BRAND_ID && event.action !== 'unsubscribe'
-  && job?.brandId === BRAND_ID && job.state === 'synced' && !job.lease;
+  && job?.brandId === BRAND_ID && job.state === 'synced';
 
 // Reads only. Items hold the hashed contact key, no e-mail addresses.
 export async function plan(db) {
@@ -33,7 +33,8 @@ export async function plan(db) {
 }
 
 // Marks the member and puts the latest synced subscription back in the marketing queue; the worker then
-// sends the membership. An opt-out, a suppressed contact or a job in progress only gets the mark.
+// sends the membership. A pending job is left to the worker, which reads the mark when it takes the job;
+// an opt-out or a suppressed contact only gets the mark.
 export async function applyItem(db, item) {
   const contactRef = db.collection('marketingContacts').doc(item.contactKey);
   await db.runTransaction(async tx => {
@@ -41,6 +42,9 @@ export async function applyItem(db, item) {
     if (!unmarked(contact)) throw new Error(`${item.contactKey} changed since the preview.`);
     const jobRef = db.collection('marketingOutbox').doc(contact.latestEventId);
     const [event, job] = await Promise.all([tx.get(db.collection('marketingConsents').doc(contact.latestEventId)), tx.get(jobRef)]);
+    // A job the worker holds may sync with a contact read before the mark and lose the membership.
+    // Stop instead; the failed run is re-run once the job is done, and plans this contact again.
+    if (job.data()?.lease) throw new Error(`${item.contactKey} is being synced; re-run the migration.`);
     const now = Date.now();
     tx.update(contactRef, { clubMember: true });
     if (resync(contact, event.data(), job.data()))

@@ -43,8 +43,11 @@ unchanged. The Omnisend Club segment therefore matches
 `orderfly_consent_source = loyalty` or `orderfly_club_member = true`.
 The migration `esmeralda-club-omnisend-backfill-2026-12-16` flags every
 Esmeralda contact that has a Club consent and re-queues the contact's latest
-synced subscription once (not an opt-out, a suppressed contact or a job in
-progress), so members who were already subscribers get the property. Its items
+synced subscription once (not an opt-out or a suppressed contact; a pending job
+is left to the worker, which reads the flag when it takes the job), so members
+who were already subscribers get the property. If the worker holds the
+contact's latest job while the migration applies, the run stops and is re-run
+after the job is done, so no membership update is lost. Its items
 hold only hashed contact keys; after a run the flagged contacts are not planned
 again. It refuses to plan until `https://orderfly.dk/api/health` reports at
 least release 1.17.1, because an older worker would mark a re-queued job synced
