@@ -44,6 +44,8 @@ for(const path of ['/','/nyhedsbrev'])for(const width of [390,1440]) test(`captu
   await page.locator('[flowappz-cookie-consent-sticky-cookie-button]').click();
   await page.locator('[flowappz-cookie-command="accept-all"]').filter({visible:true}).click();
   await page.waitForFunction(()=>document.querySelectorAll('script[src^="https://www.googletagmanager.com"]').length===1);
+  // A script element is in the DOM before its request reaches the route; wait for the requests themselves.
+  for(const end=Date.now()+5000;providers.length<6&&Date.now()<end;)await page.waitForTimeout(25);
   assert.equal(providers.length,6);// Each document loads the container once: the marketing-only document, then the accept-all one. The retired GTM-52G3QF76 never loads.
   assert.deepEqual(providers.filter(u=>u.includes('googletagmanager')).sort(),['https://www.googletagmanager.com/gtm.js?id=GTM-PK4J8ZFD','https://www.googletagmanager.com/gtm.js?id=GTM-PK4J8ZFD']);
   await page.locator('[flowappz-cookie-consent-sticky-cookie-button]').click();
