@@ -6,6 +6,7 @@ import { authorizeTransaction } from '@/lib/access/scoped-data';
 import { authorize, policySchema } from '@/lib/access/policy';
 import { principalKey, type VerifiedIdentity } from '@/lib/access/authority';
 import { consumeLimit, RateLimited } from './limits';
+import { lastPurchaseAt, purchaseStamps, winbackEnabled } from '@/lib/marketing/winback-rules';
 import { applyStamps, canRedeem, cardExpiresAt, COUNTER_CHANNELS, evaluatePurchase, removeStamps, rewardExpiresAt, stampLocation } from './rules';
 import {
   cardIsExpired, COLLECTIONS, copenhagenDay, hashKey, maskEmail, memberIdentityKey, newCard, readProgram,
@@ -220,26 +221,32 @@ export async function grantStamp(db: Firestore, actor: CounterActor, input: z.in
       && (e.source === 'counter_qr' || e.source === 'counter_search'));
     if (prior) {
       if (prior.requestHash !== hash) throw new LoyaltyError('idempotency_conflict', 409);
-      return { ...(prior.result as StampOutcome), replayed: true };
+      return { ...(prior.result as StampOutcome), winback: prior.winback === true, replayed: true };
     }
     if ((await tx.get(db.collection(COLLECTIONS.events).doc(eventId))).exists) throw new LoyaltyError('order_already_stamped', 409);
     // Orderfly orders are stamped by settlement, never by the manual POS flow.
     if (/^ORD-/i.test(input.orderNumber)) throw new LoyaltyError('online_order_automatic', 422);
     const member = await activeMember(tx, db, input.brandId, input.memberId);
-    const [program, entry] = await Promise.all([
+    const winback = winbackEnabled(input.brandId);
+    const [program, entry, customer] = await Promise.all([
       tx.get(db.collection(COLLECTIONS.programs).doc(input.brandId)).then(s => readProgram(input.brandId, s.data())),
       currentCard(tx, db, member, input.memberId),
+      winback ? tx.get(db.collection('customers').doc(member.customerId)).then(s => s.data()) : null,
     ]);
     const day = copenhagenDay(now), stampsToday = member.stampDay === day ? member.stampsOnDay : 0;
     const decision = evaluatePurchase(program.settings, { channel: { source: 'counter', channel: input.channel },
       amountOre: input.amountOre, discountUsed: input.discountUsed, stampsToday });
     if (!decision.qualifies) throw new LoyaltyError(decision.reason, 422);
+    const max = program.settings.maxStampsPerDay;
+    const count = winback ? purchaseStamps(decision.stamps, lastPurchaseAt({ customer: customer?.brandId === input.brandId ? customer : null, member }),
+      now, max === null ? null : max - stampsToday) : decision.stamps;
+    const doubled = count > decision.stamps;
     const outcome = addStampsToCard({ tx, db }, { companyId, brandId: input.brandId, memberId: input.memberId, member, program, entry,
-      count: decision.stamps, locationId: input.locationId, now, eventId, hash, idempotencyKey: input.idempotencyKey,
+      count, locationId: input.locationId, now, eventId, hash, idempotencyKey: input.idempotencyKey,
       base: { source: input.via === 'qr' ? 'counter_qr' : 'counter_search', channel: input.channel, amountOre: input.amountOre, orderNumber: input.orderNumber, customerId: member.customerId, purchaseLinksPresent: true,
-        actorId: principalId, actorName: actor.name },
-      memberPatch: { stampDay: day, stampsOnDay: stampsToday + decision.stamps } });
-    return { ...outcome, replayed: false };
+        actorId: principalId, actorName: actor.name, ...(doubled ? { winback: true as const } : {}) },
+      memberPatch: { stampDay: day, stampsOnDay: stampsToday + count, lastPurchaseAt: now } });
+    return { ...outcome, winback: doubled, replayed: false };
   });
 }
 

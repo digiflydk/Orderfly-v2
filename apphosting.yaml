@@ -42,6 +42,12 @@ env:
     value: "false"
     availability:
       - RUNTIME
+  # Win-back mails and double stamps (docs/marketing-winback.md). Comma-separated
+  # brand IDs; Esmeralda approved by the owner 2026-12-16. Empty disables it.
+  - variable: ORDERFLY_WINBACK_BRANDS
+    value: oeypKaMyYcQjIwaa1PtV
+    availability:
+      - RUNTIME
   # Per-brand contact API credentials live only in Secret Manager. Provision
   # and grant this secret before deploying a revision with this binding.
   - variable: ORDERFLY_OMNISEND_BRANDS

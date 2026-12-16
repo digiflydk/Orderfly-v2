@@ -153,6 +153,7 @@ test('home-screen icons are square, on the brand colour, with the logo centred; 
 test('history rows name the event and channel in Danish, never staff',()=>{
   assert.deepEqual(texts.historyText({type:'stamp_added',quantity:1,channel:'dine_in'}),{label:'Stempel',channel:'Spis her'});
   assert.deepEqual(texts.historyText({type:'stamp_added',quantity:2,channel:'takeaway'}),{label:'Stempel (2 stempler)',channel:'Takeaway'});
+  assert.deepEqual(texts.historyText({type:'stamp_added',quantity:2,channel:'pickup',winback:true}),{label:'Stempel – velkommen tilbage (2 stempler)',channel:'Afhentning'});
   assert.deepEqual(texts.historyText({type:'reward_redeemed',quantity:0,channel:null}),{label:'Belønning indløst',channel:null});
   assert.deepEqual(texts.historyText({type:'stamps_expired',quantity:5,channel:null}),{label:'Stempler udløbet (5 stempler)',channel:null});
   assert.equal(texts.historyText({type:'reward_expired',quantity:0,channel:'pickup'}).channel,'Afhentning');
