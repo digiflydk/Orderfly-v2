@@ -123,7 +123,7 @@ test('#71 missing required options are rejected after a menu item becomes unavai
 });
 test('#71 SSR menu excludes flagged and descriptive test products',async()=>{
  const db={collection:name=>({where(){return this;},async get(){return {docs:name==='categories'?[]:[{id:'real',data:()=>({isActive:true,brandId:'b',price:75})},{id:'hidden',data:()=>({isActive:true,brandId:'b',isTestData:true,productName:'Margherita'})},{id:'qa',data:()=>({isActive:true,brandId:'b',productName:'QA-62-20260908090721822 Product TEST'})},{id:'instruction',data:()=>({isActive:true,brandId:'b',productName:'Sample',description:'DO NOT PREPARE'})}]};}})};
- const {getMenuForRender}=loadTs('src/lib/server/catalog.ts',{'server-only':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/storefront-media':{storefrontMedia:data=>data},'@/lib/synthetic-product':loadTs('src/lib/synthetic-product.ts')});
+ const {getMenuForRender}=loadTs('src/lib/server/catalog.ts',{'server-only':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/storefront-media':{storefrontMedia:data=>data}});
  const menu=await getMenuForRender({brandId:'b',locationId:'l'});assert.deepEqual(Object.values(menu.productsByCategory).flat().map(p=>p.id),['real']);
 });
 test('#71 marketing endpoints fail closed without verified credentials',async()=>{
@@ -166,13 +166,13 @@ test('#71 scoped upsell products preserve brand-wide availability and exclude pr
   {id:'inactive',brandId:'b',isActive:false,locationIds:[]},
  ];
  const docs=products.map(data=>({id:data.id,data:()=>data}));
- const {getProductsByIds}=loadTs('src/app/superadmin/products/actions.ts',{
-  'server-only':{},'next/cache':{},'next/navigation':{},'firebase-admin':{firestore:{FieldPath:{documentId:()=>''}}},
+ const {publicMenuProducts}=loadTs('src/lib/server/menu-products.ts',{
+  'server-only':{},'firebase-admin/firestore':{FieldPath:{documentId:()=>'__name__'}},
   '@/lib/firebase-admin':{getAdminDb:()=>({collection:name=>{
-    const filters=[];const q={where(field,operator,value){if(operator==='==')filters.push([field,value]);return q;},get:async()=>({docs:docs.filter(doc=>filters.every(([field,value])=>doc.data()[field]===value))}),doc:()=>({get:async()=>({exists:true,data:()=>name==='locations'?{brandId:'b',isActive:true}:{status:'active'}})})};return q;
+    const filters=[];const q={where(field,operator,value){if(operator==='==')filters.push([field,value]);return q;},get:async()=>({docs:name==='products'?docs.filter(doc=>filters.every(([field,value])=>doc.data()[field]===value)):[]}),doc:()=>({get:async()=>({exists:true,data:()=>name==='locations'?{brandId:'b',isActive:true}:{status:'active'}})})};return q;
   }})},
  });
- const result=await getProductsByIds(products.map(p=>p.id),'b','l');assert.deepEqual(result.map(p=>p.id),['global','local']);
+ const result=await publicMenuProducts('l',products.map(p=>p.id),'b');assert.deepEqual(result.map(p=>p.id),['global','local']);
 });
 test('#71 inline upsell always uses the best eligible unit price',()=>{
  const {productPriceData}=loadTs('src/lib/product-price.ts');

@@ -44,8 +44,8 @@ test('brand root goes straight to the only restaurant, keeping campaign paramete
   'next/headers':{headers:async()=>new Headers({host,...(originalQuery!==undefined?{'x-orderfly-original-query':originalQuery}:{})})},
   'next/navigation':{notFound:()=>{throw Error('not found');},redirect:href=>{redirects.push(href);throw Object.assign(Error('NEXT_REDIRECT'),{href});}},
   '@/lib/server/storefront-path':loadTs('src/lib/server/storefront-path.ts',{'server-only':{},'next/headers':{headers:async()=>new Headers({host})}}),
-  '@/lib/data/brand-location':{getBrandBySlug:async()=>({id:'b',slug:'esmeralda',name:'Esmeralda'}),getLocationsForBrand:async()=>locations,getBrandAndLocation:async()=>({})},
-  '@/lib/server/catalog':{},'@/lib/log':{},'@/components/catalog/product-grid':{default:()=>null},'@/components/ui/empty-state':{default:()=>null},'@/components/location-card':{LocationCard:()=>null},'@/lib/menu-helpers':{},'@/lib/next/resolve-props':{}});
+  '@/lib/data/brand-location':{getBrandBySlug:async()=>({id:'b',slug:'esmeralda',name:'Esmeralda'}),getLocationsForBrand:async()=>locations},
+  '@/components/location-card':{LocationCard:()=>null}});
   return {redirects,render:search=>mod.default({params:Promise.resolve({brandSlug:'esmeralda'}),searchParams:Promise.resolve(search)})};};
  const amager={brandId:'b',slug:'amager',isActive:true,deliveryTypes:['pickup','delivery']},closed={brandId:'b',slug:'closed',isActive:false,deliveryTypes:['pickup']};
  let p=page('esmeralda.orderfly.dk',[amager,closed]);

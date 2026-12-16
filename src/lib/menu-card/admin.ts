@@ -7,6 +7,7 @@ import { orderflySession, requireOrderflyAccess } from '@/lib/access/orderfly-se
 import { nativeCatalog } from '@/lib/access/native-catalog';
 import { brandSubdomainUrl, storefrontPath } from '@/lib/brand-subdomain';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
+import { assignedToLocation, categoryShownAt, soldAtLocation } from '@/lib/catalog/read-model';
 import { storefrontMedia } from '@/lib/storefront-media';
 import { MENU_CARD_ROUTE, menuCardComboIds, menuCardId, menuCardInputSchema, menuCardPath, menuCardProductIds, parseStoredMenuCard, type MenuCardInput } from './schema';
 import { menuCardComboShown, menuCardPrice, menuCardProductVisible, type MenuCardCombo } from './pages';
@@ -39,7 +40,6 @@ const scopeSchema = z.object({ brandId: menuCardId, locationId: menuCardId }).st
 const saveSchema = scopeSchema.extend({ revision: z.number().int().min(0), card: menuCardInputSchema }).strict();
 
 type Row = Record<string, any>;
-const soldAt = (product: Row, locationId: string) => !Array.isArray(product.locationIds) || !product.locationIds.length || product.locationIds.includes(locationId);
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const sortOrder = (row: Row) => typeof row.sortOrder === 'number' ? row.sortOrder : 999999;
 function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
@@ -59,7 +59,7 @@ async function activeLocation(read: Promise<FirebaseFirestore.DocumentSnapshot>,
 /** Every product must exist in this brand and be sold at the location; inactive dishes may stay on a stored card. */
 function locationProducts(snapshots: FirebaseFirestore.DocumentSnapshot[], brandId: string, locationId: string) {
   for (const product of snapshots) {
-    if (!product.exists || product.data()?.brandId !== brandId || !soldAt(product.data()!, locationId))
+    if (!product.exists || product.data()?.brandId !== brandId || !soldAtLocation(product.data()!, locationId))
       throw new MenuCardError('invalid_product', 'En valgt ret findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
   }
 }
@@ -67,7 +67,7 @@ function locationProducts(snapshots: FirebaseFirestore.DocumentSnapshot[], brand
 function locationCombos(snapshots: FirebaseFirestore.DocumentSnapshot[], brandId: string, locationId: string) {
   for (const combo of snapshots) {
     const data = combo.data();
-    if (!combo.exists || data?.brandId !== brandId || !Array.isArray(data.locationIds) || !data.locationIds.includes(locationId))
+    if (!combo.exists || data?.brandId !== brandId || !assignedToLocation(data, locationId))
       throw new MenuCardError('invalid_combo', 'En valgt menu findes ikke længere eller sælges ikke i denne afdeling. Genindlæs menukortet.');
   }
 }
@@ -119,7 +119,7 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
     // The admin session cookie belongs to the admin host, so the preview opens the long path there, not the brand subdomain.
     previewPath: brandSlug && locationSlug ? `${storefrontPath(brandSlug, false, MENU_CARD_ROUTE, locationSlug)}?preview=1` : null,
     products: brandProducts
-      .filter(product => !isSyntheticProduct(product) && soldAt(product, locationId)).sort((a, b) => sortOrder(a) - sortOrder(b))
+      .filter(product => !isSyntheticProduct(product) && soldAtLocation(product, locationId)).sort((a, b) => sortOrder(a) - sortOrder(b))
       .map(product => ({
         id: product.id, name: text(product.productName), description: text(product.description), price: Number(product.price) || 0,
         menuCardPrice: menuCardPrice({ price: Number(product.price) || 0, priceMenuCard: product.priceMenuCard }),
@@ -132,7 +132,7 @@ export async function readMenuCardEditor(input: unknown): Promise<MenuCardEditor
         imageUrl: typeof combo.imageUrl === 'string' && combo.imageUrl ? storefrontMedia(combo.imageUrl, 'comboMenus', combo.id, ['imageUrl']) : null,
         visible: menuCardComboShown(combo as MenuCardCombo, { brandId, locationId }, brandProducts as never),
       })),
-    categories: categories.docs.filter(doc => doc.data().isActive === true && (!doc.data().brandId || doc.data().brandId === brandId))
+    categories: categories.docs.filter(doc => categoryShownAt(doc.data(), { brandId, locationId }))
       .sort((a, b) => sortOrder(a.data()) - sortOrder(b.data())).map(doc => ({ id: doc.id, name: text(doc.data().categoryName) || doc.id })),
   };
 }

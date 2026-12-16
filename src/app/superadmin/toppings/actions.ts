@@ -5,20 +5,21 @@ import { revalidatePath } from 'next/cache';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
 import { AuthorityError } from '@/lib/access/authority';
-import { authorizeLocationCatalog, getLocationCatalogDocument, listLocationCatalog, mutateLocationCatalog, reorderLocationCatalog } from '@/lib/access/location-catalog';
+import { authorizeLocationCatalog, boundedProducts, catalogProductUse, getLocationCatalogDocument, listLocationCatalog, mutateLocationCatalog, removedLocations } from '@/lib/access/location-catalog';
 
 import type { Product, Topping, ToppingGroup } from '@/types';
-import { catalogIdentifier, toppingGroupSchema, toppingSchema } from '@/lib/superadmin/topping-catalog-schema';
+import { catalogIdentifier, isSingleChoice, singleChoiceDefaultError, toppingGroupSchema, toppingSchema } from '@/lib/superadmin/topping-catalog-schema';
 import { getProducts } from '@/app/superadmin/products/actions';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { revalidateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 
-// Bounded queries are deliberately fail-closed rather than silently ignoring usage.
-async function groupProducts(tx: FirebaseFirestore.Transaction, groupId: string) {
-  const rows = await tx.get(getAdminDb().collection('products').where('toppingGroupIds', 'array-contains', groupId).limit(501));
-  if (rows.size > 500) throw new Error('Gruppen bruges på for mange produkter til denne handling.');
-  return rows.docs;
+const groupQuery = (groupId: string) => getAdminDb().collection('products').where('toppingGroupIds', 'array-contains', groupId);
+const groupProducts = (tx: FirebaseFirestore.Transaction, groupId: string) => boundedProducts(tx, groupQuery(groupId));
+// Products may only lose a group or an option where they are no longer sold.
+async function refuseRemovedLocations(tx: FirebaseFirestore.Transaction, groupId: string, removed: string[], usesRow: (product: Record<string, any>) => boolean, message: string) {
+  const used = (await catalogProductUse(tx, groupQuery(groupId), removed)).filter(usesRow);
+  if (used.length) throw new Error(`${message} bruges af ${used.length === 1 ? '1 produkt' : `${used.length} produkter`} på de lokationer, du fjerner. Fjern det fra produkterne først, eller behold lokationerne.`);
 }
 function refreshCatalog() { revalidatePath('/superadmin/toppings'); revalidateTag('storefront'); }
 function removalValid(group: Record<string, any>, option: Record<string, any>) {
@@ -68,6 +69,10 @@ export async function createOrUpdateToppingGroup(
         if(children.size>100)throw new AuthorityError('too_many_records',409);
         if(children.docs.some(child=>!Array.isArray(child.data().locationIds)||!child.data().locationIds.every((location:string)=>groupData.locationIds.includes(location))))throw new AuthorityError('group_has_toppings_outside_scope',409);
         for (const child of children.docs) removalValid(effectiveGroup, child.data());
+        // Checked when a group becomes single choice; other group edits never trip over older data.
+        const defaultError = !isSingleChoice(before) && singleChoiceDefaultError(effectiveGroup, children.docs.map(child => child.data()));
+        if (defaultError) throw new Error(defaultError);
+        await refuseRemovedLocations(tx, groupId, removedLocations(before, effectiveGroup), () => true, 'Tilvalgsgruppen');
         const uses = await groupProducts(tx, groupId);
         if (uses.length && (before.kind ?? 'addition') !== (effectiveGroup.kind ?? 'addition')) throw new Error('Fjern gruppen fra produkterne før gruppetypen ændres.');
       }
@@ -84,7 +89,7 @@ export async function createOrUpdateToppingGroup(
 
 export async function deleteToppingGroup(groupId: string) {
     try {
-        if(!/^[A-Za-z0-9_-]{1,128}$/.test(groupId))throw new AuthorityError('invalid_identifier',400);
+        if(!catalogIdentifier.safeParse(groupId).success)throw new AuthorityError('invalid_identifier',400);
         const identity=await verifiedOrderflyIdentity(),db=getAdminDb();
         await db.runTransaction(async tx=>{
             const ref=db.collection('topping_groups').doc(groupId),group=await tx.get(ref);
@@ -148,7 +153,6 @@ export async function createOrUpdateTopping(
   try {
     const toppingId=validatedId||getAdminDb().collection('toppings').doc().id;
     await mutateLocationCatalog('toppings',toppingId,validatedId?'orderfly.catalog:edit':'orderfly.catalog:create',async(before,tx,identity)=>{
-      if(!/^[A-Za-z0-9_-]{1,128}$/.test(toppingData.groupId))throw new AuthorityError('invalid_identifier',400);
       const group=await tx.get(getAdminDb().collection('topping_groups').doc(toppingData.groupId));
       if(!group.exists||!toppingData.locationIds.every(location=>group.data()!.locationIds?.includes(location)))throw new AuthorityError('invalid_group_scope');
       await authorizeLocationCatalog(tx,identity,group.data()!,'orderfly.catalog:view');
@@ -156,6 +160,10 @@ export async function createOrUpdateTopping(
       if (formData.has('productId') && !toppingData.productId) delete next.productId;
       removalValid(group.data()!, next);
       await validateLinkedProduct(tx, next);
+      const siblings = await tx.get(getAdminDb().collection('toppings').where('groupId', '==', toppingData.groupId).limit(101));
+      const defaultError = singleChoiceDefaultError(group.data()!, [...siblings.docs.filter(row => row.id !== toppingId).map(row => row.data()), next], next);
+      if (defaultError) throw new Error(defaultError);
+      if (before) await refuseRemovedLocations(tx, before.groupId, removedLocations(before, next), product => Object.hasOwn(product.toppingOverrides ?? {}, toppingId) || Object.values(product.toppingGroupConditions ?? {}).some(ids => Array.isArray(ids) && ids.includes(toppingId)), 'Tilvalget');
       if (before && before.groupId !== toppingData.groupId && (await groupProducts(tx, before.groupId)).length) throw new Error('Tilvalget bruges på produkter og kan ikke flyttes til en anden gruppe.');
       return next;
     });
@@ -184,34 +192,13 @@ export async function deleteTopping(toppingId: string) {
     }
 }
 
-export async function updateToppingSortOrder(orderedToppings: {id: string, sortOrder: number}[]) {
-    try {
-        await reorderLocationCatalog('toppings',orderedToppings);
-        refreshCatalog();
-        return { message: 'Rækkefølgen af tilvalg er opdateret.', error: false };
-    } catch(e) {
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Kunne ikke opdatere rækkefølgen af tilvalg: ${errorMessage}`, error: true };
-    }
-}
-
-
-async function publicLocation(locationId:string){
-  if(!/^[A-Za-z0-9_-]{1,128}$/.test(locationId))return false;
-  const location=await getAdminDb().collection('locations').doc(locationId).get();return location.exists&&location.data()?.isActive===true;
-}
-export async function getToppingGroups(locationId?: string): Promise<ToppingGroup[]> {
-  if(!locationId)return (await listLocationCatalog('topping_groups') as ToppingGroup[]).sort((a,b)=>a.groupName.localeCompare(b.groupName));
-  if(!await publicLocation(locationId))return [];
-  const rows=await getAdminDb().collection('topping_groups').where('locationIds','array-contains',locationId).get();
-  return rows.docs.map(doc=>{const d=doc.data();return {id:doc.id,locationIds:[locationId],groupName:d.groupName,minSelection:d.minSelection,maxSelection:d.maxSelection,displayName:d.displayName,kind:d.kind,selectionMode:d.selectionMode,sortOrder:d.sortOrder} as ToppingGroup;}).sort((a,b)=>a.groupName.localeCompare(b.groupName));
+export async function getToppingGroups(): Promise<ToppingGroup[]> {
+  // The admin 'Rækkefølge' field orders groups; unnumbered groups follow by name.
+  return (await listLocationCatalog('topping_groups') as ToppingGroup[]).sort((a,b)=>(a.sortOrder??Infinity)-(b.sortOrder??Infinity)||a.groupName.localeCompare(b.groupName));
 }
 export async function getToppingGroupById(id:string):Promise<ToppingGroup|null>{return await getLocationCatalogDocument('topping_groups',id) as ToppingGroup|null;}
-export async function getToppings(locationId?: string): Promise<Topping[]> {
-  if(!locationId)return (await listLocationCatalog('toppings') as Topping[]).sort((a,b)=>a.toppingName.localeCompare(b.toppingName));
-  if(!await publicLocation(locationId))return [];
-  const rows=await getAdminDb().collection('toppings').where('locationIds','array-contains',locationId).where('isActive','==',true).get();
-  return rows.docs.map(doc=>{const d=doc.data();return {id:doc.id,locationIds:[locationId],groupId:d.groupId,toppingName:d.toppingName,price:d.price,isActive:true,isDefault:d.isDefault===true,sortOrder:d.sortOrder,maxQuantity:d.maxQuantity,productId:d.productId} as Topping;}).sort((a,b)=>(a.sortOrder??999)-(b.sortOrder??999));
+export async function getToppings(): Promise<Topping[]> {
+  return (await listLocationCatalog('toppings') as Topping[]).sort((a,b)=>a.toppingName.localeCompare(b.toppingName));
 }
 export async function getToppingById(id:string):Promise<Topping|null>{return await getLocationCatalogDocument('toppings',id) as Topping|null;}
 

@@ -88,6 +88,7 @@ async function checkout({discountReaders,existing=false,kind='none',identityClea
   '@/lib/printing/unpaid-acceptance-originals':acceptanceGraph('src/lib/printing/unpaid-acceptance-originals.ts'),
   '@/lib/marketing/store':{recordNewsletterConsent:async(...args)=>{events.push('newsletter-consent');if(fault==='newsletter-consent')throw Error('consent storage offline');return loadTs('src/lib/marketing/store.ts',{'server-only':{}}).recordNewsletterConsent(...args);}},
   '@/lib/synthetic-product':loadTs('src/lib/synthetic-product.ts'),
+  '@/lib/catalog/read-model':loadTs('src/lib/catalog/read-model.ts'),
   '@/lib/checkout-schema':loadTs('src/lib/checkout-schema.ts'),
   '@/lib/merchant-payment-methods':loadTs('src/lib/merchant-payment-methods.ts'),
   '@/lib/checkout-items':loadTs('src/lib/checkout-items.ts'),

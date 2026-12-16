@@ -1,26 +1,27 @@
-
-
 'use server';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getLocationCatalogDocument, listLocationCatalog, mutateLocationCatalog, reorderLocationCatalog } from '@/lib/access/location-catalog';
+import { catalogProductUse, getLocationCatalogDocument, listLocationCatalog, mutateLocationCatalog, removedLocations, reorderLocationCatalog } from '@/lib/access/location-catalog';
 
-import type { Category, Location } from '@/types';
+import type { Category } from '@/types';
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
+import { catalogIdentifier } from '@/lib/superadmin/topping-catalog-schema';
 
+// The owning brand is derived from the stored locations, never from the form.
 const categorySchema = z.object({
-  id: z.string().optional(),
-  brandId: z.string().min(1, 'A primary brand must be selected.'), // For validation, not storage
-  locationIds: z.array(z.string()).min(1, { message: 'At least one location must be selected.' }),
+  id: catalogIdentifier.optional(),
+  locationIds: z.array(catalogIdentifier).min(1, { message: 'At least one location must be selected.' }),
   categoryName: z.string().min(2, { message: 'Category name must be at least 2 characters.' }),
   description: z.string().optional(),
   isActive: z.boolean().default(false),
   sortOrder: z.coerce.number().optional(),
   icon: z.string().optional(),
 });
+
+const productsUsing = (categoryId: string) => getAdminDb().collection('products').where('categoryId', '==', categoryId);
+const productCount = (count: number) => count === 1 ? '1 produkt' : `${count} produkter`;
 
 export type FormState = {
   message: string;
@@ -31,25 +32,12 @@ export async function createOrUpdateCategory(
   prevState: FormState | null,
   formData: FormData
 ): Promise<FormState> {
-  await verifiedOrderflyIdentity();
   const rawData: Record<string, any> = Object.fromEntries(formData.entries());
 
   const locationIds = formData.getAll('locationIds');
   rawData.locationIds = Array.isArray(locationIds) ? locationIds : [locationIds].filter(Boolean);
 
   rawData.isActive = formData.has('isActive');
-
-  // We need brandId for validation, but we don't store it on the category document anymore.
-  // The form should provide a brandId to satisfy the schema.
-  if (!rawData.brandId) {
-    const firstLocationId = rawData.locationIds[0];
-    if (typeof firstLocationId==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(firstLocationId)) {
-        const locSnap = await getAdminDb().collection('locations').doc(firstLocationId).get();
-        if (locSnap.exists) {
-            rawData.brandId = (locSnap.data() as Location).brandId;
-        }
-    }
-  }
 
   const validatedFields = categorySchema.safeParse(rawData);
 
@@ -64,11 +52,22 @@ export async function createOrUpdateCategory(
     };
   }
 
-  const { id, brandId, ...categoryData } = validatedFields.data;
+  const { id, ...categoryData } = validatedFields.data;
 
   try {
     const categoryId=id||getAdminDb().collection('categories').doc().id;
-    await mutateLocationCatalog('categories',categoryId,id?'orderfly.catalog:edit':'orderfly.catalog:create',before=>({...before,...categoryData,id:categoryId}));
+    await mutateLocationCatalog('categories',categoryId,id?'orderfly.catalog:edit':'orderfly.catalog:create',async(before,tx)=>{
+      const after={...before,...categoryData,id:categoryId};
+      // Products keep a valid category: no hidden category and no location they are sold at may disappear.
+      const removed=removedLocations(before,after);
+      const moved=await catalogProductUse(tx,productsUsing(categoryId),removed);
+      if(moved.length)throw new Error(`Kategorien bruges af ${productCount(moved.length)} på de lokationer, du fjerner. Flyt produkterne til en anden kategori først.`);
+      if(before&&before.isActive!==false&&!after.isActive){
+        const active=(await catalogProductUse(tx,productsUsing(categoryId),before.locationIds)).filter(product=>product.isActive===true);
+        if(active.length)throw new Error(`Kategorien har aktive produkter (${active.length}). Flyt dem til en anden kategori, eller deaktivér dem først.`);
+      }
+      return after;
+    });
 
   } catch (e) {
     console.error(e);
@@ -83,7 +82,11 @@ export async function createOrUpdateCategory(
 
 export async function deleteCategory(categoryId: string) {
     try {
-        await mutateLocationCatalog('categories',categoryId,'orderfly.catalog:delete',()=>null);
+        await mutateLocationCatalog('categories',categoryId,'orderfly.catalog:delete',async(before,tx)=>{
+          const used=await catalogProductUse(tx,productsUsing(categoryId),before!.locationIds,false);
+          if(used.length)throw new Error(`Kategorien bruges af ${productCount(used.length)}. Flyt produkterne til en anden kategori, eller deaktivér kategorien i stedet.`);
+          return null;
+        });
         revalidatePath("/superadmin/categories");
     revalidateTag('storefront');
         return { message: "Category deleted successfully.", error: false };
@@ -106,15 +109,6 @@ export async function updateCategorySortOrder(orderedCategories: {id: string, so
     }
 }
 
-export async function getCategoriesForLocation(locationId: string): Promise<Category[]> {
-    if(!/^[A-Za-z0-9_-]{1,128}$/.test(locationId))return [];
-    const db=getAdminDb(),location=await db.collection('locations').doc(locationId).get();
-    if(!location.exists||location.data()?.isActive!==true)return [];
-    const querySnapshot=await db.collection('categories').where('locationIds','array-contains',locationId).where('isActive','==',true).get();
-    return querySnapshot.docs.map(doc=>{
-      const data=doc.data();return {id:doc.id,brandId:location.data()!.brandId,categoryName:data.categoryName,description:data.description||'',icon:data.icon||'',sortOrder:data.sortOrder??999,isActive:true,locationIds:[locationId]} as Category;
-    }).sort((a,b)=>(a.sortOrder??999)-(b.sortOrder??999));
-}
 export async function getCategories(brandId?: string): Promise<Category[]> {
     return (await listLocationCatalog('categories',brandId) as Category[]).sort((a,b)=>a.categoryName.localeCompare(b.categoryName));
 }

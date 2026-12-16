@@ -1,6 +1,7 @@
 import type { Allergen, ComboMenu, Location, Product } from '@/types';
 import { esmeraldaProductImage } from '@/lib/esmeralda-menu-images';
 import { comboEligible, comboProductsAvailable } from '@/lib/combo-eligibility';
+import { soldAtLocation } from '@/lib/catalog/read-model';
 import type { MenuCard, MenuCardLanguage } from './schema';
 import { menuCardComboSchedule } from './presentation';
 
@@ -30,7 +31,7 @@ type Scope = Pick<MenuCard, 'brandId' | 'locationId'>;
 /** Sold at this location under the storefront rules; combo-only products count (they are menu components). */
 function offered(product: MenuCardProduct, card: Scope): boolean {
   return product.isActive === true && product.brandId === card.brandId && product.isTestData !== true
-    && (!product.locationIds?.length || product.locationIds.includes(card.locationId));
+    && soldAtLocation(product, card.locationId);
 }
 
 /** Shown on this location's card: a visible menu whose every dish is sold here (combo-only components included). */
@@ -50,8 +51,7 @@ export function menuCardProductVisible(product: MenuCardProduct, card: Scope): b
  * (dineInOnly) are shown here although they cannot be ordered online.
  */
 export function menuCardComboVisible(combo: MenuCardCombo, card: Scope, now = new Date()): boolean {
-  return !!combo.locationIds?.includes(card.locationId)
-    && comboEligible({ ...combo, locationIds: combo.locationIds!, orderTypes: [], activeDays: [], activeTimeSlots: [], dineInOnly: false }, { brandId: card.brandId, locationId: card.locationId, now });
+  return comboEligible({ ...combo, locationIds: combo.locationIds ?? [], orderTypes: [], activeDays: [], activeTimeSlots: [], dineInOnly: false }, { brandId: card.brandId, locationId: card.locationId, now });
 }
 
 /** The menu's product groups with the components sold here; groups without any are left out. */

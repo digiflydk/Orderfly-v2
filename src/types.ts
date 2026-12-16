@@ -12,7 +12,6 @@
 // ----------------------------------------
 //
 
-import { z } from 'zod';
 import type * as FirebaseFirestore from 'firebase-admin/firestore';
 
 /**
@@ -1130,21 +1129,3 @@ export type MockProduct = {
   status: 'Active' | 'Draft';
 };
 
-
-// AI Flow Types
-export const MenuImportInputSchema = z.object({
-  menuImageUri: z
-    .string()
-    .describe(
-      "A photo of a menu, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
-    ),
-});
-export type MenuImportInput = z.infer<typeof MenuImportInputSchema>;
-
-const MenuItemSchema = z.object({
-  name: z.string().describe('The name of the menu item.'),
-  description: z.string().describe('A short description of the menu item.'),
-  price: z.number().describe('The price of the menu item.'),
-});
-export const MenuImportOutputSchema = z.array(MenuItemSchema).describe('An array of menu items extracted from the image.');
-export type MenuImportOutput = z.infer<typeof MenuImportOutputSchema>;

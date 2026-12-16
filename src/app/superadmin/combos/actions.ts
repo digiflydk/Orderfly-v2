@@ -5,10 +5,7 @@ import { promotionBoundary } from '@/lib/promotion-calendar';
 import { savedPromotionTimestamp } from '@/lib/server/promotion-timestamp';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { comboEligible } from '@/lib/combo-eligibility';
-import { storefrontRows } from '@/lib/storefront-cache';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
 import { getScopedDocument, listScopedDocuments, mutateScopedDocument } from '@/lib/access/scoped-data';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { ComboMenu, Product, Category, ProductForMenu } from '@/types';
@@ -85,7 +82,6 @@ export async function createOrUpdateCombo(
   formData: FormData
 ): Promise<FormState> {
   try {
-    await verifiedOrderflyIdentity();
     const id = formData.get('id') as string | null;
 
     const safeParseFloat = (value: FormDataEntryValue | null): number | undefined => {
@@ -211,9 +207,16 @@ export async function createOrUpdateCombo(
         const day = formData.get(key);
         if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) dataToSave[key] = savedPromotionTimestamp(day, before?.[key], key === 'endDate');
       }
+      // Stored orphaned locations are tolerated.
+      const liveLocations=[];
+      for(const locationId of comboData.locationIds)if((await tx.get(getAdminDb().collection('locations').doc(locationId))).exists)liveLocations.push(locationId);
       for(const productId of new Set(allProductIds)) {
-        const product=await tx.get(getAdminDb().collection('products').doc(productId));
-        if(!product.exists||product.data()?.brandId!==comboData.brandId)throw new Error('All selected products must belong to the selected brand.');
+        const product=await tx.get(getAdminDb().collection('products').doc(productId)),data=product.data();
+        if(!product.exists||data?.brandId!==comboData.brandId)throw new Error('All selected products must belong to the selected brand.');
+        const sold:string[]=Array.isArray(data?.locationIds)?data.locationIds:[];
+        // A deactivated (sold-out) product is handled by the storefront at runtime; only an active
+        // combo must name products that its locations sell, so an admin can always switch it off.
+        if(dataToSave.isActive===true&&sold.length&&liveLocations.some(locationId=>!sold.includes(locationId)))throw new Error(`Produktet "${data?.productName??productId}" sælges ikke på alle combo-menuens lokationer. Tilføj lokationerne på produktet, eller fjern det fra menuen.`);
       }
       return {...before,...omitUndefinedFields(dataToSave)};
     }, true);
@@ -273,23 +276,4 @@ export async function getComboById(comboId: string): Promise<ComboMenu | null> {
         } as ComboMenu;
     }
     return null;
-}
-
-export async function getActiveCombosForLocation(locationId: string): Promise<ComboMenu[]> {
-    const now = new Date();
-
-
-    const rows = await storefrontRows('comboMenus', '', locationId);
-    const allCombos = rows.map((data: any) => {
-      return {
-        ...data,
-        id: data.id,
-        startDate: data.startDate ? new Date(data.startDate).toISOString() : undefined,
-        endDate: data.endDate ? new Date(data.endDate).toISOString() : undefined,
-        createdAt: data.createdAt ? new Date(data.createdAt) : new Date(),
-        updatedAt: data.updatedAt ? new Date(data.updatedAt) : new Date(),
-      } as ComboMenu
-    });
-
-    return allCombos.filter(combo => comboEligible(combo, {locationId, now}));
 }

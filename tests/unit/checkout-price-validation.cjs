@@ -50,6 +50,7 @@ test('actual checkout action rejects tampering before side effects, allows valid
   '@/lib/checkout-price-validation':pricing,'@/lib/promotion-rules':rules,'@/lib/automatic-discounts':automatic,
   '@/lib/customer-identity':loadTs('src/lib/customer-identity.ts'),
   '@/lib/synthetic-product':loadTs('src/lib/synthetic-product.ts'),
+  '@/lib/catalog/read-model':loadTs('src/lib/catalog/read-model.ts'),
   '@/lib/checkout-schema':loadTs('src/lib/checkout-schema.ts'),
   '@/lib/merchant-payment-methods':loadTs('src/lib/merchant-payment-methods.ts'),
   '@/lib/checkout-items':loadTs('src/lib/checkout-items.ts'),

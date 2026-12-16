@@ -13,9 +13,10 @@ their schemas, dependencies, and how each collection connects Superadmin and the
 | **locations** | Stores each restaurant location tied to a brand. | Superadmin, Frontend | `src/app/superadmin/locations/actions.ts` |
 | **products** | Menu items with prices, allergens, toppings. | Superadmin (manage), Frontend (display) | `src/app/superadmin/products/actions.ts` |
 | **categories** | Logical grouping of products for menu display. | Superadmin (manage), Frontend (menu filters) | `src/app/superadmin/categories/actions.ts` |
-| **toppings** | Optional add-ons for products. | Superadmin (config), Frontend (selection) | `src/app/superadmin/toppings/actions.ts` |
+| **topping_groups** | Option groups attached to products (`toppingGroupIds`). | Superadmin (config), Frontend (selection) | `src/app/superadmin/toppings/actions.ts` |
+| **toppings** | Options inside a group. | Superadmin (config), Frontend (selection) | `src/app/superadmin/toppings/actions.ts` |
 | **allergens** | Lists allergen data connected to products. | Superadmin, Frontend | `src/app/superadmin/allergens/actions.ts` |
-| **combos** | Defines combo menu structures. | Superadmin | `src/app/superadmin/combos/actions.ts` |
+| **comboMenus** | Combo menu (Combo Deal) structures. | Superadmin, Frontend | `src/app/superadmin/combos/actions.ts` |
 | **standardDiscounts** | Automatic brand-wide discounts. | Superadmin | `src/app/superadmin/standard-discounts/actions.ts` |
 | **feedbackQuestionsVersion** | Versioned sets of post-order feedback questions. | Superadmin (config), Frontend (customer survey) | `src/app/superadmin/feedback/actions.ts` |
 | **orders** | Finalized customer orders with payment status. | Frontend (checkout/confirmation), Superadmin (dashboard) | Stripe webhook + Firestore server write |
@@ -29,19 +30,19 @@ their schemas, dependencies, and how each collection connects Superadmin and the
 | Collection | Key Fields | Type | Required | Notes |
 |-------------|-------------|------|----------|-------|
 | **products** | `brandId` | string | ✅ | Reference to brand |
-|  | `locationIds` | string[] | ✅ | Links product to one or more locations |
+|  | `locationIds` | string[] | optional | Empty = every location of the brand (products only) |
 |  | `categoryId` | string | ✅ | Linked to `categories` |
 |  | `productName` | string | ✅ | Display name |
 |  | `price` | number | ✅ | Default price |
-|  | `toppingGroupIds` | string[] | optional | Linked to `toppings` |
+|  | `toppingGroupIds` | string[] | optional | Linked to `topping_groups` |
 |  | `allergenIds` | string[] | optional | Linked to `allergens` |
 |  | `isActive` | boolean | ✅ | Controls visibility |
 |  | `createdAt` / `updatedAt` | timestamp | ✅ | System-managed |
 
 | **orders** | `brandId`, `locationId`, `items[]`, `total`, `paymentStatus` | various | ✅ | Written via Stripe webhook |
 | **feedbackQuestionsVersion** | `versionLabel`, `questions[]`, `language`, `orderTypes` | object | ✅ | Each version linked to specific order types |
-| **categories** | `name`, `sortOrder`, `isActive` | string/number/bool | ✅ | Used to structure menu hierarchy |
-| **toppings** | `groupName`, `items[]`, `maxSelectable` | string/array/number | ✅ | Defines topping selection rules |
+| **categories** | `brandId`, `locationIds`, `categoryName`, `sortOrder`, `isActive`, `icon` | string/array/number/bool | ✅ | An inactive or unassigned category hides its products on the menu and in checkout |
+| **topping_groups** / **toppings** | `groupName`, `minSelection`, `maxSelection`, `locationIds` / `groupId`, `toppingName`, `price`, `locationIds` | various | ✅ | Defines option selection rules |
 
 ---
 
@@ -87,4 +88,5 @@ erDiagram
 * `/docs/data-communication.md` — Communication paths
 * `/docs/data-flow.md` — System data flows
 * `/docs/architecture.md` — Global architecture diagram
-* `/docs/firestore-schema.md` — Detailed field-level schemas
+* `/docs/firestore-schema.md` — Detailed field-level schemas, including the meaning of an empty `locationIds`
+* `/docs/catalog-read-model.md` — Which catalog records a location shows and accepts

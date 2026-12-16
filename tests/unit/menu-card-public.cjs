@@ -29,7 +29,7 @@ function setup({card=storedCard(),place={brand,location},allowed=false,accessErr
   '@/lib/firebase-admin':{getAdminDb:()=>db},
   '@/ai/flows/translate-menu-text':{suggestMenuTranslations:async()=>{calls.translator++;throw new Error('the QR menu card never calls AI');}},
   '@/lib/data/brand-location':{getBrandAndLocation:async(brandSlug,locationSlug)=>{assert.deepEqual([brandSlug,locationSlug],['esmeralda','amager']);return place;}},
-  '@/lib/server/catalog':{getMenuForRender:async({brandId,locationId})=>{assert.deepEqual([brandId,locationId],['b1','l1']);return{categories:[],productsByCategory:{c:menu},fallbackUsed:false};}},
+  '@/lib/server/catalog':{getMenuForRender:async({brandId,locationId})=>{assert.deepEqual([brandId,locationId],['b1','l1']);return{categories:[],productsByCategory:{c:menu},fallbackUsed:false,offMenuProducts:[]};}},
   '@/lib/server/public-allergens':{getPublicAllergens:async()=>[]},
   '@/lib/access/orderfly-session':{requireOrderflyAccess:async(...args)=>{calls.access.push(args);if(accessError)throw accessError;if(!allowed)throw new AuthorityError('forbidden');return{};}},
   '@/lib/access/authority':{AuthorityError},

@@ -58,7 +58,8 @@ export async function loadPublicMenuCard(brandSlug: string, locationSlug: string
     // Active, non-test menus of this brand offered at this location: the storefront's cached read.
     storefrontRows('comboMenus', brand.id, location.id) as Promise<MenuCardCombo[]>,
   ]);
-  const products = Object.values(menu.productsByCategory).flat() as unknown as MenuCardProduct[];
+  // The card has its own sections, so a dish whose webshop category is hidden still shows on it.
+  const products = [...Object.values(menu.productsByCategory).flat(), ...menu.offMenuProducts] as unknown as MenuCardProduct[];
   const view = { isV2: storefrontV2Enabled(brand), auto, combos, openingHours: location.openingHours };
   const views = Object.fromEntries(MENU_CARD_LANGUAGES.map(language => [language, buildMenuCardView(card, products, allergens, language, view)])) as PublicMenuCard['views'];
   if (!views.da.sections.length) notFound();

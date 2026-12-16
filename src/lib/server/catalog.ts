@@ -1,81 +1,48 @@
-
-
-'use server';
-
 import "server-only";
 import { unstable_cache } from 'next/cache';
 import { storefrontMedia } from '@/lib/storefront-media';
-import { isSyntheticProduct } from '@/lib/synthetic-product';
+import { carriedByMenu, categoryShownAt, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
 import { getAdminDb } from "@/lib/firebase-admin";
-import type { MenuForRender, MenuCategory, MenuProduct, Category } from "@/types/menu";
-import type { Product } from '@/types';
+import type { MenuForRender } from "@/types/menu";
+import type { Category, Product } from '@/types';
 
-export type CatalogCounts = {
-  categories: number; products: number; toppings?: number; comboMenus?: number; discounts?: number;
-};
+const VIRTUAL_MENU_CATEGORY_ID = "__virtual_menu__";
 
-export async function getCatalogCounts(params: { brandId: string }): Promise<CatalogCounts> {
-  const db = getAdminDb(); const { brandId } = params;
-  const [cats, prods] = await Promise.all([
-    db.collection("categories").where("brandId","==",brandId).count().get(),
-    db.collection("products").where("brandId","==",brandId).count().get(),
-  ]);
-  let toppings=0, comboMenus=0, discounts=0;
-  try { toppings = (await db.collection("toppings").where("brandId","==",brandId).count().get()).data().count; } catch {}
-  try { comboMenus = (await db.collection("comboMenus").where("brandId","==",brandId).count().get()).data().count; } catch {}
-  try { discounts = (await db.collection("discounts").where("brandId","==",brandId).count().get()).data().count; } catch {}
-  return { categories: cats.data().count, products: prods.data().count, toppings, comboMenus, discounts };
-}
-
+/** The location's menu: online products of its shown categories, plus combo/restaurant-only products (see docs/catalog-read-model.md). */
 export async function getMenuForRender({ brandId, locationId }: { brandId: string, locationId: string }): Promise<MenuForRender> {
   return cachedMenu(brandId, locationId);
 }
 const cachedMenu = unstable_cache(async (brandId: string, locationId: string): Promise<MenuForRender> => {
   const db = getAdminDb();
-  
-  const categoriesQuery = db.collection("categories").where('locationIds', 'array-contains', locationId).where('isActive', '==', true);
-  const productsQuery = db.collection("products").where('brandId','==', brandId).where('isActive', '==', true);
-
+  const scope = { brandId, locationId };
   const [catsSnap, prodsSnap] = await Promise.all([
-    categoriesQuery.get(),
-    productsQuery.get(),
+    db.collection("categories").where('locationIds', 'array-contains', locationId).where('isActive', '==', true).get(),
+    db.collection("products").where('brandId', '==', brandId).where('isActive', '==', true).get(),
   ]);
 
-  const categories: MenuCategory[] = catsSnap.docs.filter(d => !d.data().brandId || d.data().brandId === brandId).map(d => storefrontMedia({ ...(d.data() as any), id:d.id }, 'categories', d.id));
-  
-  const allLocationProducts: MenuProduct[] = prodsSnap.docs
-      .filter(d => !isSyntheticProduct(d.data()))
-      .map(d => storefrontMedia({ ...(d.data() as any), id: d.id }, 'products', d.id))
-      .filter(p => !p.locationIds || p.locationIds.length === 0 || p.locationIds.includes(locationId));
+  const rows = catsSnap.docs.map(d => ({ ...d.data(), id: d.id }) as Category);
+  const shownIds = menuCategoryIds(rows, scope);
+  const categories = rows.filter(c => categoryShownAt(c, scope)).map(c => storefrontMedia(c, 'categories', c.id));
+  const available = prodsSnap.docs
+    .map(d => ({ ...d.data(), id: d.id }) as Product)
+    .filter(p => productAvailableAt(p, scope))
+    .map(p => storefrontMedia(p, 'products', p.id));
+  const products = available.filter(p => carriedByMenu(p, shownIds));
+  const offMenuProducts = available.filter(p => !carriedByMenu(p, shownIds));
 
-  const sortByOrder = (a:any,b:any)=>((typeof a.sortOrder==="number"?a.sortOrder:999999)-(typeof b.sortOrder==="number"?b.sortOrder:999999));
-  
+  const sortByOrder = (a: { sortOrder?: number }, b: { sortOrder?: number }) =>
+    (typeof a.sortOrder === "number" ? a.sortOrder : 999999) - (typeof b.sortOrder === "number" ? b.sortOrder : 999999);
   categories.sort(sortByOrder);
-  allLocationProducts.sort(sortByOrder);
+  products.sort(sortByOrder);
 
-  if (categories.length===0){
-    const FALLBACK_CAT_ID = "__virtual_menu__";
-    const fallbackCategories: MenuCategory[] = [{
-      id: FALLBACK_CAT_ID,
-      name: "Menu",
-      categoryName: "Menu",
-      isActive: true,
-    }];
-    const productsByCategory:Record<string, MenuProduct[]> = { [FALLBACK_CAT_ID]: allLocationProducts };
-    return { categories: fallbackCategories, productsByCategory, fallbackUsed: true };
+  // A location without shown categories lists every product under one virtual category.
+  if (!shownIds) {
+    const fallback = { id: VIRTUAL_MENU_CATEGORY_ID, categoryName: "Menu", isActive: true } as Category;
+    return { categories: [fallback], productsByCategory: { [VIRTUAL_MENU_CATEGORY_ID]: products }, fallbackUsed: true, offMenuProducts };
   }
-
-  const productsByCategory: Record<string,MenuProduct[]> = {};
-  for(const c of categories) productsByCategory[c.id]=[];
-  
-  for(const p of allLocationProducts){
-    const cid = (p as any).categoryId && productsByCategory[(p as any).categoryId] ? (p as any).categoryId : categories[0].id;
-    if (productsByCategory[cid]) {
-        productsByCategory[cid].push(p);
-    }
-  }
-  
-  for(const id of Object.keys(productsByCategory)) productsByCategory[id].sort(sortByOrder);
-  
-  return { categories, productsByCategory, fallbackUsed:false };
-}, ['storefront-menu-v2'], {revalidate:60,tags:['storefront']});
+  const productsByCategory: Record<string, Product[]> = Object.fromEntries(categories.map(c => [c.id, []]));
+  // A component or restaurant-only product outside the shown categories rides in the first one: the
+  // webshop does not list it, while combos and the QR menu card still find it.
+  for (const p of products) (productsByCategory[p.categoryId] ?? productsByCategory[categories[0].id]).push(p);
+  return { categories, productsByCategory, fallbackUsed: false, offMenuProducts };
+}, ['storefront-menu-v3'], { revalidate: 60, tags: ['storefront'] });

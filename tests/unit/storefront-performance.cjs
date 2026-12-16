@@ -32,8 +32,8 @@ test('inline pictures become short versioned URLs; image response is compressed,
 });
 test('menu cache separates tenants and locations and refreshes after tag invalidation',async()=>{
  const cache=new Map();let reads=0;let productName='old';const options=[];
- const db={collection:collection=>{const filters={};const q={where:(k,op,v)=>{filters[k]=v;return q;},get:async()=>{reads++;return {docs:[{id:collection==='products'?'p':'c',data:()=>collection==='products'?{productName,brandId:filters.brandId,isActive:true,categoryId:'c'}:{categoryName:'Pizza'}}]};}};return q;}};
- const catalog=load('src/lib/server/catalog.ts',{'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/storefront-media':media,'@/lib/synthetic-product':require('../helpers/load-ts.cjs').loadTs('src/lib/synthetic-product.ts'),'next/cache':{unstable_cache:(fn,keys,opts)=>{options.push(opts);return async(...args)=>{const key=JSON.stringify([keys,args]);if(!cache.has(key))cache.set(key,await fn(...args));return cache.get(key);};}}});
+ const db={collection:collection=>{const filters={};const q={where:(k,op,v)=>{filters[k]=v;return q;},get:async()=>{reads++;return {docs:[{id:collection==='products'?'p':'c',data:()=>collection==='products'?{productName,brandId:filters.brandId,isActive:true,categoryId:'c'}:{categoryName:'Pizza',isActive:true,locationIds:[filters.locationIds]}}]};}};return q;}};
+ const catalog=load('src/lib/server/catalog.ts',{'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/storefront-media':media,'@/lib/catalog/read-model':require('../helpers/load-ts.cjs').loadTs('src/lib/catalog/read-model.ts'),'next/cache':{unstable_cache:(fn,keys,opts)=>{options.push(opts);return async(...args)=>{const key=JSON.stringify([keys,args]);if(!cache.has(key))cache.set(key,await fn(...args));return cache.get(key);};}}});
  await catalog.getMenuForRender({brandId:'a',locationId:'l'});await catalog.getMenuForRender({brandId:'a',locationId:'l'});assert.equal(reads,2);
  await catalog.getMenuForRender({brandId:'b',locationId:'l'});assert.equal(reads,4);
  await catalog.getMenuForRender({brandId:'b',locationId:'other'});assert.equal(reads,6);

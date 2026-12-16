@@ -1,16 +1,4 @@
-
-// src/app/[brandSlug]/page.tsx
-import EmptyState from "@/components/ui/empty-state";
-import { getBrandAndLocation } from "@/lib/data/brand-location";
-import { getCatalogCounts, getMenuForRender } from "@/lib/server/catalog";
-import { logDiag } from "@/lib/log";
-import ProductGrid from "@/components/catalog/product-grid";
-import type { AsyncPageProps } from "@/types/next-async-props";
-import { resolveParams, resolveSearchParams } from "@/lib/next/resolve-props";
-import type { MenuData, Category, Product } from "@/types/menu";
-import { productsForCategory } from "@/lib/menu-helpers";
-import { getBrandBySlug } from "@/lib/data/brand-location";
-import { getLocationsForBrand } from "@/lib/data/brand-location";
+import { getBrandBySlug, getLocationsForBrand } from "@/lib/data/brand-location";
 import type { Brand, Location } from "@/types";
 import { LocationCard } from "@/components/location-card";
 import { notFound, redirect } from "next/navigation";

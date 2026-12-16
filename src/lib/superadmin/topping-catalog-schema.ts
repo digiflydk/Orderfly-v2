@@ -35,6 +35,22 @@ export const toppingOverridesSchema = z.record(catalogIdentifier, z.object({
   isAvailable: z.boolean().optional(),
 }).strict()).refine(value => Object.keys(value).length <= 500, 'For mange tilvalgsindstillinger.');
 
+/**
+ * Single choice (selectionMode 'single' or maxSelection 1, as in the storefront) allows one active
+ * default per location: the storefront resolves options per location. With `focus`, only conflicts
+ * that involve that option are reported, so an unrelated edit never trips over older data.
+ */
+type DefaultOption = {isDefault?:boolean;isActive?:boolean;locationIds?:string[]};
+type ChoiceGroup = {selectionMode?:string;maxSelection?:number};
+export const isSingleChoice = (group: ChoiceGroup) => group.selectionMode === 'single' || group.maxSelection === 1;
+export function singleChoiceDefaultError(group: ChoiceGroup, options: DefaultOption[], focus?: DefaultOption): string | null {
+  if (!isSingleChoice(group)) return null;
+  const isDefault = (option: DefaultOption) => option.isDefault === true && option.isActive !== false;
+  const defaults = options.filter(isDefault);
+  const locations = focus ? (isDefault(focus) ? focus.locationIds ?? [] : []) : [...new Set(defaults.flatMap(option => option.locationIds ?? []))];
+  const clash = locations.some(location => defaults.filter(option => option.locationIds?.includes(location)).length > 1);
+  return clash ? 'En gruppe med ét valg kan højst have ét standardvalg pr. lokation.' : null;
+}
 type Group = {id:string;kind?:string;selectionMode?:string;minSelection?:number;maxSelection?:number};
 type Option = {productId?:string;id:string;groupId:string;locationIds?:string[];price?:number;isDefault?:boolean;maxQuantity?:number};
 export function validateToppingOverrides(value: unknown, attached: string[], groups: Group[], options: Option[], locations: string[]): string | null {

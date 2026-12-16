@@ -1,20 +1,25 @@
 import 'server-only';
 
-import type { Firestore } from 'firebase-admin/firestore';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
 
 const includesProduct = (value: unknown, productId: string): boolean =>
   Array.isArray(value) && value.includes(productId);
 
-/** References stay with their source brand, including inactive/scheduled records. */
+/**
+ * Combo menus, product discounts and upsells of the brand that use the product,
+ * including inactive/scheduled records. With a transaction the reads join it.
+ */
 export async function getProductBrandReferences(
   db: Firestore,
   brandId: string,
   productId: string,
+  tx?: Transaction,
 ): Promise<string[]> {
   const [combos, discounts, upsells] = await Promise.all(
-    ['comboMenus', 'standard_discounts', 'upsells'].map(collection =>
-      db.collection(collection).where('brandId', '==', brandId).get(),
-    ),
+    ['comboMenus', 'standard_discounts', 'upsells'].map(collection => {
+      const query = db.collection(collection).where('brandId', '==', brandId);
+      return tx ? tx.get(query) : query.get();
+    }),
   );
   const references: string[] = [];
   const label = (kind: string, name: unknown, id: string) =>

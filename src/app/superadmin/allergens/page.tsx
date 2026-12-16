@@ -1,6 +1,5 @@
 
 import { getAllergens } from './actions';
-import type { Allergen } from '@/types';
 import { AllergensClientPage } from './client-page';
 
 export default async function AllergensPage() {

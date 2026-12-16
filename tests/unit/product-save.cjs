@@ -246,3 +246,61 @@ test('product copying cannot use foreign references or source permissions from a
   assert.equal(result.success,false);assert.deepEqual(f.writes,[]);
  }
 });
+
+const ownImage='https://firebasestorage.googleapis.com/v0/b/orderfly-test.invalid/o/'+encodeURIComponent('brands/b/products/hellerup/old.jpg')+'?alt=media&token=t';
+for(const [path,reference]of [
+ ['comboMenus/meal',{comboName:'QA Meal',productGroups:[{productIds:['hellerup']}]}],
+ ['standard_discounts/offer',{discountName:'QA Offer',discountType:'product',referenceIds:['hellerup']}],
+ ['upsells/extra',{upsellName:'QA Upsell',isActive:false,offerProductIds:['hellerup']}],
+])test(`delete is refused while ${path} uses the product`,async()=>{
+ const f=fixture();f.records.set(path,{brandId:'b',...reference});f.records.get('products/hellerup').imageUrl=ownImage;
+ const result=await f.actions.deleteProduct('hellerup');
+ assert.equal(result.error,true);assert.ok(result.message.includes(`"${reference.comboName||reference.discountName||reference.upsellName}" (${path.split('/')[1]})`),result.message);
+ assert.ok(f.records.has('products/hellerup'));assert.deepEqual(f.writes,[]);assert.equal(f.storageCalls.length,0);
+});
+test('delete ignores references in another brand and keeps the image, which copies may share',async()=>{
+ const f=fixture();f.records.set('comboMenus/other',{brandId:'c',productGroups:[{productIds:['hellerup']}]});f.records.get('products/hellerup').imageUrl=ownImage;
+ const result=await f.actions.deleteProduct('hellerup');
+ assert.equal(result.error,false,result.message);assert.equal(f.records.has('products/hellerup'),false);
+ assert.equal(f.storageCalls.length,0);
+});
+test('delete without permission neither reveals references nor deletes',async()=>{
+ const f=fixture();f.records.set('comboMenus/meal',{brandId:'b',comboName:'Secret Meal',productGroups:[{productIds:['hellerup']}]});
+ f.records.get('platformAdminControl/access-v1').memberships[0].active=false;
+ const result=await f.actions.deleteProduct('hellerup');
+ assert.equal(result.error,true);assert.doesNotMatch(result.message,/Secret Meal/);assert.ok(f.records.has('products/hellerup'));
+});
+test('product copy stays in the source brand, starts inactive, is named (kopi) and sits next to the source',async()=>{
+ const f=fixture();Object.assign(f.records.get('products/hellerup'),{isActive:true,sortOrder:4});
+ const result=await f.actions.duplicateProducts({productIds:['hellerup'],targetBrandId:'b',targetLocationIds:['l2']});
+ assert.equal(result.success,true,result.message);
+ const copy=f.records.get(f.writes[0]);
+ assert.equal(copy.isActive,false);assert.equal(copy.productName,'Existing Hellerup (kopi)');assert.equal(copy.sortOrder,4);assert.equal(copy.brandId,'b');
+ assert.equal(f.records.get('products/hellerup').isActive,true);
+});
+test('product copy into another brand is refused',async()=>{
+ const f=fixture();
+ const result=await f.actions.duplicateProducts({productIds:['hellerup'],targetBrandId:'c',targetLocationIds:['foreign']});
+ assert.equal(result.success,false);assert.match(result.message,/eget brand/);assert.deepEqual(f.writes,[]);
+});
+test('product copy validates topping conditions at the target locations',async()=>{
+ const f=fixture();
+ f.records.set('topping_groups/g3',{groupName:'QA Dressing',locationIds:['l','l2']});
+ f.records.set('toppings/trigger',{groupId:'g2',toppingName:'QA Salad',isActive:true,locationIds:['l2'],price:0});
+ Object.assign(f.records.get('products/hellerup'),{toppingGroupIds:['g2','g3'],toppingGroupConditions:{g3:['trigger']}});
+ const blocked=await f.actions.duplicateProducts({productIds:['hellerup'],targetBrandId:'b',targetLocationIds:['l']});
+ assert.equal(blocked.success,false);assert.deepEqual(f.writes,[]);
+ const copied=await f.actions.duplicateProducts({productIds:['hellerup'],targetBrandId:'b',targetLocationIds:['l2']});
+ assert.equal(copied.success,true,copied.message);assert.deepEqual(f.records.get(f.writes[0]).toppingGroupConditions,{g3:['trigger']});
+});
+test('featured, new and popular are exclusive on the server too',async()=>{
+ const f=fixture();
+ const result=await f.actions.createOrUpdateProduct(null,form({isFeatured:'true',isNew:'true'}));
+ assert.equal(result.ok,false);assert.match(result.error.message,/isFeatured: Vælg højst én/);assert.equal(f.writes.length,0);
+ assert.equal((await f.actions.createOrUpdateProduct(null,form({isFeatured:'true',isNew:'false'}))).ok,true);
+});
+test('admin product lookup reads in one batch and still checks every record scope',async()=>{
+ const f=fixture();f.records.set('products/foreign',{brandId:'c',productName:'CPH',price:1,locationIds:['foreign']});
+ assert.deepEqual((await f.actions.getProductsByIds(['hellerup','missing','foreign'],'b')).map(p=>p.id),['hellerup']);
+ f.failure.permission=true;await assert.rejects(()=>f.actions.getProductsByIds(['hellerup'],'b'));
+});

@@ -1,5 +1,4 @@
 
-import type { Product, Brand, Category } from '@/types';
 import { getProducts } from './actions';
 import { getBrands } from '@/app/superadmin/brands/actions';
 import { getCategories } from '@/app/superadmin/categories/actions';
@@ -8,6 +7,7 @@ import { ProductsClientPage } from './client-page';
 import { isAdminReady } from '@/lib/runtime';
 import EmptyState from '@/components/ui/empty-state';
 import { upsellClientData } from '@/lib/upsell-serialization';
+import { categoryBrandIds } from '@/components/superadmin/catalog-list/filter';
 
 async function ProductsPageContent() {
     const [products, brands, categories, locations] = await Promise.all([
@@ -31,6 +31,7 @@ async function ProductsPageContent() {
             initialProducts={upsellClientData(productsWithDetails)}
             brands={upsellClientData(brands)}
             locations={upsellClientData(locations)}
+            categories={categories.map(c => ({ id: c.id, name: c.categoryName, brandIds: categoryBrandIds(c, locations) }))}
         />
     );
 }

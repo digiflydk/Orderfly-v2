@@ -2,18 +2,15 @@
 
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { requirePlatformSuperuser } from '@/lib/access/orderfly-session';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { FoodCategory } from '@/types';
-import { z } from 'zod';
-import { redirect } from 'next/navigation';
+import { foodCategorySchema } from '@/lib/superadmin/food-category-schema';
+import { catalogIdentifier } from '@/lib/superadmin/topping-catalog-schema';
 
-const foodCategorySchema = z.object({
-  id: z.string().optional(),
-  name: z.string().min(2, { message: 'Category name must be at least 2 characters.' }),
-  description: z.string().optional(),
-});
+// Brands' public data shows their food categories.
+function refreshFoodCategories() { revalidatePath('/superadmin/food-categories'); revalidateTag('storefront'); }
 
 export type FormState = {
   message: string;
@@ -51,17 +48,21 @@ export async function createOrUpdateFoodCategory(
     const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
     return { message: `Failed to save category: ${errorMessage}`, error: true };
   }
-  
-  revalidatePath('/superadmin/food-categories');
-  redirect('/superadmin/food-categories');
+
+  refreshFoodCategories();
+  return { message: 'Køkkentypen er gemt.', error: false };
 }
 
 export async function deleteFoodCategory(categoryId: string) {
     try {
         await requirePlatformSuperuser();
-        const db = getAdminDb();
-        await db.collection("food_categories").doc(categoryId).delete();
-        revalidatePath("/superadmin/food-categories");
+        const id = catalogIdentifier.parse(categoryId), db = getAdminDb();
+        await db.runTransaction(async tx => {
+          const used = await tx.get(db.collection('brands').where('foodCategories', 'array-contains', id).limit(1));
+          if (!used.empty) throw new Error('Køkkentypen bruges af et eller flere brands. Fjern den fra brandene før sletning.');
+          tx.delete(db.collection('food_categories').doc(id));
+        });
+        refreshFoodCategories();
         return { message: "Food Category deleted successfully.", error: false };
     } catch (e) {
         console.error(e);

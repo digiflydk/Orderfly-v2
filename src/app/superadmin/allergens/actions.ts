@@ -10,9 +10,10 @@ import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { FieldValue } from 'firebase-admin/firestore';
 import { MENU_CARD_LIMITS } from '@/lib/menu-card/schema';
+import { catalogIdentifier } from '@/lib/superadmin/topping-catalog-schema';
 
 const allergenSchema = z.object({
-  id: z.string().optional(),
+  id: catalogIdentifier.optional(),
   allergenName: z.string().min(2, { message: 'Allergen name must be at least 2 characters.' }),
   icon: z.string().optional(),
   isActive: z.preprocess((val) => val === 'on' || val === true, z.boolean()),
@@ -67,8 +68,12 @@ export async function createOrUpdateAllergen(
 export async function deleteAllergen(allergenId: string) {
     try {
         await requirePlatformSuperuser();
-        const db = getAdminDb();
-        await db.collection("allergens").doc(allergenId).delete();
+        const id = catalogIdentifier.parse(allergenId), db = getAdminDb();
+        await db.runTransaction(async tx => {
+          const used = await tx.get(db.collection('products').where('allergenIds', 'array-contains', id).limit(1));
+          if (!used.empty) throw new Error('Allergenet bruges på produkter. Deaktivér det i stedet, eller fjern det fra produkterne først.');
+          tx.delete(db.collection('allergens').doc(id));
+        });
         revalidatePath("/superadmin/allergens");
         revalidateTag("storefront");
         return { message: "Allergen deleted successfully.", error: false };

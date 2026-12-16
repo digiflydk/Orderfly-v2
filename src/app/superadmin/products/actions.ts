@@ -5,79 +5,21 @@ import 'server-only';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
-import { toppingOverridesSchema, validateToppingOverrides, catalogIdentifier } from '@/lib/superadmin/topping-catalog-schema';
+import { catalogIdentifier, toppingOverridesSchema, validateToppingOverrides } from '@/lib/superadmin/topping-catalog-schema';
 import { toppingConditionsSchema, validateToppingConditions } from '@/lib/topping-condition-validation';
 import type { Topping, ToppingGroup } from '@/types';
 import { createHash } from 'node:crypto';
 import { requireOrderflyAccess, verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
-import { authorizeTransaction, getScopedDocument, listScopedDocuments, mutateScopedDocument } from '@/lib/access/scoped-data';
+import { authorizeTransaction, documentScope, getScopedDocument, listScopedDocuments, mutateScopedDocument } from '@/lib/access/scoped-data';
 import { uploadProductImage } from '@/lib/superadmin/product-image-storage';
 import { getProductBrandReferences } from '@/lib/superadmin/product-brand-references';
-import { getAdminDb } from '@/lib/firebase-admin';
 import type { Product, ProductForMenu } from '@/types';
 import * as admin from 'firebase-admin';
-import { menuProduct, publicMenuProducts } from '@/lib/server/menu-products';
+import { menuProduct } from '@/lib/server/menu-payload';
 import { upsellClientData } from '@/lib/upsell-serialization';
-import { productTranslationSchema, type ProductTranslation } from '@/lib/menu-card/schema';
-
-const asBool = (v: unknown) => {
-  if (v === true || v === false) return v;
-  if (v == null) return undefined;
-  const s = String(v).toLowerCase().trim();
-  return ['1', 'true', 'on', 'yes', 'checked'].includes(s);
-};
-
-const optionalNonNegativePrice = z.preprocess(
-  value => value === '' || value == null ? undefined : value,
-  z.coerce.number().min(0, 'Price must be a non-negative number.').optional(),
-);
-
-const baseFields = {
-  id: z.preprocess(value => value === '' ? undefined : value, z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional().nullable()),
-  creationKey: z.string().uuid().optional(),
-  originalBrandId: z.string().min(1).optional(),
-  brandId: z.string().min(1, 'A brand must be selected.'),
-  locationIds: z.array(z.string()).optional().default([]),
-  categoryId: z.string().min(1, 'A category must be selected.'),
-  productName: z.string().min(2, 'Product name must be at least 2 characters.'),
-  description: z.string().optional(),
-  price: z.coerce.number().min(0, 'Price must be a non-negative number.'),
-  priceDelivery: optionalNonNegativePrice,
-  priceMenuCard: optionalNonNegativePrice,
-  enProductName: productTranslationSchema.shape.productName.optional(),
-  enDescription: productTranslationSchema.shape.description.optional(),
-  allergenIds: z.array(z.string()).optional().default([]),
-  toppingGroupIds: z.array(catalogIdentifier).max(100).optional().default([]),
-  toppingOverrides: z.preprocess(value => {
-    if (typeof value !== 'string') return value;
-    try { return JSON.parse(value); } catch { return null; }
-  }, toppingOverridesSchema.optional()),
-  toppingGroupConditions: z.preprocess(value => {
-    if (typeof value !== 'string') return value;
-    try { return JSON.parse(value); } catch { return null; }
-  }, toppingConditionsSchema.optional()),
-  isTestData: z.preprocess(asBool,z.boolean()).optional(),
-  comboOnly: z.preprocess(asBool,z.boolean()).optional(),
-  dineInOnly: z.preprocess(asBool,z.boolean()).optional(),
-  imageUrl: z.any().optional(),
-};
-
-const createSchema = z.object({
-  ...baseFields,
-  isActive: z.preprocess(asBool, z.boolean()).optional().default(false),
-  isFeatured: z.preprocess(asBool, z.boolean()).optional().default(false),
-  isNew: z.preprocess(asBool, z.boolean()).optional().default(false),
-  isPopular: z.preprocess(asBool, z.boolean()).optional().default(false),
-});
-
-const updateSchema = z.object({
-  ...baseFields,
-  isActive: z.preprocess(asBool, z.boolean()).optional(),
-  isFeatured: z.preprocess(asBool, z.boolean()).optional(),
-  isNew: z.preprocess(asBool, z.boolean()).optional(),
-  isPopular: z.preprocess(asBool, z.boolean()).optional(),
-});
-
+import type { ProductTranslation } from '@/lib/menu-card/schema';
+import { productCreateSchema, productUpdateSchema } from '@/lib/superadmin/product-schema';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 type ActionOk = { ok: true; id: string };
 type ActionErr = { ok: false; error: { message: string, code?: string, detail?: string } };
@@ -118,7 +60,7 @@ function mergeEnglish(stored: Product['translations'], english: Partial<ProductT
 
 export async function createOrUpdateProduct(prevState: FormState | null, formData: FormData): Promise<FormState> {
     const id = formData.get('id')?.toString();
-    const schema = id ? updateSchema : createSchema;
+    const schema = id ? productUpdateSchema : productCreateSchema;
     const rawData: Record<string, unknown> = Object.fromEntries(formData);
     // HTML forms use the same name for each checked box, including a single choice.
     for (const key of ['locationIds', 'toppingGroupIds', 'allergenIds']) {
@@ -149,22 +91,6 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       Object.entries(productData).filter(([, value]) => value !== undefined),
     );
 
-    // quick sanity before DB (helps catch type issues early)
-    const sanity = {
-        price: typeof (toWrite as any).price,
-        isActive: typeof (toWrite as any).isActive,
-        locationIdsIsArray: Array.isArray((toWrite as any).locationIds),
-    };
-    if (sanity.price !== 'number' || Number.isNaN((toWrite as any).price)) {
-        return { ok: false, error: { message: 'Invalid price', detail: 'Price must be a number.' } };
-    }
-    if ((toWrite as any).isActive !== undefined && sanity.isActive !== 'boolean') {
-        return { ok: false, error: { message: 'Invalid isActive', detail: 'Must be boolean.' } };
-    }
-    if ((toWrite as any).locationIds && !sanity.locationIdsIsArray) {
-        return { ok: false, error: { message: 'Invalid locationIds', detail: 'Must be string[]' } };
-    }
-  
     try {
       const permission = `orderfly.catalog:${id ? 'edit' : 'create'}`;
       const identity = await verifiedOrderflyIdentity();
@@ -222,15 +148,12 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
           requiredLocationIds.some(locationId => !categoryLocations.includes(locationId))) {
         throw new Error('The category must belong to the brand and be available at the selected locations.');
       }
-      const conditionGroups: ToppingGroup[] = [];
-      for (const groupId of productData.toppingGroupIds) {
-        const group = await db.collection('topping_groups').doc(groupId).get();
-        const groupLocations: string[] = group.data()?.locationIds || [];
-        if (group.exists) conditionGroups.push({ ...group.data(), id: group.id } as ToppingGroup);
-        if (!group.exists || !groupLocations.some(locationId => brandLocationIds.has(locationId))) {
-          throw new Error('Every topping group must belong to the selected brand.');
-        }
+      const groupDocs = productData.toppingGroupIds.length
+        ? await db.getAll(...productData.toppingGroupIds.map(groupId => db.collection('topping_groups').doc(groupId))) : [];
+      if (groupDocs.some(group => !group.exists || !group.data()?.locationIds?.some((locationId: string) => brandLocationIds.has(locationId)))) {
+        throw new Error('Every topping group must belong to the selected brand.');
       }
+      const conditionGroups = groupDocs.map(group => ({ ...group.data(), id: group.id } as ToppingGroup));
       const overrides = toppingOverridesSchema.parse(productData.toppingOverrides ?? existing.data()?.toppingOverrides ?? {});
       if (productData.toppingOverrides !== undefined) toWrite.toppingOverrides = overrides;
       const overrideDocs = await Promise.all(Object.keys(overrides).map(optionId => db.collection('toppings').doc(optionId).get()));
@@ -244,11 +167,9 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         .map(doc => ({ ...doc.data(), id: doc.id } as Topping));
       const conditionError = validateToppingConditions(conditions, productData.toppingGroupIds, conditionGroups, conditionToppings, requiredLocationIds);
       if (conditionError) throw new Error(conditionError);
-      for (const allergenId of productData.allergenIds) {
-        if (!(await db.collection('allergens').doc(allergenId).get()).exists) {
-          throw new Error('A selected allergen no longer exists.');
-        }
-      }
+      const allergenDocs = productData.allergenIds.length
+        ? await db.getAll(...productData.allergenIds.map(allergenId => db.collection('allergens').doc(allergenId))) : [];
+      if (allergenDocs.some(allergen => !allergen.exists)) throw new Error('A selected allergen no longer exists.');
 
       if (image instanceof File && image.size > 0) {
         toWrite.imageUrl = await uploadProductImage(image, productData.brandId, ref.id);
@@ -318,7 +239,8 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         console.error('[products.createOrUpdate] Cache refresh failed', error);
       }
       return { ok: true, id: ref.id };
-    } catch (e: any) {
+    } catch (error) {
+      const e = error as { code?: string | number; message?: string; stack?: string } | undefined;
       if (id && (e?.code === 9 || e?.code === 'failed-precondition')) {
         return { ok: false, error: { code: 'product/stale-edit', message: 'The product changed while saving. Reload it before trying again. Your entries are preserved.' } };
       }
@@ -331,7 +253,7 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         ok: false,
         error: {
           message: 'Product could not be saved',
-          code: e?.code ?? 'unknown',
+          code: String(e?.code ?? 'unknown'),
           detail: e?.message ?? 'No details from Firestore',
         },
       };
@@ -344,14 +266,17 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
 export async function deleteProduct(productId: string) {
     try {
         const db = getAdminDb();
-        await mutateScopedDocument('products', productId, 'orderfly.catalog:delete', 'locations', async (_,tx) => {
-          const links=await tx.get(db.collection('toppings').where('productId','==',productId).limit(1));
-          if(!links.empty)throw new Error('Produktet bruges som tilvalg. Fjern produktreferencen før sletning.');
+        await mutateScopedDocument('products', productId, 'orderfly.catalog:delete', 'locations', async (before, tx) => {
+          const links = await tx.get(db.collection('toppings').where('productId', '==', productId).limit(1));
+          if (!links.empty) throw new Error('Produktet bruges som tilvalg. Fjern produktreferencen før sletning.');
+          // Checked after authorization, so reference names are only shown to someone allowed to delete.
+          const references = await getProductBrandReferences(db, before!.brandId, productId, tx);
+          if (references.length) throw new Error(`Produktet bruges af: ${references.join('; ')}. Fjern det derfra før sletning (inaktive er medregnet).`);
           return null;
         });
-        revalidatePath("/superadmin/products");
-    revalidateTag('storefront');
-        return { message: "Product deleted successfully.", error: false };
+        revalidatePath('/superadmin/products');
+        revalidateTag('storefront');
+        return { message: 'Product deleted successfully.', error: false };
     } catch (e) {
         console.error(e);
         const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
@@ -362,7 +287,7 @@ export async function deleteProduct(productId: string) {
 export async function updateProductSortOrder(orderedProducts: {id: string, sortOrder: number}[]) {
     try {
         const db = getAdminDb();
-        const rows = z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/), sortOrder: z.number().int().min(0) }).strict()).max(400).parse(orderedProducts);
+        const rows = z.array(z.object({ id: catalogIdentifier, sortOrder: z.number().int().min(0) }).strict()).max(400).parse(orderedProducts);
         if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Duplicate product.');
         const identity = await verifiedOrderflyIdentity();
         await db.runTransaction(async tx => {
@@ -376,7 +301,7 @@ export async function updateProductSortOrder(orderedProducts: {id: string, sortO
           for (const row of updates) tx.update(row.ref, { sortOrder: row.sortOrder });
         });
         revalidatePath('/superadmin/products');
-    revalidateTag('storefront');
+        revalidateTag('storefront');
         return { message: 'Product order updated.', error: false };
     } catch(e) {
         const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
@@ -385,7 +310,6 @@ export async function updateProductSortOrder(orderedProducts: {id: string, sortO
 }
 
 export async function getProducts(): Promise<Product[]> {
-    const db = getAdminDb();
     // New/imported products may not have sortOrder yet; orderBy would omit them.
     const querySnapshot = { docs: await listScopedDocuments('products', 'orderfly.catalog:view', 'locations') };
     const products = querySnapshot.docs.map(doc => upsellClientData({ ...doc.data(), id: doc.id })) as Product[];
@@ -394,7 +318,6 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export async function getProductById(productId: string): Promise<Product | null> {
-    const db = getAdminDb();
     const docSnap = await getScopedDocument('products', productId, 'orderfly.catalog:view', 'locations');
     if (docSnap) {
         return upsellClientData({ ...docSnap.data(), id: docSnap.id }) as Product;
@@ -402,22 +325,30 @@ export async function getProductById(productId: string): Promise<Product | null>
     return null;
 }
 
-export async function getProductsByIds(productIds: string[], brandId?: string, locationId?: string): Promise<ProductForMenu[]> {
-    const ids = [...new Set(z.array(z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)).max(500).parse(productIds))];
-    if (locationId) {
-      if (!brandId) throw new Error('A brand is required for a public menu.');
-      return publicMenuProducts(locationId, ids, brandId);
-    }
-    // Admin selectors may include inactive products, with per-record scope checks.
+/** Admin selectors may include inactive products; every record is checked against its own scope. */
+export async function getProductsByIds(productIds: string[], brandId?: string): Promise<ProductForMenu[]> {
+    const ids = [...new Set(z.array(catalogIdentifier).max(500).parse(productIds))];
     await verifiedOrderflyIdentity();
-    const products: ProductForMenu[] = [];
-    for (const id of ids) {
-      const doc = await getScopedDocument('products', id, 'orderfly.catalog:view', 'locations');
-      if (doc && (!brandId || doc.data()?.brandId === brandId)) products.push(menuProduct({...doc.data(),id:doc.id} as Product));
+    if (!ids.length) return [];
+    const db = getAdminDb();
+    const docs = (await db.getAll(...ids.map(id => db.collection('products').doc(id)))).filter(doc => doc.exists);
+    // The same check getScopedDocument applies, once per distinct scope.
+    const checks = new Map<string, Promise<unknown>>();
+    for (const doc of docs) {
+      const scope = documentScope(doc.data()!, 'locations');
+      const key = JSON.stringify([scope.brandId, scope.locationIds?.slice().sort() ?? null]);
+      if (!checks.has(key)) checks.set(key, requireOrderflyAccess(scope.brandId, scope.locationIds, 'orderfly.catalog:view'));
     }
-    return products;
+    await Promise.all(checks.values());
+    return docs.filter(doc => !brandId || doc.data()?.brandId === brandId)
+      .map(doc => menuProduct({ ...doc.data(), id: doc.id } as Product));
 }
 
+/**
+ * Copies products within their own brand to other locations. Combo menus, discounts and
+ * topping groups belong to the brand, so a copy into another brand would carry broken
+ * references. Copies start inactive, named "(kopi)", next to the source in the list.
+ */
 export async function duplicateProducts({
   productIds,
   targetBrandId,
@@ -428,15 +359,14 @@ export async function duplicateProducts({
   targetLocationIds: string[];
 }): Promise<{ success: boolean; message: string }> {
   try {
-    const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-    const input = z.object({ productIds:z.array(identifier).min(1).max(100),targetBrandId:identifier,targetLocationIds:z.array(identifier).max(100) }).parse({productIds,targetBrandId,targetLocationIds});
+    const input = z.object({ productIds: z.array(catalogIdentifier).min(1).max(100), targetBrandId: catalogIdentifier, targetLocationIds: z.array(catalogIdentifier).max(100) }).parse({ productIds, targetBrandId, targetLocationIds });
     const ids = [...new Set(input.productIds)];
     const identity = await verifiedOrderflyIdentity(), db = getAdminDb();
     const locations = [...new Set(input.targetLocationIds)];
     await requireOrderflyAccess(input.targetBrandId, locations.length ? locations : null, 'orderfly.catalog:create');
     await db.runTransaction(async tx => {
-      const targetLocations = await tx.get(db.collection('locations').where('brandId','==',input.targetBrandId));
-      const requiredLocations = locations.length ? locations : targetLocations.docs.map(doc=>doc.id);
+      const targetLocations = await tx.get(db.collection('locations').where('brandId', '==', input.targetBrandId));
+      const requiredLocations = locations.length ? locations : targetLocations.docs.map(doc => doc.id);
       if (!requiredLocations.length) throw new Error('The target brand needs a location before products can be copied.');
       const copies = [];
       for (const id of ids) {
@@ -444,36 +374,43 @@ export async function duplicateProducts({
         if (!source.exists) throw new Error('A selected product no longer exists.');
         const original = source.data()!;
         await authorizeTransaction(tx, identity, original, 'orderfly.catalog:view', 'locations');
-        const target: Record<string,any> = {...original,brandId:input.targetBrandId,locationIds:locations};
+        if (original.brandId !== input.targetBrandId) throw new Error('Produkter kan kun kopieres inden for deres eget brand.');
+        const target: Record<string, any> = { ...original, locationIds: locations };
         await authorizeTransaction(tx, identity, target, 'orderfly.catalog:create', 'locations');
-        const category = await tx.get(db.collection('categories').doc(identifier.parse(original.categoryId)));
-        if (!category.exists || requiredLocations.some(location=>!category.data()?.locationIds?.includes(location))) throw new Error('The product category must be available at every target location.');
+        const category = await tx.get(db.collection('categories').doc(catalogIdentifier.parse(original.categoryId)));
+        if (!category.exists || requiredLocations.some(location => !category.data()?.locationIds?.includes(location))) throw new Error('The product category must be available at every target location.');
+        const groupIds: string[] = original.toppingGroupIds || [];
         const copyGroups: ToppingGroup[] = [];
-        for (const groupId of original.toppingGroupIds || []) {
-          const group = await tx.get(db.collection('topping_groups').doc(identifier.parse(groupId)));
-          if (!group.exists || requiredLocations.some(location=>!group.data()?.locationIds?.includes(location))) throw new Error('The topping groups must be available at every target location.');
-          copyGroups.push({...group.data(), id:group.id} as ToppingGroup);
+        for (const groupId of groupIds) {
+          const group = await tx.get(db.collection('topping_groups').doc(catalogIdentifier.parse(groupId)));
+          if (!group.exists || requiredLocations.some(location => !group.data()?.locationIds?.includes(location))) throw new Error('The topping groups must be available at every target location.');
+          copyGroups.push({ ...group.data(), id: group.id } as ToppingGroup);
         }
         const copyOverrides = toppingOverridesSchema.parse(original.toppingOverrides ?? {});
+        const copyConditions = toppingConditionsSchema.parse(original.toppingGroupConditions ?? {});
         const copyOptions: Topping[] = [];
-        for (const optionId of Object.keys(copyOverrides)) {
+        for (const optionId of new Set([...Object.keys(copyOverrides), ...Object.values(copyConditions).flat()])) {
           const option = await tx.get(db.collection('toppings').doc(optionId));
-          if (option.exists) copyOptions.push({...option.data(), id:option.id} as Topping);
+          if (option.exists) copyOptions.push({ ...option.data(), id: option.id } as Topping);
         }
-        const copyOverrideError = validateToppingOverrides(copyOverrides, original.toppingGroupIds || [], copyGroups, copyOptions, requiredLocations);
-        if (copyOverrideError) throw new Error(copyOverrideError);
+        const copyError = validateToppingOverrides(copyOverrides, groupIds, copyGroups, copyOptions, requiredLocations)
+          || validateToppingConditions(copyConditions, groupIds, copyGroups, copyOptions, requiredLocations);
+        if (copyError) throw new Error(copyError);
         // A copy is a new creation. It must not inherit a previous form's
         // idempotency key, which could acknowledge an unrelated retry.
-        const {id:_id,creationKey:_key,creationFingerprint:_fingerprint,...data} = target;
+        const { id: _id, creationKey: _key, creationFingerprint: _fingerprint, ...data } = target;
         const ref = db.collection('products').doc(), now = new Date();
-        copies.push({ref,data:{...data,id:ref.id,sortOrder:9999,createdAt:now,updatedAt:now}});
+        copies.push({ ref, data: {
+          ...data, id: ref.id, productName: `${original.productName ?? ''} (kopi)`, isActive: false,
+          sortOrder: original.sortOrder ?? 9999, createdAt: now, updatedAt: now,
+        } });
       }
-      for (const copy of copies) tx.create(copy.ref,copy.data);
+      for (const copy of copies) tx.create(copy.ref, copy.data);
     });
     revalidatePath('/superadmin/products');
     revalidateTag('storefront');
-    return {success:true,message:`${ids.length} products duplicated successfully.`};
+    return { success: true, message: `${ids.length} produkt(er) kopieret som inaktive kopier.` };
   } catch (error) {
-    return {success:false,message:error instanceof Error ? error.message : 'Products could not be copied.'};
+    return { success: false, message: error instanceof Error ? error.message : 'Products could not be copied.' };
   }
 }

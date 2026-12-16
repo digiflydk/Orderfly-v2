@@ -39,6 +39,7 @@ function fixture(){
    return{id,path:key,get:async()=>snap(key),create:data=>write(data,true),update:(data,precondition)=>write(data,false,precondition)};
   }
  })};
+ db.getAll=async(...refs)=>{if(failure.readCollection&&refs.some(ref=>ref.path.startsWith(failure.readCollection+'/')))throw Error('Synthetic batch read failure');return refs.map(ref=>snap(ref.path));};
  db.runTransaction=async run=>{
   const staged=[];
   const result=await run({get:async ref=>{
@@ -64,6 +65,9 @@ function fixture(){
   storageCalls.push({operation:'save',bucket:name});
   if(failure.upload)throw typeof failure.upload==='object'?failure.upload:Error('Synthetic storage failure');
   objects.set(path,{bytes:Buffer.from(bytes),options});
+ },delete:async options=>{
+  storageCalls.push({operation:'delete',bucket:name,path,options});
+  objects.delete(path);
  }})})}),getDownloadURL:async()=>{storageCalls.push({operation:'metadata'});throw Object.assign(Error('Synthetic Firebase metadata permission denied after GCS save'),{code:403});}};
  const mocks={'server-only':{},'next/cache':{revalidatePath:()=>{},revalidateTag:()=>{}},'next/navigation':{},
   '@/lib/firebase-admin':{getAdminDb:()=>db,getAdminApp:()=>({options:{projectId:'orderfly-test',credential:{clientEmail:'qa-uploader@orderfly-test.iam.gserviceaccount.com',privateKey:'synthetic-private-key-must-not-be-logged'}}})},'firebase-admin/storage':storage,

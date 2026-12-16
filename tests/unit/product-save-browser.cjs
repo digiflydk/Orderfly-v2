@@ -183,7 +183,7 @@ test('editing can move a product to another brand and reload its valid selection
  assert.equal(await page.getByLabel('QA Hellerup',{exact:true}).count(),0);
  assert.equal(await page.getByLabel('QA Sauce',{exact:true}).count(),0);
  await page.getByRole('button',{name:'Save Changes',exact:true}).click();
- await page.getByRole('alert').filter({hasText:'categoryId'}).waitFor();assert.equal(f.writes.length,0);
+ await page.getByRole('alert').filter({hasText:'A category must be selected.'}).waitFor();assert.equal(f.writes.length,0);assert.equal(lastId,null);
  await page.getByRole('combobox',{name:'Category',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();
  await page.getByLabel('QA CPH',{exact:true}).check();await page.getByLabel('QA CPH Extras',{exact:true}).check();
  await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
@@ -255,4 +255,34 @@ test('remove selected file clears rejected file and preview without losing produ
  await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'at most 5 MB'}).waitFor();
  await page.getByRole('button',{name:'Remove selected file',exact:true}).click();assert.equal(await page.locator('input[type="file"]').evaluate(el=>el.files.length),0);assert.equal(await page.getByRole('alert').count(),0);assert.equal(await page.getByAltText('Image Preview').count(),0);assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Kildevand 0,5 l');
  await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');assert.equal(f.storageCalls.length,0);
+});
+
+test('client validation shows field errors at the fields without calling the server',async t=>{
+ const page=await setup(t);let saves=0;page.on('request',request=>{if(request.url().endsWith('/save'))saves++;});
+ await page.getByLabel('Product Name',{exact:true}).fill('K');
+ await page.getByRole('button',{name:'Create Product',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:'Ret de markerede felter'}).waitFor();
+ const nameItem=page.getByLabel('Product Name',{exact:true}).locator('xpath=ancestor::div[contains(@class,"space-y-2")][1]');
+ await nameItem.getByText('Product name must be at least 2 characters.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Product Name',{exact:true}).getAttribute('aria-invalid'),'true');
+ assert.equal(saves,0);assert.equal(f.writes.length,0);
+ await page.getByLabel('Product Name',{exact:true}).fill('Kildevand 0,5 l');
+ await page.getByText('Product name must be at least 2 characters.',{exact:true}).waitFor({state:'detached'});
+ await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.equal(saves,1);assert.equal(f.records.get('products/'+lastId).productName,'Kildevand 0,5 l');
+});
+test('featured, new and popular stay exclusive in the form',async t=>{
+ const page=await setup(t);
+ await page.getByRole('switch',{name:'Featured'}).click();await page.getByRole('switch',{name:'New Product'}).click();
+ assert.equal(await page.getByRole('switch',{name:'Featured'}).getAttribute('aria-checked'),'false');
+ await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ const saved=f.records.get('products/'+lastId);assert.equal(saved.isNew,true);assert.equal(saved.isFeatured,false);assert.equal(saved.isPopular,false);
+});
+test('a deleted allergen is dropped with a note so the product can be saved',async t=>{
+ const page=await setup(t);f.records.get('products/hellerup').allergenIds=['a','deleted'];
+ await page.goto(origin+'/superadmin/products/edit/hellerup');
+ await page.getByRole('status').filter({hasText:'1 allergen(er) findes ikke længere'}).waitFor();
+ assert.equal(await page.getByLabel('QA Milk',{exact:true}).isChecked(),true);
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.deepEqual(f.records.get('products/hellerup').allergenIds,['a']);
 });
