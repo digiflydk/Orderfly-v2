@@ -2,9 +2,7 @@
 import { da } from 'date-fns/locale';
 import { calendarDay, calendarDate, promotionDay } from '@/lib/promotion-calendar';
 
-import { z } from 'zod';
-import { comboProductAdjustmentsSchema, validComboAdjustmentKeys } from '@/lib/combo-pricing-schema';
-import { optionalComboImageUrl } from '@/lib/optional-image-url';
+import { comboMenuSchema } from '@/lib/combo-schema';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useEffect, useMemo, useState, useTransition } from 'react';
@@ -72,131 +70,6 @@ import { cn } from '@/lib/utils';
 import { Separator } from '../ui/separator';
 import { ScrollArea } from '../ui/scroll-area';
 import { Checkbox } from '../ui/checkbox';
-
-const productGroupSchema = z
-  .object({
-    id: z.string(),
-    productPriceAdjustments: comboProductAdjustmentsSchema,
-    groupName: z
-      .string()
-      .min(1, 'Group name is required.'),
-    productIds: z
-      .array(z.string())
-      .min(1, 'Each group must have at least one product.'),
-    minSelection: z
-      .coerce
-      .number()
-      .min(0, 'Min selection must be 0 or more.'),
-    maxSelection: z
-      .coerce
-      .number()
-      .min(0, 'Max selection must be 0 or more.'),
-  })
-  .refine(validComboAdjustmentKeys, {message: 'Pristillæg skal tilhøre et valgt produkt.', path: ['productPriceAdjustments']})
-  .refine(
-    data =>
-      data.maxSelection === 0 ||
-      data.maxSelection >= data.minSelection,
-    {
-      message:
-        'Max selection must be 0 (for unlimited) or greater than or equal to min selection.',
-      path: ['maxSelection'],
-    },
-  );
-
-const activeTimeSlotSchema = z.object({
-  start: z.string(),
-  end: z.string(),
-});
-
-const comboMenuSchema = z
-  .object({
-    id: z.string().optional(),
-    brandId: z
-      .string()
-      .min(1, 'A brand must be selected.'),
-    locationIds: z
-      .array(z.string())
-      .min(1, 'At least one location must be selected.'),
-    comboName: z
-      .string()
-      .min(2, 'Combo name must be at least 2 characters.'),
-    description: z.string().optional(),
-    imageUrl: optionalComboImageUrl,
-    pickupPrice: z
-      .coerce
-      .number()
-      .min(0, 'Price must be a non-negative number.')
-      .optional(),
-    deliveryPrice: z
-      .coerce
-      .number()
-      .min(0, 'Price must be a non-negative number.')
-      .optional(),
-    isActive: z.boolean().default(true),
-    startDate: z.date().optional(),
-    endDate: z.date().optional(),
-    activeDays: z
-      .array(z.string())
-      .optional()
-      .default([]),
-    activeTimeSlots: z
-      .array(activeTimeSlotSchema)
-      .optional()
-      .default([]),
-    orderTypes: z
-      .array(z.enum(['pickup', 'delivery']))
-      .min(1, 'At least one order type must be selected.'),
-    tags: z
-      .array(
-        z.enum(['Popular', 'Recommended', 'Campaign']),
-      )
-      .optional()
-      .default([]),
-    isTestData: z.boolean().default(false),
-    dineInOnly: z.boolean().default(false),
-    storefrontVersions: z.array(z.enum(['v1', 'v2'])).min(1).optional(),
-    upgradeProductIds: z.array(z.string()).default([]),
-    productGroups: z
-      .array(productGroupSchema)
-      .min(1, 'At least one product group must be configured.'),
-  })
-  .refine(
-    data =>
-      data.pickupPrice !== undefined ||
-      data.deliveryPrice !== undefined,
-    {
-      message:
-        'At least one price (Pickup or Delivery) must be provided.',
-      path: ['pickupPrice'],
-    },
-  )
-  .refine(
-    data =>
-      !(
-        data.orderTypes.includes('pickup') &&
-        (data.pickupPrice === undefined ||
-          data.pickupPrice === null)
-      ),
-    {
-      message:
-        'Pickup price must be set if pickup is an available order type.',
-      path: ['pickupPrice'],
-    },
-  )
-  .refine(
-    data =>
-      !(
-        data.orderTypes.includes('delivery') &&
-        (data.deliveryPrice === undefined ||
-          data.deliveryPrice === null)
-      ),
-    {
-      message:
-        'Delivery price must be set if delivery is an available order type.',
-      path: ['deliveryPrice'],
-    },
-  );
 
 interface ComboFormPageProps {
   combo?: ComboMenu;
@@ -686,22 +559,13 @@ export function ComboFormPage({
           if (
             key === 'productGroups' ||
             key === 'activeTimeSlots' ||
+            key === 'startDate' ||
+            key === 'endDate' ||
+            key === 'pickupPrice' ||
+            key === 'deliveryPrice' ||
             value === undefined ||
             value === null
           ) {
-            return;
-          }
-
-          if (
-            key === 'startDate' ||
-            key === 'endDate'
-          ) {
-            if (value) {
-              formData.append(
-                key,
-                calendarDay(value as Date)!,
-              );
-            }
             return;
           }
 
@@ -729,6 +593,9 @@ export function ComboFormPage({
         },
       );
 
+      // Always sent: an empty value clears the saved date or price.
+      for (const key of ['startDate', 'endDate'] as const) formData.append(key, data[key] instanceof Date ? calendarDay(data[key])! : '');
+      for (const key of ['pickupPrice', 'deliveryPrice'] as const) formData.append(key, typeof data[key] === 'number' ? String(data[key]) : '');
       formData.append(
         'productGroups',
         JSON.stringify(data.productGroups),

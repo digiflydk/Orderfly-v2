@@ -22,8 +22,8 @@ async function ProductsPageContent() {
 
     const productsWithDetails = products.map(product => ({
         ...product,
-        brandName: brandMap.get(product.brandId) || 'Unknown Brand',
-        categoryName: categoryMap.get(product.categoryId) || 'Uncategorized',
+        brandName: brandMap.get(product.brandId) || 'Ukendt brand',
+        categoryName: categoryMap.get(product.categoryId) || 'Uden kategori',
     }));
 
     return (

@@ -1,7 +1,6 @@
 
 
-import { getBrandBySlug } from '@/app/superadmin/brands/actions';
-import { getLocationBySlug } from '@/lib/data/brand-location';
+import { getBrandBySlug, getLocationBySlug } from '@/lib/data/brand-location';
 import { readGuestReceipt } from '@/lib/server/guest-receipt';
 import { ConfirmationClient } from './confirmation-client';
 import type { AsyncPageProps } from '@/types/next-async-props';

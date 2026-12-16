@@ -5,7 +5,8 @@ import 'server-only';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
-import { catalogIdentifier, toppingOverridesSchema, validateToppingOverrides } from '@/lib/superadmin/topping-catalog-schema';
+import { catalogIdentifier, requiredGroupError, toppingOverridesSchema, uncompletableAt, validateToppingOverrides } from '@/lib/superadmin/topping-catalog-schema';
+import { locationOpen } from '@/lib/catalog/read-model';
 import { toppingConditionsSchema, validateToppingConditions } from '@/lib/topping-condition-validation';
 import type { Topping, ToppingGroup } from '@/types';
 import { createHash } from 'node:crypto';
@@ -76,7 +77,7 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         .join('; ');
       return {
         ok: false,
-        error: { message: `Validation failed: ${errorMessages}` },
+        error: { message: `Ugyldige felter: ${errorMessages}` },
       };
     }
     
@@ -97,7 +98,7 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       await requireOrderflyAccess(productData.brandId, productData.locationIds.length ? productData.locationIds : null, permission);
       const db = getAdminDb();
       const brand = await db.collection('brands').doc(productData.brandId).get();
-      if (!brand.exists) throw new Error('The selected brand no longer exists.');
+      if (!brand.exists) throw new Error('Det valgte brand findes ikke længere.');
       const ref = id || creationKey
         ? db.collection('products').doc(id || creationKey!)
         : db.collection('products').doc();
@@ -106,21 +107,21 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       const creationFingerprint = !id && creationKey
         ? await fingerprintCreationRequest({ ...productData, english }, image)
         : undefined;
-      if (id && !existing.exists) throw new Error('The product no longer exists.');
+      if (id && !existing.exists) throw new Error('Produktet findes ikke længere.');
       if (id) {
         const currentBrandId = existing.data()?.brandId;
         await requireOrderflyAccess(currentBrandId, existing.data()?.locationIds?.length ? existing.data()!.locationIds : null, 'orderfly.catalog:edit');
         // Compare the submitted source with the stored brand, separately from permission checks.
         if ((originalBrandId !== undefined && originalBrandId !== currentBrandId) ||
             (currentBrandId !== productData.brandId && originalBrandId !== currentBrandId)) {
-          throw new Error('The product brand has changed. Reload the product before saving.');
+          throw new Error('Produktets brand er ændret. Genindlæs produktet, før du gemmer.');
         }
         if (currentBrandId !== productData.brandId) {
           const references = await getProductBrandReferences(db, currentBrandId, ref.id);
           if (references.length > 0) {
             return { ok: false, error: {
               code: 'product/brand-in-use',
-              message: `Cannot change brand while this product is used by: ${references.join('; ')}. Remove or replace its references in the original brand first, then retry. Inactive records are included. Your entries are preserved.`,
+              message: `Brandet kan ikke skiftes, mens produktet bruges af: ${references.join('; ')}. Fjern eller erstat referencerne i det oprindelige brand først, og prøv igen (inaktive er medregnet). Dine indtastninger er bevaret.`,
             } };
           }
         }
@@ -130,28 +131,29 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         if (existing.data()?.creationKey !== creationKey ||
             existing.data()?.brandId !== productData.brandId ||
             existing.data()?.creationFingerprint !== creationFingerprint) {
-          throw new Error('Creation reference was already saved with different values. Open a new product form.');
+          throw new Error('Oprettelsen er allerede gemt med andre værdier. Åbn en ny produktformular.');
         }
         return { ok: true, id: ref.id };
       }
       const brandLocations = await db.collection('locations').where('brandId', '==', productData.brandId).get();
       const brandLocationIds = new Set(brandLocations.docs.map(doc => doc.id));
       if (productData.locationIds.some(locationId => !brandLocationIds.has(locationId))) {
-        throw new Error('Every selected location must belong to the selected brand.');
+        throw new Error('Alle valgte lokationer skal høre til det valgte brand.');
       }
       const category = await db.collection('categories').doc(productData.categoryId).get();
       const categoryLocations: string[] = category.data()?.locationIds || [];
+      // "All brand locations" means the brand's open locations; a closed one sells nothing.
       const requiredLocationIds = productData.locationIds.length > 0
         ? productData.locationIds
-        : [...brandLocationIds];
+        : brandLocations.docs.filter(doc => locationOpen(doc.data())).map(doc => doc.id);
       if (!category.exists || brandLocationIds.size === 0 ||
           requiredLocationIds.some(locationId => !categoryLocations.includes(locationId))) {
-        throw new Error('The category must belong to the brand and be available at the selected locations.');
+        throw new Error('Kategorien skal høre til brandet og være tilgængelig på de valgte lokationer.');
       }
       const groupDocs = productData.toppingGroupIds.length
         ? await db.getAll(...productData.toppingGroupIds.map(groupId => db.collection('topping_groups').doc(groupId))) : [];
       if (groupDocs.some(group => !group.exists || !group.data()?.locationIds?.some((locationId: string) => brandLocationIds.has(locationId)))) {
-        throw new Error('Every topping group must belong to the selected brand.');
+        throw new Error('Alle tilvalgsgrupper skal høre til det valgte brand.');
       }
       const conditionGroups = groupDocs.map(group => ({ ...group.data(), id: group.id } as ToppingGroup));
       const overrides = toppingOverridesSchema.parse(productData.toppingOverrides ?? existing.data()?.toppingOverrides ?? {});
@@ -169,12 +171,15 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       if (conditionError) throw new Error(conditionError);
       const allergenDocs = productData.allergenIds.length
         ? await db.getAll(...productData.allergenIds.map(allergenId => db.collection('allergens').doc(allergenId))) : [];
-      if (allergenDocs.some(allergen => !allergen.exists)) throw new Error('A selected allergen no longer exists.');
+      if (allergenDocs.some(allergen => !allergen.exists)) throw new Error('Et valgt allergen findes ikke længere.');
+      // A deactivated allergen stays on products that have it, but cannot be newly selected.
+      const storedAllergenIds: unknown[] = existing.data()?.allergenIds ?? [];
+      if (allergenDocs.some(allergen => allergen.data()?.isActive !== true && !storedAllergenIds.includes(allergen.id))) throw new Error('Et deaktiveret allergen kan ikke vælges på produktet.');
 
       if (image instanceof File && image.size > 0) {
         toWrite.imageUrl = await uploadProductImage(image, productData.brandId, ref.id);
       } else if (typeof image === 'string' && image && image !== existing.data()?.imageUrl) {
-        throw new Error('Upload an image file instead of supplying an external image URL.');
+        throw new Error('Upload en billedfil i stedet for et eksternt billedlink.');
       }
       // With no replacement file, omit imageUrl entirely to preserve the stored image.
       const now = new Date();
@@ -201,6 +206,11 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         const currentOverrideError=validateToppingOverrides(overrides,productData.toppingGroupIds,currentGroups,currentOptions,requiredLocationIds);
         const currentConditionError=validateToppingConditions(conditions,productData.toppingGroupIds,currentGroups,currentOptions,requiredLocationIds);
         if(currentOverrideError||currentConditionError)throw new Error(currentOverrideError||currentConditionError!);
+        // Hiding options must leave every required group completable where the product is sold.
+        for (const group of currentGroups.filter(group => group.minSelection > 0 && currentOptions.some(option => option.groupId === group.id && overrides[option.id]?.isAvailable === false))) {
+          const options = await tx.get(db.collection('toppings').where('groupId', '==', group.id).limit(101));
+          if (uncompletableAt(group, options.docs.map(option => ({...option.data(), id: option.id})), { toppingOverrides: overrides }, requiredLocationIds).length) throw new Error(requiredGroupError);
+        }
         if (id) {
           if (!current.exists || !current.updateTime?.isEqual(existing.updateTime!)) throw Object.assign(new Error('The product changed while saving.'), { code: 'failed-precondition' });
           await authorizeTransaction(tx, identity, current.data()!, 'orderfly.catalog:edit', 'locations');
@@ -215,7 +225,7 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
         } else {
           await authorizeTransaction(tx, identity, productData, 'orderfly.catalog:create', 'locations');
           if (current.exists) {
-            if (!creationKey || current.data()?.creationKey !== creationKey || current.data()?.brandId !== productData.brandId || current.data()?.creationFingerprint !== creationFingerprint) throw new Error('Creation reference was already saved with different values.');
+            if (!creationKey || current.data()?.creationKey !== creationKey || current.data()?.brandId !== productData.brandId || current.data()?.creationFingerprint !== creationFingerprint) throw new Error('Oprettelsen er allerede gemt med andre værdier.');
             return;
           }
           const translations = english && mergeEnglish(undefined, english);
@@ -242,7 +252,7 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
     } catch (error) {
       const e = error as { code?: string | number; message?: string; stack?: string } | undefined;
       if (id && (e?.code === 9 || e?.code === 'failed-precondition')) {
-        return { ok: false, error: { code: 'product/stale-edit', message: 'The product changed while saving. Reload it before trying again. Your entries are preserved.' } };
+        return { ok: false, error: { code: 'product/stale-edit', message: 'Produktet blev ændret, mens du gemte. Genindlæs det, og prøv igen. Dine indtastninger er bevaret.' } };
       }
       console.error('[products.createOrUpdate] Save failed', {
         message: e?.message,
@@ -252,9 +262,9 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
       return {
         ok: false,
         error: {
-          message: 'Product could not be saved',
+          message: 'Produktet kunne ikke gemmes',
           code: String(e?.code ?? 'unknown'),
-          detail: e?.message ?? 'No details from Firestore',
+          detail: e?.message ?? 'Ingen detaljer',
         },
       };
     }
@@ -276,11 +286,11 @@ export async function deleteProduct(productId: string) {
         });
         revalidatePath('/superadmin/products');
         revalidateTag('storefront');
-        return { message: 'Product deleted successfully.', error: false };
+        return { message: 'Produktet er slettet.', error: false };
     } catch (e) {
         console.error(e);
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Failed to delete product: ${errorMessage}`, error: true };
+        const errorMessage = e instanceof Error ? e.message : 'Der opstod en ukendt fejl.';
+        return { message: `Produktet kunne ikke slettes: ${errorMessage}`, error: true };
     }
 }
 
@@ -288,13 +298,13 @@ export async function updateProductSortOrder(orderedProducts: {id: string, sortO
     try {
         const db = getAdminDb();
         const rows = z.array(z.object({ id: catalogIdentifier, sortOrder: z.number().int().min(0) }).strict()).max(400).parse(orderedProducts);
-        if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Duplicate product.');
+        if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Et produkt er valgt to gange.');
         const identity = await verifiedOrderflyIdentity();
         await db.runTransaction(async tx => {
           const updates = [];
           for (const row of rows) {
             const ref = db.collection('products').doc(row.id), saved = await tx.get(ref);
-            if (!saved.exists) throw new Error('Product not found.');
+            if (!saved.exists) throw new Error('Produktet findes ikke.');
             await authorizeTransaction(tx, identity, saved.data()!, 'orderfly.catalog:edit', 'locations');
             updates.push({ ref, sortOrder: row.sortOrder });
           }
@@ -302,10 +312,10 @@ export async function updateProductSortOrder(orderedProducts: {id: string, sortO
         });
         revalidatePath('/superadmin/products');
         revalidateTag('storefront');
-        return { message: 'Product order updated.', error: false };
+        return { message: 'Rækkefølgen er gemt.', error: false };
     } catch(e) {
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Failed to update product order: ${errorMessage}`, error: true };
+        const errorMessage = e instanceof Error ? e.message : 'Der opstod en ukendt fejl.';
+        return { message: `Rækkefølgen kunne ikke gemmes: ${errorMessage}`, error: true };
     }
 }
 
@@ -366,24 +376,24 @@ export async function duplicateProducts({
     await requireOrderflyAccess(input.targetBrandId, locations.length ? locations : null, 'orderfly.catalog:create');
     await db.runTransaction(async tx => {
       const targetLocations = await tx.get(db.collection('locations').where('brandId', '==', input.targetBrandId));
-      const requiredLocations = locations.length ? locations : targetLocations.docs.map(doc => doc.id);
-      if (!requiredLocations.length) throw new Error('The target brand needs a location before products can be copied.');
+      const requiredLocations = locations.length ? locations : targetLocations.docs.filter(doc => locationOpen(doc.data())).map(doc => doc.id);
+      if (!requiredLocations.length) throw new Error('Brandet skal have en aktiv lokation, før produkter kan kopieres.');
       const copies = [];
       for (const id of ids) {
         const source = await tx.get(db.collection('products').doc(id));
-        if (!source.exists) throw new Error('A selected product no longer exists.');
+        if (!source.exists) throw new Error('Et valgt produkt findes ikke længere.');
         const original = source.data()!;
         await authorizeTransaction(tx, identity, original, 'orderfly.catalog:view', 'locations');
         if (original.brandId !== input.targetBrandId) throw new Error('Produkter kan kun kopieres inden for deres eget brand.');
         const target: Record<string, any> = { ...original, locationIds: locations };
         await authorizeTransaction(tx, identity, target, 'orderfly.catalog:create', 'locations');
         const category = await tx.get(db.collection('categories').doc(catalogIdentifier.parse(original.categoryId)));
-        if (!category.exists || requiredLocations.some(location => !category.data()?.locationIds?.includes(location))) throw new Error('The product category must be available at every target location.');
+        if (!category.exists || requiredLocations.some(location => !category.data()?.locationIds?.includes(location))) throw new Error('Produktets kategori skal være tilgængelig på alle valgte lokationer.');
         const groupIds: string[] = original.toppingGroupIds || [];
         const copyGroups: ToppingGroup[] = [];
         for (const groupId of groupIds) {
           const group = await tx.get(db.collection('topping_groups').doc(catalogIdentifier.parse(groupId)));
-          if (!group.exists || requiredLocations.some(location => !group.data()?.locationIds?.includes(location))) throw new Error('The topping groups must be available at every target location.');
+          if (!group.exists || requiredLocations.some(location => !group.data()?.locationIds?.includes(location))) throw new Error('Tilvalgsgrupperne skal være tilgængelige på alle valgte lokationer.');
           copyGroups.push({ ...group.data(), id: group.id } as ToppingGroup);
         }
         const copyOverrides = toppingOverridesSchema.parse(original.toppingOverrides ?? {});
@@ -402,6 +412,7 @@ export async function duplicateProducts({
         const ref = db.collection('products').doc(), now = new Date();
         copies.push({ ref, data: {
           ...data, id: ref.id, productName: `${original.productName ?? ''} (kopi)`, isActive: false,
+          ...(original.translations?.en?.productName ? { translations: { ...original.translations, en: { ...original.translations.en, productName: `${original.translations.en.productName} (kopi)` } } } : {}),
           sortOrder: original.sortOrder ?? 9999, createdAt: now, updatedAt: now,
         } });
       }
@@ -411,6 +422,6 @@ export async function duplicateProducts({
     revalidateTag('storefront');
     return { success: true, message: `${ids.length} produkt(er) kopieret som inaktive kopier.` };
   } catch (error) {
-    return { success: false, message: error instanceof Error ? error.message : 'Products could not be copied.' };
+    return { success: false, message: error instanceof Error ? error.message : 'Produkterne kunne ikke kopieres.' };
   }
 }

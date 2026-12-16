@@ -20,7 +20,7 @@ for(const count of [0,1,2])test(`zero/one/multiple selections (${count}) remain 
 });
 test('all-location products require a category available at every brand location',async()=>{
  const f=fixture();const result=await f.actions.createOrUpdateProduct(null,form({locationIds:[],categoryId:'amager-only'}));
- assert.equal(result.ok,false);assert.match(result.error.detail,/category must belong/);assert.equal(f.writes.length,0);
+ assert.equal(result.ok,false);assert.match(result.error.detail,/Kategorien skal høre til brandet/);assert.equal(f.writes.length,0);
 });
 test('bracket arrays, duplicates and editing without a new image preserve intended values',async()=>{
  const f=fixture(),data=form({id:'hellerup',locationIds:[],creationKey:undefined,'locationIds[]':['l2','l2'],'allergenIds[]':['a'],toppingGroupIds:['g2'],isActive:'false',imageUrl:new File([],'',{type:'application/octet-stream'})});
@@ -44,7 +44,7 @@ test('a creation key cannot silently accept a changed retry payload',async()=>{
  const f=fixture(),key=randomUUID(),data=form({creationKey:key});f.failure.afterWrite=true;
  const saved=await f.actions.createOrUpdateProduct(null,data);assert.equal(saved.ok,true,JSON.stringify(saved));
  const changed=await f.actions.createOrUpdateProduct(null,form({creationKey:key,productName:'Changed after lost response'}));
- assert.equal(changed.ok,false);assert.match(changed.error.detail,/different values/);assert.equal(f.writes.length,1);
+ assert.equal(changed.ok,false);assert.match(changed.error.detail,/andre værdier/);assert.equal(f.writes.length,1);
 });
 test('permission, write and replacement-upload failures never change Hellerup',async()=>{
  for(const failure of ['permission','write','upload']){
@@ -112,7 +112,7 @@ test('brand change rejects missing or stale source and references from former br
 test('stale editor cannot undo a previously saved brand move',async()=>{
  const f=fixture();f.records.get('products/hellerup').brandId='c';
  const result=await f.actions.createOrUpdateProduct(null,form({id:'hellerup',originalBrandId:'b'}));
- assert.equal(result.ok,false);assert.match(result.error.detail,/brand has changed/);assert.equal(f.writes.length,0);
+ assert.equal(result.ok,false);assert.match(result.error.detail,/brand er ændret/);assert.equal(f.writes.length,0);
 });
 test('concurrent edit during upload cannot overwrite a later brand change',async()=>{
  const f=fixture();f.failure.beforeUpdate=(records,key)=>records.set(key,{...records.get(key),brandId:'c',productName:'Saved by another admin'});
@@ -303,4 +303,41 @@ test('admin product lookup reads in one batch and still checks every record scop
  const f=fixture();f.records.set('products/foreign',{brandId:'c',productName:'CPH',price:1,locationIds:['foreign']});
  assert.deepEqual((await f.actions.getProductsByIds(['hellerup','missing','foreign'],'b')).map(p=>p.id),['hellerup']);
  f.failure.permission=true;await assert.rejects(()=>f.actions.getProductsByIds(['hellerup'],'b'));
+});
+
+test('a deactivated allergen stays on a product when saved, but cannot be newly selected', async () => {
+ const f=fixture();f.records.get('allergens/a2').isActive=false;f.records.get('products/hellerup').allergenIds=['a2'];
+ const kept=await f.actions.createOrUpdateProduct(null,form({id:'hellerup',creationKey:undefined,locationIds:['l2'],allergenIds:['a2']}));
+ assert.equal(kept.ok,true,JSON.stringify(kept));assert.deepEqual(f.records.get('products/hellerup').allergenIds,['a2']);
+ const before=f.writes.length,added=await f.actions.createOrUpdateProduct(null,form({allergenIds:['a','a2']}));
+ assert.equal(added.ok,false);assert.match(added.error.detail,/deaktiveret allergen/);assert.equal(f.writes.length,before);
+});
+
+test('"all brand locations" leaves out a closed location for the category check and copying', async () => {
+ const f=fixture();f.records.get('locations/l2').isActive=false;
+ const saved=await f.actions.createOrUpdateProduct(null,form({locationIds:[],categoryId:'amager-only'}));
+ assert.equal(saved.ok,true,JSON.stringify(saved));
+ const copy=await f.actions.duplicateProducts({productIds:[saved.id],targetBrandId:'b',targetLocationIds:[]});
+ assert.equal(copy.success,true,copy.message);
+ const closed=fixture();for(const id of ['l','l2'])closed.records.get('locations/'+id).isActive=false;
+ const refused=await closed.actions.duplicateProducts({productIds:['hellerup'],targetBrandId:'b',targetLocationIds:[]});
+ assert.equal(refused.success,false);assert.match(refused.message,/aktiv lokation/);
+});
+
+test('a copy carries the English name with "(kopi)" too', async () => {
+ const f=fixture();f.records.get('products/hellerup').translations={en:{productName:'Water',description:'Still'}};
+ assert.equal((await f.actions.duplicateProducts({productIds:['hellerup'],targetBrandId:'b',targetLocationIds:['l2']})).success,true);
+ const copy=[...f.records.entries()].find(([key,value])=>key.startsWith('products/')&&key!=='products/hellerup'&&value.productName==='Existing Hellerup (kopi)')[1];
+ assert.deepEqual(copy.translations,{en:{productName:'Water (kopi)',description:'Still'}});
+});
+
+test('hiding options may not leave a required group uncompletable where the product is sold', async () => {
+ const setup=()=>{const f=fixture();Object.assign(f.records.get('topping_groups/g'),{minSelection:1,maxSelection:1});
+  f.records.set('toppings/cheese',{groupId:'g',toppingName:'Cheese',locationIds:['l'],isActive:true,price:5,maxQuantity:1});return f;};
+ const hidden=JSON.stringify({cheese:{isAvailable:false}});
+ const f=setup(),refused=await f.actions.createOrUpdateProduct(null,form({toppingGroupIds:['g'],toppingOverrides:hidden}));
+ assert.equal(refused.ok,false);assert.match(refused.error.detail,/påkrævet tilvalgsgruppe/);assert.equal(f.writes.length,0);
+ const spare=setup();spare.records.set('toppings/ham',{groupId:'g',toppingName:'Ham',locationIds:['l'],isActive:true,price:5,maxQuantity:1});
+ const saved=await spare.actions.createOrUpdateProduct(null,form({toppingGroupIds:['g'],toppingOverrides:hidden}));
+ assert.equal(saved.ok,true,JSON.stringify(saved));
 });

@@ -137,11 +137,13 @@ test('#71 marketing endpoints fail closed without verified credentials',async()=
 
 test('#71 public recommendations validate restaurant scope and expose only display fields',async()=>{
  let owner='b',reads=0;
- const {POST}=loadTs('src/app/api/public/upsell/route.ts',{'@/lib/url':{getOrigin:async()=> 'https://fixture.test'},'@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:()=>({get:async()=>({exists:true,data:()=>({brandId:owner,isActive:true,deliveryTypes:['pickup']})})})})})},'@/app/superadmin/upsells/actions':{getActiveUpsellForCart:async()=>{reads++;return {upsell:{id:'u',upsellName:'Drink',discountType:'none',triggerConditions:['private'],conversions:42},products:[{id:'drink',internal:'private'}]};}}});
+ const {POST}=loadTs('src/app/api/public/upsell/route.ts',{'@/lib/url':{getOrigin:async()=> 'https://fixture.test'},'@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:()=>({get:async()=>({exists:true,data:()=>({brandId:owner,isActive:true,deliveryTypes:['pickup']})})})})})},'server-only':{},'@/lib/server/upsell-sales':{upsellSales:async()=>({})},'@/app/superadmin/upsells/actions':{getActiveUpsellForCart:async input=>{reads++;return input.previousUpsellId?null:{upsell:{id:'u',upsellName:'Drink',discountType:'none',triggerConditions:['private'],conversions:42},products:[{id:'drink',price:20,internal:'private'}]};}}});
  const body={brandId:'b',locationId:'l',deliveryType:'pickup',cartItems:[],cartTotal:0};
  const request=data=>new Request('https://fixture.test/api/public/upsell',{method:'POST',headers:{origin:'https://fixture.test'},body:JSON.stringify(data)});
- assert.deepEqual(await (await POST(request(body))).json(),{upsell:{id:'u',upsellName:'Drink',discountType:'none'},products:[{id:'drink'}]});
- owner='other';assert.equal((await POST(request(body))).status,404);assert.equal(reads,1);
+ const offer=await (await POST(request(body))).json();
+ // Display terms and product IDs only: no trigger conditions, counters, prices or other internal fields.
+ assert.deepEqual(offer,{upsell:{id:'u',upsellName:'Drink',displayHeading:'Drink',description:null,discountType:'none'},controlPercent:0,badges:{drink:'none'},badgeSources:{drink:'none'},step:1,products:[{id:'drink'}],followups:{drink:null}});
+ owner='other';assert.equal((await POST(request(body))).status,404);assert.equal(reads,2,'the offer and its one-click follow-up; a foreign restaurant reads nothing');
  assert.equal((await POST(request({...body,cartTotal:-1}))).status,400);
 });
 
@@ -152,10 +154,13 @@ test('#71 stale upsell products cannot hide a later scoped public offer',async()
   'server-only':{},'@/lib/access/orderfly-session':{},'@/lib/access/scoped-data':{},'@/lib/access/location-catalog':{},
   '@/lib/promotion-rules':{restaurantClock:()=>({day:'monday',time:'12:00'})},'next/cache':{},'next/navigation':{},'@/lib/upsell-serialization':{},
   '@/lib/firebase-admin':{admin:{firestore:{Timestamp:{now:()=>0,fromDate:d=>d},FieldPath:{documentId:()=>''}}},getAdminDb:()=>({collection:()=>({where(){return this},get:async()=>({docs})})})},
-  '../products/actions':{getProductsByIds:async(ids,brandId,locationId)=>{calls.push([ids,brandId,locationId]);return ids[0]==='valid-product'?[{id:'valid-product'}]:[];}},
+  '@/app/superadmin/standard-discounts/actions':{getActiveStandardDiscounts:async()=>[]},
+  // The location's public catalog no longer carries the stale offer's product.
+  '@/lib/server/menu-products':{publicMenuProducts:async(locationId,ids,brandId)=>{calls.push([locationId,ids,brandId]);return [{id:'cart',brandId:'b',price:10},{id:'valid-product',brandId:'b',price:20}];}},
  });
- const result=await getActiveUpsellForCart({brandId:'b',locationId:'l',deliveryType:'pickup',cartItems:[{id:'cart'}],cartTotal:1});
- assert.equal(result.upsell.id,'valid');assert.deepEqual(calls,[[['stale-product'],'b','l'],[['valid-product'],'b','l']]);
+ const result=await getActiveUpsellForCart({brandId:'b',locationId:'l',deliveryType:'pickup',cartItems:[{id:'cart',totalPrice:10}],cartTotal:10});
+ assert.equal(result.upsell.id,'valid');assert.deepEqual(result.products.map(p=>p.id),['valid-product']);
+ assert.deepEqual(calls,[['l',undefined,'b']],'one public catalog read serves every offer');
 });
 test('#71 scoped upsell products preserve brand-wide availability and exclude private inventory',async()=>{
  const products=[

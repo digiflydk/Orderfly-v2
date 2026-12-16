@@ -41,22 +41,21 @@ test('menu cache separates tenants and locations and refreshes after tag invalid
  productName='new';cache.clear();const menu=await catalog.getMenuForRender({brandId:'a',locationId:'l'});assert.equal(menu.productsByCategory.c[0].productName,'new');
 });
 test('cached campaign rows still filter delivery method and expiration on every request',async()=>{
- const path='src/app/superadmin/standard-discounts/actions.ts';
- const imports=Object.fromEntries([...fs.readFileSync(path,'utf8').matchAll(/from ['"]([^'"]+)['"]/g)].map(m=>[m[1],{}]));
- imports.zod=require('zod');imports['@/lib/promotion-rules']=load('src/lib/promotion-rules.ts');
- const actual=load(path,imports);
  const row={id:'offer',orderTypes:['delivery'],activeDays:[],activeTimeSlots:[],endDate:'2099-01-01T00:00:00Z'};
- const api=load('src/app/storefront-actions.ts',{'@/lib/storefront-cache':{storefrontRows:async()=>[row]},'@/app/superadmin/standard-discounts/actions':actual});
+ const api=load('src/app/storefront-actions.ts',{'@/lib/storefront-cache':{storefrontRows:async()=>[row]},'@/lib/discount-activity':require('../helpers/load-ts.cjs').loadTs('src/lib/discount-activity.ts')});
  const params={brandId:'b',locationId:'l',deliveryType:'delivery'};
  assert.equal((await api.getStorefrontDiscounts(params)).length,1);
  assert.equal((await api.getStorefrontDiscounts({...params,deliveryType:'pickup'})).length,0);
  row.endDate='2000-01-01T00:00:00Z';assert.equal((await api.getStorefrontDiscounts(params)).length,0);
+ // The cache serialises Firestore timestamps; an expired one still ends the offer (#972).
+ row.endDate={_seconds:946684800,_nanoseconds:0};assert.equal((await api.getStorefrontDiscounts(params)).length,0);
+ row.endDate={_seconds:4102444800,_nanoseconds:0};assert.ok((await api.getStorefrontDiscounts(params))[0].endDate instanceof Date);
 });
 test('the restaurant list sends inline location pictures as short image URLs',async()=>{
  const inline='data:image/png;base64,'+(await sharp({create:{width:800,height:600,channels:3,background:'#208030'}}).png().toBuffer()).toString('base64');
  const docs=[{id:'l',data:()=>({brandId:'b',slug:'shop',name:'Shop',isActive:true,imageUrl:inline})},{id:'closed',data:()=>({brandId:'b',slug:'closed',name:'Closed',isActive:false,imageUrl:inline})}];
  const db={collection:()=>{const q={where:()=>q,limit:()=>q,get:async()=>({empty:false,docs})};return q;}};
- const api=load('src/lib/data/brand-location.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db},react:{cache:fn=>fn},'next/cache':{unstable_cache:fn=>fn},'@/lib/storefront-media':media,'@/lib/public-native-records':require('../helpers/load-ts.cjs').loadTs('src/lib/public-native-records.ts')});
+ const api=load('src/lib/data/brand-location.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db},react:{cache:fn=>fn},'next/cache':{unstable_cache:fn=>fn},'@/lib/storefront-media':media,'@/lib/brand-subdomain':require('../helpers/load-ts.cjs').loadTs('src/lib/brand-subdomain.ts'),'@/lib/public-native-records':require('../helpers/load-ts.cjs').loadTs('src/lib/public-native-records.ts')});
  const [location,closed]=await api.getLocationsForBrand('b');
  // The image endpoint rejects inactive records, so their picture must stay inline rather than break.
  assert.equal(closed.imageUrl,inline);

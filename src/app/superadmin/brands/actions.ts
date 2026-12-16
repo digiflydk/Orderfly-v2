@@ -10,13 +10,14 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import { getAdminDb, getAdminFieldValue } from '@/lib/firebase-admin';
-import type { Brand, FoodCategory, Allergen, BrandAppearances } from '@/types';
+import type { Brand, BrandAppearances } from '@/types';
 import { publicBrandRecord } from '@/lib/public-native-records';
 import { selectorCatalog } from '@/lib/access/native-catalog';
 import { brandRecord } from '@/lib/brand-record';
 import { hasPermission } from '@/lib/auth/permissions';
 import { orderflySession } from '@/lib/access/orderfly-session';
 import { brandSlugAlternatives, brandSlugError } from '@/lib/brand-subdomain';
+import { brandReferences, usedBy } from '@/lib/superadmin/delete-references';
 
 const appearancesSchema = z.object({
   colors: z.object({
@@ -224,33 +225,33 @@ export async function createOrUpdateBrand(
 
   revalidatePath('/superadmin/brands');
   revalidatePath('/superadmin/locations', 'layout');
-    revalidateTag('storefront');
   revalidatePath('/superadmin/users');
-    revalidateTag('storefront');
+  revalidateTag('storefront');
   redirect('/superadmin/brands');
 }
 
 
-export async function deleteBrand(brandId: string) {
-  await requirePlatformSuperuser();
-    try {
-        const db = getAdminDb();
-        await db.collection("brands").doc(brandId).delete();
-        revalidatePath("/superadmin/brands");
-    revalidateTag('storefront');
-        return { message: "Brand deleted successfully.", error: false };
-    } catch (e) {
-        console.error(e);
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Failed to delete brand: ${errorMessage}`, error: true };
-    }
-}
-
-export async function getAllergens(): Promise<Allergen[]> {
+export async function deleteBrand(brandId: string): Promise<FormState> {
+  const { actorId } = await requirePlatformSuperuser();
+  try {
     const db = getAdminDb();
-    const q = db.collection('allergens').orderBy('allergenName');
-    const querySnapshot = await q.get();
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Allergen[];
+    const brandRef = db.collection('brands').doc(brandId);
+    const error = await db.runTransaction(async tx => {
+      if (!(await tx.get(brandRef)).exists) return 'Brandet findes ikke længere. Genindlæs brandoversigten.';
+      const labels = await usedBy(brandReferences(db, brandId), target => tx.get(target as never));
+      if (labels.length) return `Brandet kan ikke slettes, fordi det stadig har: ${labels.join(', ')}. Sæt brandets status til suspenderet i stedet.`;
+      tx.delete(brandRef);
+      tx.create(db.collection('auditLogs').doc(), { action: 'brand_deleted', brandId, actorId, createdAt: getAdminFieldValue().serverTimestamp() });
+      return null;
+    });
+    if (error) return { message: error, error: true };
+  } catch (e) {
+    console.error(e);
+    return { message: 'Brandet kunne ikke slettes. Prøv igen.', error: true };
+  }
+  revalidatePath('/superadmin/brands');
+  revalidateTag('storefront');
+  return { message: 'Brandet er slettet.', error: false };
 }
 
 export async function getBrandForAdministration(brandId:string):Promise<Brand|null> {
@@ -270,28 +271,39 @@ export async function getBrandById(brandId: string): Promise<Brand | null> {
     return null;
 }
 
-export async function getBrandBySlug(brandSlug?: string): Promise<Brand | null> {
-    if (!brandSlug) {
-      return null;
-    }
-    const db = getAdminDb();
-    const q = db.collection('brands').where('slug', '==', brandSlug);
-    const querySnapshot = await q.get();
-    if (querySnapshot.empty) {
-        return null;
-    }
-    const data = querySnapshot.docs[0].data();
-    return publicBrandRecord(querySnapshot.docs[0].id, data);
-}
-
-export async function getBrands(): Promise<Brand[]> {
-  const scope=await selectorCatalog();
+type BrandScope = Awaited<ReturnType<typeof selectorCatalog>>;
+async function brandsIn(scope: BrandScope): Promise<Brand[]> {
   if(!scope.superuser)return scope.brands.map(row=>brandRecord(row.id,row));
   const db = getAdminDb();
   // Firestore orderBy('name') omits records where name is missing entirely.
   const querySnapshot = await db.collection('brands').get();
   return querySnapshot.docs.map(doc => brandRecord(doc.id, doc.data()))
     .sort((a, b) => a.name.localeCompare(b.name, 'da'));
+}
+
+export async function getBrands(): Promise<Brand[]> {
+  return brandsIn(await selectorCatalog());
+}
+
+export type BrandOverviewRow = Brand & { ownerName: string; planName: string };
+/** Brand list rows. Owners and plans are platform data, read only for superusers and only the owners listed. */
+export async function getBrandOverview(): Promise<{ superuser: boolean; brands: BrandOverviewRow[] }> {
+  const scope = await selectorCatalog();
+  const brands = await brandsIn(scope);
+  if (!scope.superuser) return { superuser: false, brands: brands.map(brand => ({ ...brand, ownerName: '', planName: '' })) };
+  const db = getAdminDb();
+  const ownerIds = [...new Set(brands.map(brand => brand.ownerId).filter(id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id)))];
+  const [owners, plans] = await Promise.all([
+    ownerIds.length ? db.getAll(...ownerIds.map(id => db.collection('users').doc(id))) : Promise.resolve([]),
+    db.collection('subscription_plans').get(),
+  ]);
+  const ownerNames = new Map(owners.filter(owner => owner.exists).map(owner => [owner.id, String(owner.data()?.name || '')]));
+  const planNames = new Map(plans.docs.map(plan => [plan.id, String(plan.data().name || '')]));
+  return { superuser: true, brands: brands.map(brand => ({
+    ...brand,
+    ownerName: ownerNames.get(brand.ownerId) || 'Ukendt',
+    planName: (brand.subscriptionPlanId && planNames.get(brand.subscriptionPlanId)) || 'Ukendt',
+  })) };
 }
 
 export async function updateBrandAppearances(

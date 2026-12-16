@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assignedToLocation } from '@/lib/catalog/read-model';
 
 export const catalogIdentifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const count = z.coerce.number().int().min(0).max(50);
@@ -66,4 +67,21 @@ export function validateToppingOverrides(value: unknown, attached: string[], gro
     if (override.isAvailable === false && (override.isDefault === true || override.defaultQuantity !== undefined)) return 'Et skjult tilvalg kan ikke være standardvalg.';
   }
   return null;
+}
+
+type RequiredGroup = {minSelection?:number;locationIds?:string[]};
+type CapacityOption = {id?:string;isActive?:boolean;locationIds?:string[];maxQuantity?:number};
+export const requiredGroupError = 'En påkrævet tilvalgsgruppe skal have aktive tilvalg nok til sit minimum på hver lokation, hvor et produkt med gruppen sælges.';
+/**
+ * Locations (of `locationIds`) where a product cannot complete a required group: the active options of
+ * the group there, less those the product hides (isAvailable false), allow fewer selections than minSelection.
+ * `options` are the group's own options.
+ */
+export function uncompletableAt(group: RequiredGroup, options: CapacityOption[], product: {toppingOverrides?: Record<string,{isAvailable?:boolean}>|null}, locationIds: string[]): string[] {
+  const minimum = Number(group.minSelection ?? 0);
+  if (!(minimum > 0)) return [];
+  const hidden = (option: CapacityOption) => option.id !== undefined && product.toppingOverrides?.[option.id]?.isAvailable === false;
+  return locationIds.filter(location => assignedToLocation(group, location) && options
+    .filter(option => option.isActive === true && !hidden(option) && assignedToLocation(option, location))
+    .reduce((sum, option) => sum + (option.maxQuantity ?? 1), 0) < minimum);
 }

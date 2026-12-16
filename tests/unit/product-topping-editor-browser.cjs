@@ -58,7 +58,7 @@ async function setup(t,width=1280){
  const context=await browser.newContext({viewport:{width,height:900}});t.after(()=>context.close());
  const page=await context.newPage();page.setDefaultTimeout(6000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[]));
- await page.goto(origin+'/superadmin/products/edit/p');await page.getByRole('heading',{name:'Edit Product'}).waitFor();
+ await page.goto(origin+'/superadmin/products/edit/p');await page.getByRole('heading',{name:'Redigér produkt'}).waitFor();
  await page.getByText('Tilpas 4 tilvalg',{exact:true}).click();await page.getByText('Tilpas 1 fravalg',{exact:true}).click();
  return page;
 }
@@ -71,7 +71,7 @@ for(const width of [390,1280])test(`product override zero, inheritance, order an
  await page.getByLabel('Tilgængelighed: Onion',{exact:true}).selectOption('no');
  assert.equal(await page.getByLabel('Pris: Onion',{exact:true}).count(),0);
  await page.getByRole('button',{name:'Flyt Ingredients op',exact:true}).click();
- lastSave=undefined;await page.getByRole('button',{name:'Save Changes',exact:true}).click();
+ lastSave=undefined;await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();
  await page.getByText('Synthetic save rejection').first().waitFor();
  assert.deepEqual(lastSave.groups,['r','g']);
  assert.deepEqual(lastSave.overrides.linked,{isDefault:true,defaultQuantity:2});
@@ -83,17 +83,17 @@ for(const width of [390,1280])test(`product override zero, inheritance, order an
  assert.equal(lastSave.overrides.onion.isAvailable,false);
  assert.equal(await page.getByLabel('Pris: Cheese',{exact:true}).inputValue(),'0');
  await page.getByLabel('Pris: Cheese',{exact:true}).fill('');
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('button[type="submit"]')?.disabled===false);
  assert.equal(Object.hasOwn(lastSave.overrides.extra,'price'),false);
 });
 test('hiding or detaching a group cleans invalid defaults and overrides',async t=>{
  const page=await setup(t);
  await page.getByLabel('Tilgængelighed: Cheese',{exact:true}).selectOption('no');
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.getByText('Synthetic save rejection').first().waitFor();
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.getByText('Synthetic save rejection').first().waitFor();
  assert.deepEqual(lastSave.overrides.extra,{price:7,isDefault:false,isAvailable:false});
  await page.getByRole('checkbox',{name:'Extra',exact:true}).uncheck();
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('button[type="submit"]')?.disabled===false);
  assert.deepEqual(lastSave.groups,['r']);assert.deepEqual(lastSave.overrides,{});
 });

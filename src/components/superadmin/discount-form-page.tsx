@@ -1,7 +1,8 @@
 'use client';
-import { getDiscountCustomers, getNewsletterSetup } from '@/app/superadmin/discounts/actions';
+import { getDiscountCustomers, getNewsletterSetup, type DiscountCustomerSearch } from '@/app/superadmin/discounts/actions';
 
-import { z } from 'zod';
+import type { z } from 'zod';
+import { discountSchema } from '@/lib/discount-schema';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useState, useEffect, useMemo, useTransition } from 'react';
@@ -42,48 +43,6 @@ import { discountFormRecord } from '@/lib/legacy-promotion-form';
 import { Separator } from '../ui/separator';
 import { ScrollArea } from '../ui/scroll-area';
 import { Checkbox } from '../ui/checkbox';
-
-const activeTimeSlotSchema = z.object({
-  start: z.string(),
-  end: z.string(),
-});
-
-const discountSchema = z.object({
-  id: z.string().optional(),
-  brandId: z.string().min(1, 'A brand must be selected.'),
-  locationIds: z.array(z.string()).min(1, 'At least one location must be selected.'),
-  applicationType: z.enum(['code', 'newsletter_signup', 'club_signup']).default('code'),
-  code: z.string().transform(v => v.trim().toUpperCase()),
-  description: z.string().optional(),
-  discountType: z.enum(['percentage', 'fixed_amount']),
-  discountValue: z.coerce.number({ invalid_type_error: 'Indtast et gyldigt tal.' }).finite('Indtast et endeligt tal.').positive('Rabatten skal være større end 0.'),
-  minOrderValue: z.coerce.number().min(0).optional(),
-  isActive: z.boolean().default(true),
-  orderTypes: z
-    .array(z.enum(['pickup', 'delivery']))
-    .min(1, 'At least one order type must be selected.'),
-  activeDays: z.array(z.string()).optional().default([]),
-  activeTimeSlots: z.array(activeTimeSlotSchema).optional().default([]),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  usageLimit: z.coerce.number().min(0, 'Usage limit must be 0 or more.'),
-  perCustomerLimit: z.coerce.number().min(0, 'Per customer limit must be 0 or more.'),
-  assignedToCustomerId: z.string().optional(),
-  firstTimeCustomerOnly: z.boolean().default(false),
-  allowStacking: z.boolean().default(false),
-}).superRefine((data, ctx) => {
-  if (data.discountType === 'percentage' && data.discountValue > 100) ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'Procentrabatten må højst være 100 %.' });
-  if (data.applicationType === 'code' && ['NEWSLETTER_SIGNUP', 'CLUB_SIGNUP'].includes(data.code)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['code'], message: 'Indtast en rabatkode. NEWSLETTER_SIGNUP og CLUB_SIGNUP er reserveret til tilmeldingskampagner.' });
-  }
-  if (data.applicationType === 'code' && data.code.length < 3) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['code'],
-      message: 'Code must be at least 3 characters.',
-    });
-  }
-});
 
 type DiscountFormValues = z.infer<typeof discountSchema>;
 
@@ -175,14 +134,18 @@ export function DiscountFormPage({
   }, [discount, reset]);
 
   const selectedBrandId = watch('brandId');
-  const [customers, setCustomers] = useState<{id: string; name: string; email: string}[]>([]);
-  useEffect(() => {
-    let current = true;
-    setCustomers([]);
-    void getDiscountCustomers(selectedBrandId).then(rows => { if (current) setCustomers(rows); });
-    return () => { current = false; };
-  }, [selectedBrandId]);
   const assignedToCustomerId = watch('assignedToCustomerId');
+  const [customerSearch, setCustomerSearch] = useState<DiscountCustomerSearch & { error?: string }>({ available: false, customers: [] });
+  const [customerEmail, setCustomerEmail] = useState('');
+  const loadCustomers = (email: string) => {
+    let current = true;
+    if (!selectedBrandId) setCustomerSearch({ available: false, customers: [] });
+    else void getDiscountCustomers(selectedBrandId, email, form.getValues('assignedToCustomerId') || '')
+      .then(result => { if (current) setCustomerSearch(result); })
+      .catch(() => { if (current) setCustomerSearch(state => ({ ...state, error: 'Kunderne kunne ikke hentes. Prøv igen.' })); });
+    return () => { current = false; };
+  };
+  useEffect(() => loadCustomers(''), [selectedBrandId]);
   const firstTimeCustomerOnly = watch('firstTimeCustomerOnly');
   const applicationType = watch('applicationType');
   const [newsletterSetup, setNewsletterSetup] = useState<string | null>(null);
@@ -567,12 +530,19 @@ export function DiscountFormPage({
                 <CardTitle>Customer Restrictions</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <FormField
+                {customerSearch.error && <p role="alert" className="text-sm text-destructive">{customerSearch.error}</p>}
+                {customerSearch.available && <FormField
                   control={control as any}
                   name="assignedToCustomerId"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Specific Customer (Optional)</FormLabel>
+                      <div className="flex gap-2">
+                        <Input type="email" aria-label="Søg kunde på e-mail" placeholder="Kundens e-mail" value={customerEmail}
+                          onChange={event => setCustomerEmail(event.target.value)} disabled={firstTimeCustomerOnly} />
+                        <Button type="button" variant="outline" disabled={firstTimeCustomerOnly || !customerEmail.trim()}
+                          onClick={() => { loadCustomers(customerEmail); }}>Søg</Button>
+                      </div>
                       <Select
                         onValueChange={value => field.onChange(value === '__all_customers__' ? '' : value)}
                         value={field.value || '__all_customers__'}
@@ -585,7 +555,7 @@ export function DiscountFormPage({
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="__all_customers__">Alle kunder</SelectItem>
-                          {customers.map(u => (
+                          {customerSearch.customers.map(u => (
                             <SelectItem key={u.id} value={u.id}>
                               {u.name} ({u.email})
                             </SelectItem>
@@ -593,12 +563,12 @@ export function DiscountFormPage({
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        If set, only this customer can use the code.
+                        Søg på kundens fulde e-mailadresse. Kun den valgte kunde kan bruge koden.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
-                />
+                />}
 
                 <FormField
                   control={control as any}

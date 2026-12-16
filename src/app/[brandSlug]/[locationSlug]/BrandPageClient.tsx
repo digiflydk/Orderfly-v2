@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import { flattenMenu } from '@/lib/menu-display';
-import type { Brand, Category, ComboMenu, Location, ProductForMenu, StandardDiscount } from '@/types';
+import type { Brand, Category, ComboMenu, Location, StandardDiscount } from '@/types';
 import { MenuClient } from './menu-client';
 import { readMenuPayload, type MenuPayload } from '@/lib/menu-payload';
 
@@ -27,8 +27,9 @@ export default function BrandPageClient({
   activeStandardDiscounts,
 }: BrandPageClientProps) {
     
-    const allProductsForLocation = useMemo(() => {
-        return flattenMenu(readMenuPayload(menu).productsByCategory);
+    const { allProductsForLocation, offMenuProducts } = useMemo(() => {
+        const read = readMenuPayload(menu);
+        return { allProductsForLocation: flattenMenu(read.productsByCategory), offMenuProducts: read.offMenuProducts };
     }, [menu]);
 
     const offerCategoryPlaceholder: Category = {
@@ -50,6 +51,7 @@ export default function BrandPageClient({
             location={location}
             initialCategories={finalCategories}
             initialProducts={allProductsForLocation}
+            initialOffMenuProducts={offMenuProducts}
             initialActiveCombos={activeCombos}
             initialActiveStandardDiscounts={activeStandardDiscounts}
         />

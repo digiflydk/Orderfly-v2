@@ -4,10 +4,10 @@ const {randomUUID}=require('node:crypto');
 function fixture(){
  const records=new Map([
   ['brands/b',{name:'Esmeralda QA'}],['brands/c',{name:'CPH QA'}],
-  ['locations/l',{brandId:'b',name:'QA Amager'}],['locations/l2',{brandId:'b',name:'QA Hellerup'}],['locations/foreign',{brandId:'c',name:'QA CPH'}],
+  ['locations/l',{brandId:'b',name:'QA Amager',isActive:true}],['locations/l2',{brandId:'b',name:'QA Hellerup',isActive:true}],['locations/foreign',{brandId:'c',name:'QA CPH',isActive:true}],
   ['categories/water',{categoryName:'QA Vand',locationIds:['l','l2']}],['categories/amager-only',{categoryName:'QA Amager only',locationIds:['l']}],['categories/foreign',{categoryName:'QA CPH Vand',locationIds:['foreign']}],
   ['topping_groups/g',{groupName:'QA Extras',locationIds:['l']}],['topping_groups/g2',{groupName:'QA Sauce',locationIds:['l','l2']}],['topping_groups/foreign',{groupName:'QA CPH Extras',locationIds:['foreign']}],
-  ['allergens/a',{allergenName:'QA Milk'}],['allergens/a2',{allergenName:'QA Wheat'}],
+  ['allergens/a',{allergenName:'QA Milk',isActive:true}],['allergens/a2',{allergenName:'QA Wheat',isActive:true}],
   ['products/hellerup',{brandId:'b',categoryId:'water',productName:'Existing Hellerup',price:50,priceDelivery:60,locationIds:['l2'],imageUrl:'https://existing.example/keep.jpg'}],
  ]);
  const identity={provider:'firebase',subject:'test-owner'};

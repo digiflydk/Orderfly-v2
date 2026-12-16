@@ -164,7 +164,7 @@ export function UpsellsClientPage({ initialUpsells, brands }: UpsellsClientPageP
                 <TableHead>Priority</TableHead>
                 <TableHead>Trigger</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Conversions</TableHead>
+                <TableHead>Køb</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -180,7 +180,7 @@ export function UpsellsClientPage({ initialUpsells, brands }: UpsellsClientPageP
                       {upsell.isActive ? 'Active' : 'Inactive'}
                     </Badge>
                   </TableCell>
-                  <TableCell>{upsell.conversions} / {upsell.views}</TableCell>
+                  <TableCell>{upsell.conversions ?? 0}</TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

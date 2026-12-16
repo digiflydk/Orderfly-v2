@@ -27,13 +27,13 @@ const fields = {
   id: z.preprocess(value => value === '' ? undefined : value, catalogIdentifier.optional().nullable()),
   creationKey: z.string().uuid().optional(),
   originalBrandId: z.string().min(1).optional(),
-  brandId: z.string().min(1, 'A brand must be selected.'),
+  brandId: z.string().min(1, 'Vælg et brand.'),
   locationIds: z.array(z.string()).optional().default([]),
-  categoryId: z.string().min(1, 'A category must be selected.'),
-  productName: z.string().min(2, 'Product name must be at least 2 characters.'),
+  categoryId: z.string().min(1, 'Vælg en kategori.'),
+  productName: z.string().min(2, 'Produktnavnet skal være mindst 2 tegn.'),
   description: z.string().optional(),
-  price: z.coerce.number().min(0, 'Price must be a non-negative number.'),
-  priceDelivery: optionalPrice('Delivery price must be a non-negative number.'),
+  price: z.coerce.number().min(0, 'Prisen skal være 0 eller mere.'),
+  priceDelivery: optionalPrice('Leveringsprisen skal være 0 eller mere.'),
   priceMenuCard: optionalPrice('Menukort-prisen skal være 0 eller mere.'),
   enProductName: productTranslationSchema.shape.productName.optional(),
   enDescription: productTranslationSchema.shape.description.optional(),
@@ -50,7 +50,7 @@ const fields = {
 /** Featured, new and popular are mutually exclusive badges. */
 const oneBadge = (product: { isFeatured?: boolean; isNew?: boolean; isPopular?: boolean }, ctx: z.RefinementCtx) => {
   if ([product.isFeatured, product.isNew, product.isPopular].filter(Boolean).length > 1) {
-    ctx.addIssue({ code: 'custom', path: ['isFeatured'], message: 'Vælg højst én af Featured, New Product og Popular Product.' });
+    ctx.addIssue({ code: 'custom', path: ['isFeatured'], message: 'Vælg højst én af Fremhævet, Nyhed og Populær.' });
   }
 };
 

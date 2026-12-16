@@ -47,7 +47,7 @@ async function setup(t,width=1280){
  const context=await browser.newContext({viewport:{width,height:900}});t.after(()=>context.close());
  const page=await context.newPage();page.setDefaultTimeout(6000);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[]));
- await page.goto(origin+'/superadmin/products');await page.getByRole('heading',{name:'Product Management'}).waitFor();
+ await page.goto(origin+'/superadmin/products');await page.getByRole('heading',{name:'Produkter'}).waitFor();
  return page;
 }
 for(const width of [390,1280])test(`product overview opens and filters ordinary, unsorted and missing-price records (${width})`,async t=>{
@@ -67,23 +67,31 @@ for(const width of [390,1280])test(`product overview opens and filters ordinary,
 test('canonical edit and new-product links open the actual forms with category and option data',async t=>{
  const page=await setup(t);
  const row=page.locator('tbody tr').filter({has:page.getByText('QA Pizza',{exact:true})});
- await row.getByRole('button',{name:'Open menu',exact:true}).click();await page.getByRole('menuitem',{name:'Edit',exact:true}).click();
- await page.waitForURL('**/superadmin/products/edit/p');await page.getByLabel('Product Name',{exact:true}).waitFor();
- assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'QA Pizza');
+ await row.getByRole('button',{name:'Åbn menu',exact:true}).click();await page.getByRole('menuitem',{name:'Redigér',exact:true}).click();
+ await page.waitForURL('**/superadmin/products/edit/p');await page.getByLabel('Produktnavn',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'QA Pizza');
  assert.equal(await page.getByLabel('QA Amager',{exact:true}).isChecked(),true);
  assert.equal(await page.getByLabel('QA Extras',{exact:true}).isChecked(),true);
- assert.match(await page.getByRole('combobox',{name:'Category',exact:true}).innerText(),/QA Pizza category/);
- await page.goto(origin+'/superadmin/products/new');await page.getByRole('heading',{name:'Create New Product'}).waitFor();
+ assert.match(await page.getByRole('combobox',{name:'Kategori',exact:true}).innerText(),/QA Pizza category/);
+ await page.goto(origin+'/superadmin/products/new');await page.getByRole('heading',{name:'Opret produkt'}).waitFor();
  await page.getByRole('combobox',{name:'Brand',exact:true}).click();await page.getByRole('option',{name:'Esmeralda QA',exact:true}).click();
- await page.getByRole('combobox',{name:'Category',exact:true}).click();await page.getByRole('option',{name:'QA Pizza category',exact:true}).waitFor();
+ await page.getByRole('combobox',{name:'Kategori',exact:true}).click();await page.getByRole('option',{name:'QA Pizza category',exact:true}).waitFor();
 });
 
 test('duplication gets locations with initial page data without an extra server action',async t=>{
  const page=await setup(t);const row=page.locator('tbody tr').filter({has:page.getByText('QA Pizza',{exact:true})});
- await row.getByRole('button',{name:'Open menu',exact:true}).click();await page.getByRole('menuitem',{name:'Duplicate',exact:true}).click();
+ await row.getByRole('button',{name:'Åbn menu',exact:true}).click();await page.getByRole('menuitem',{name:'Kopiér',exact:true}).click();
  const dialog=page.getByRole('dialog');await dialog.waitFor();
  // Copies stay in the source brand, so the dialog offers that brand's locations straight away.
  assert.equal(await dialog.getByRole('combobox').count(),0);
- await dialog.getByLabel('QA Amager',{exact:true}).waitFor();
- await dialog.getByRole('button',{name:'Annuller',exact:true}).click();
+ await dialog.getByLabel('QA Amager',{exact:true}).check();
+ await dialog.getByRole('button',{name:'Annuller',exact:true}).click();await dialog.waitFor({state:'detached'});
+ // A row copy keeps the bulk selection, and the dialog opens without the previous copy's locations.
+ const fries=page.locator('tbody tr').filter({has:page.getByText('QA Fries',{exact:true})});
+ await fries.getByRole('checkbox',{name:'Vælg QA Fries',exact:true}).check();
+ await row.getByRole('button',{name:'Åbn menu',exact:true}).click();await page.getByRole('menuitem',{name:'Kopiér',exact:true}).click();
+ await dialog.waitFor();assert.equal(await dialog.getByLabel('QA Amager',{exact:true}).isChecked(),false);
+ await dialog.getByRole('button',{name:'Annuller',exact:true}).click();await dialog.waitFor({state:'detached'});
+ assert.equal(await fries.getByRole('checkbox',{name:'Vælg QA Fries',exact:true}).isChecked(),true);
+ await page.getByRole('button',{name:'Kopiér (1)'}).waitFor();
 });

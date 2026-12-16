@@ -23,6 +23,12 @@ The public request now includes bounded quantities, line totals and combo select
 
 Checkout records `paymentDetails.upsellAmount` from individually verified upsell lines, including quantity and paid options, after item discounts and **before order-wide discounts**. It excludes delivery, bags, administration fees and tips. This is attributed merchandise revenue, not incremental uplift or a net-after-voucher metric. An ineligible line cannot borrow an eligible line's campaign ID. Existing paid-order filters govern dashboard reporting; historical orders are not backfilled. Paid campaign conversions remain atomically incremented at settlement, once per campaign per paid order.
 
+## Quantity cap (#972, PO decision 2026-12-16)
+
+An upsell discount covers at most as many units as the items that trigger it ("pizza → cola 50 %": one pizza gives one cola at half price). Extra units cost the normal price. `upsellUnitCap` (`src/lib/upsell-rules.ts`) counts the triggering units; a campaign without a discount (`discountType: 'none'`) is not capped. `checkoutLinePrices` (`src/lib/checkout-price-validation.ts`) gives each line its standard price and the offers it may use; a line priced below its standard price draws on the campaign's units in basket order (its own `upsellId` first), so the units are shared across lines and products of one campaign. Checkout refuses a discounted line with more units than are left ("Tilbudsprisen gælder højst N stk.") and counts only lines inside the cap as upsell revenue (`upsellAmount`, `upsellMeasurement`, the upsell report).
+
+Orders keep one unit price per line, so the basket shows the excess as its own line: cart restore (`restoreCartItems`) keeps the offer price for the capped units and moves the rest to a normal-price line without the offer (`<cartItemId>-1`). The basket reprices at once when a line changes while an offer is in it (and on focus and every 30 seconds as before), so the customer sees the right total before checkout. Raising the trigger quantity later does not merge the lines back.
+
 ## Validation
 
 `tests/unit/relevant-upsell-products.cjs` verifies native catalog authority, configured order, duplicate/availability filtering, cart/combo exclusions and the three-offer display cap. Commerce browser coverage verifies quick add, required options, cart editing, rejection and checkout non-blocking behavior. Typecheck, independent review, production build and read-only post-deploy acceptance remain release gates. GitHub Actions are not used under the PM's explicit instruction.

@@ -67,8 +67,8 @@ import type {
   Upsell,
   ProductForMenu,
   CustomerInfo,
-  Discount
 } from '@/types';
+import { checkoutDiscount, type CheckoutDiscount } from '@/lib/discount-record';
 import { TimeSlotDialog } from "./timeslot-dialog";
 import { Alert, AlertTitle, AlertDescription } from "../ui/alert";
 import Cookies from "js-cookie";
@@ -515,14 +515,9 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
     : sumMoney(cartItems.filter(item => !isLockedItem(item))
       .map(item => lineMoney(item.basePrice, item.quantity, item.toppings.map(t => t.price))));
   const newsletterBaseLabel = newsletterStacking ? 'varer efter varerabatter' : 'varer uden anden rabat';
-  const newsletterDiscount = useMemo<Discount | null>(() => {
+  const newsletterDiscount = useMemo<CheckoutDiscount | null>(() => {
     if (!newsletterOffer || !brand || !location || !deliveryType) return null;
-    return {
-      ...newsletterOffer, brandId: brand.id, locationIds: [location.id], code: newsletterOffer.applicationType === 'club_signup' ? 'Club' : 'Nyhedsbrev',
-      isActive: true, orderTypes: [deliveryType], activeDays: [], activeTimeSlots: [],
-      usageLimit: 0, usedCount: 0, perCustomerLimit: 1, firstTimeCustomerOnly: false,
-      allowStacking: newsletterOffer.allowStacking === true, createdAt: new Date(), updatedAt: new Date(),
-    };
+    return checkoutDiscount({...newsletterOffer, code: newsletterOffer.applicationType === 'club_signup' ? 'Club' : 'Nyhedsbrev'});
   }, [newsletterOffer, brand, location, deliveryType]);
   // Preview with the same minimum, rounding and best-price rules as the basket.
   // Selecting a discount ID alone does not mean it saves the customer money.
@@ -578,29 +573,26 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
     }
   }, [newsletterSelected, newsletterDiscount, newsletterBenefitAvailable, appliedDiscount?.applicationType, applyDiscount, removeDiscount]);
 
+  // One server check for a typed code and for re-checking an applied code (#972).
+  // Null means the check itself failed; the code is then left to the payment check.
+  const checkDiscountCode = useCallback((code: string) => {
+    if (!brand || !location || !deliveryType) return Promise.resolve(null);
+    const discountableSubtotal = sumMoney(cartItems
+      .filter(item => !isLockedItem(item))
+      .map(item => lineMoney(item.basePrice, item.quantity, item.toppings.map(topping => topping.price))));
+    const chargedMerchandiseSubtotal = sumMoney(cartItems.map(item =>
+      lineMoney(item.price, item.quantity, item.toppings.map(topping => topping.price))));
+    return optionalCheckoutValue(() => validateDiscountAction(code.trim(), brand.id, location.id, discountableSubtotal, deliveryType,
+      form.getValues('email'), cartItems.map(item => item.id), chargedMerchandiseSubtotal), null, 8000);
+  }, [brand, location, deliveryType, cartItems, form]);
+
   const handleApplyDiscount = useCallback(async () => {
-    if (!discountCode || !brand || !location || !deliveryType || requestInFlight.current || paymentUncertain || paymentUrl) return;
+    if (!discountCode.trim() || requestInFlight.current || paymentUncertain || paymentUrl) return;
     requestInFlight.current = true;
 
     setIsValidatingDiscount(true);
     try {
-      const currentDiscountableSubtotal = sumMoney(cartItems
-        .filter(item => !isLockedItem(item))
-        .map(item => lineMoney(item.basePrice, item.quantity, item.toppings.map(topping => topping.price))));
-      const chargedMerchandiseSubtotal = sumMoney(cartItems.map(item =>
-        lineMoney(item.price, item.quantity, item.toppings.map(topping => topping.price))));
-
-      const result = await optionalCheckoutValue(() => validateDiscountAction(
-        discountCode,
-        brand.id,
-        location.id,
-        currentDiscountableSubtotal,
-        deliveryType,
-        form.getValues('email'),
-        cartItems.map(item=>item.id),
-        chargedMerchandiseSubtotal
-      ), { success: false, message: 'Rabatten kunne ikke kontrolleres. Prøv igen.' }, 8000);
-
+      const result = await checkDiscountCode(discountCode) ?? { success: false, message: 'Rabatten kunne ikke kontrolleres. Prøv igen.' };
       if (result.success && result.discount) {
         applyDiscount(result.discount);
         toast({ title: 'Rabat tilføjet', description: 'Rabatkoden er tilføjet.' });
@@ -613,7 +605,27 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
       requestInFlight.current = false;
       setIsValidatingDiscount(false);
     }
-  }, [paymentUncertain, paymentUrl, form, discountCode, brand, location, deliveryType, cartItems, applyDiscount, removeDiscount, toast]);
+  }, [paymentUncertain, paymentUrl, discountCode, checkDiscountCode, applyDiscount, removeDiscount, toast]);
+
+  // A code that stops qualifying after the basket or the delivery type changes
+  // is removed with a notice, so the shown total and the payment total agree.
+  const appliedCode = appliedDiscount && !isSignupDiscount(appliedDiscount) ? appliedDiscount.code : null;
+  const basketKey = JSON.stringify([deliveryType, cartItems.map(item => [item.cartItemId, item.id, item.quantity, item.price, item.basePrice, item.toppings.map(t => t.price)])]);
+  // Empty at mount: a code applied before the basket was edited elsewhere is re-checked on arrival.
+  const checkedBasket = useRef('');
+  useEffect(() => {
+    if (!appliedCode || checkedBasket.current === basketKey) { checkedBasket.current = basketKey; return; }
+    checkedBasket.current = basketKey;
+    let current = true;
+    void checkDiscountCode(appliedCode).then(result => {
+      if (!current || !result) return;
+      if (result.success && result.discount) { applyDiscount(result.discount); return; }
+      removeDiscount();
+      setDiscountErrorMessage(`Rabatkoden ${appliedCode} er fjernet, fordi kurven er ændret. ${result.message}`);
+      setIsDiscountErrorOpen(true);
+    });
+    return () => { current = false; };
+  }, [basketKey, appliedCode, checkDiscountCode, applyDiscount, removeDiscount]);
 
   const checkoutTracked = useRef('');
   // The mobile CTA bar is fixed. Reserve only the part of it that the content after the form
@@ -1265,7 +1277,7 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
                       type="button"
                       variant="outline"
                       onClick={handleApplyDiscount}
-                      disabled={isProcessing || isValidatingDiscount || !discountCode}
+                      disabled={isProcessing || isValidatingDiscount || !discountCode.trim()}
                     >
                       {isValidatingDiscount ? <><Loader2 className="animate-spin mr-2" />Kontrollerer rabatkode…</> : 'Anvend'}
                     </Button>

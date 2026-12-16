@@ -17,7 +17,7 @@ export default async function EditToppingGroupPage({ params }: { params: Promise
         getAllLocations(),
         getBrands(),
         getToppings(),
-        getToppingUsage()
+        getToppingUsage([{ id: groupId }])
     ]);
 
     if (!group) {

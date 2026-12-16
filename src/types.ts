@@ -573,10 +573,6 @@ discountMethod: 'percentage' | 'fixed_amount' | 'buy_x_pay_y' | 'bundle_price' |
   activeTimeSlots: { start: string, end: string }[];
   timeSlotValidationType: 'orderTime' | 'pickupTime';
   allowStacking: boolean;
-  // New marketing fields for frontend display
-  discountHeading?: string;
-  discountDescription?: string;
-  discountImageUrl?: string | null;
   assignToOfferCategory?: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -627,11 +623,6 @@ export type ComboMenu = {
   description?: string;
   pickupPrice?: number;
   deliveryPrice?: number;
-  calculatedNormalPricePickup: number;
-  calculatedNormalPriceDelivery: number;
-  priceDifferencePickup?: number;
-  priceDifferenceDelivery?: number;
-  
   imageUrl?: string | null;
   activeDays: string[];
   activeTimeSlots: { start: string, end: string }[];
@@ -740,8 +731,7 @@ export type Upsell = {
   endDate?: Date | null;
   isActive: boolean;
 
-  // Tracking
-  views: number;
+  /** Paid orders with an accepted offer (settle-checkout); impressions are in the upsell report. */
   conversions: number;
   
   // FirebaseFirestore.Timestamps

@@ -39,8 +39,28 @@ test('zero price override is distinct from inheritance; removal/default/availabi
  assert.ok(schemas.validateToppingOverrides({t:{}},['g'],groups,options,['other']));
  assert.ok(schemas.validateToppingOverrides({t:{price:1}},['g'],[{id:'g',kind:'removal'}],options,['l']));
 });
-test('cannot delete used group or option; query and writes share transaction',async()=>{
- for(const method of ['deleteTopping','deleteToppingGroup']){const f=fixture();f.rows.set('products/parent',{toppingGroupIds:['g'],brandId:'b',locationIds:['l']});const result=await f.api[method](method==='deleteTopping'?'t':'g');assert.equal(result.error,true);assert.match(result.message,/bruges/);assert.deepEqual(f.writes,[]);}
+test('cannot delete used group or an option a product names; query and writes share transaction',async()=>{
+ const named=[{toppingGroupIds:['g'],toppingOverrides:{t:{price:0}}},{toppingGroupIds:['g'],toppingGroupConditions:{g2:['t']}}];
+ for(const [method,patch] of [['deleteToppingGroup',{toppingGroupIds:['g']}],...named.map(patch=>['deleteTopping',patch])]){const f=fixture();f.rows.set('products/parent',{...patch,brandId:'b',locationIds:['l']});const result=await f.api[method](method==='deleteTopping'?'t':'g');assert.equal(result.error,true);assert.match(result.message,/bruges/);assert.deepEqual(f.writes,[]);}
+});
+test('an option of a used optional group that no product names can be deleted',async()=>{
+ const f=fixture();f.rows.set('products/parent',{toppingGroupIds:['g'],brandId:'b',locationIds:['l']});
+ const result=await f.api.deleteTopping('t');assert.equal(result.error,false,JSON.stringify(result));assert.equal(f.rows.has('toppings/t'),false);
+});
+test('a required group used by a product keeps enough active options at every location where the product is sold',async()=>{
+ const required=()=>{const f=fixture();Object.assign(f.rows.get('topping_groups/g'),{minSelection:1,maxSelection:1});f.rows.get('toppings/t').maxQuantity=1;f.rows.set('products/parent',{toppingGroupIds:['g'],brandId:'b',locationIds:[]});return f;};
+ // Deactivating or deleting the last option, or raising the minimum above what the options allow, is refused without writes.
+ for(const attempt of [f=>f.api.createOrUpdateTopping(null,f.form({isActive:undefined,maxQuantity:1})),f=>f.api.deleteTopping('t')]){
+  const f=required();const result=await attempt(f);assert.equal(result.error,true);assert.match(result.message,/påkrævet tilvalgsgruppe/);assert.deepEqual(f.writes,[]);
+ }
+ const raise=required(),group=new FormData();for(const [key,value] of Object.entries({id:'g',groupName:'Extras',locationIds:'l',minSelection:2,maxSelection:2}))group.append(key,String(value));
+ const raised=await raise.api.createOrUpdateToppingGroup(null,group);assert.equal(raised.error,true);assert.match(raised.message,/påkrævet tilvalgsgruppe/);assert.deepEqual(raise.writes,[]);
+ // A second active option keeps the group completable, so the first can be deactivated.
+ const spare=required();spare.rows.set('toppings/t2',{groupId:'g',toppingName:'Ham',price:5,isActive:true,locationIds:['l']});
+ await assert.rejects(spare.api.createOrUpdateTopping(null,spare.form({isActive:undefined,maxQuantity:1})),/REDIRECT/);assert.equal(spare.rows.get('toppings/t').isActive,false);
+ // A product sold elsewhere (another brand's location) does not block the change.
+ const elsewhere=required();elsewhere.rows.get('products/parent').brandId='c';
+ assert.equal((await elsewhere.api.deleteTopping('t')).error,false);
 });
 test('unreferenced group deletes its options atomically',async()=>{
  const f=fixture(),result=await f.api.deleteToppingGroup('g');assert.equal(result.error,false);assert.equal(f.rows.has('topping_groups/g'),false);assert.equal(f.rows.has('toppings/t'),false);assert.equal(f.writes.length,2);

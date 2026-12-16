@@ -19,6 +19,16 @@ export function assignedToLocation(record: Located, locationId: string): boolean
   return Array.isArray(record.locationIds) && record.locationIds.includes(locationId);
 }
 
+/** An option group applies to a product at a location when the product has it and the group is assigned to the location. */
+export function optionGroupInScope(group: Located & { id: string }, product: { toppingGroupIds?: string[] | null }, locationId: string): boolean {
+  return !!product.toppingGroupIds?.includes(group.id) && assignedToLocation(group, locationId);
+}
+
+/** A location takes orders and shows its menu only while it is active. */
+export function locationOpen(location: { isActive?: unknown } | null | undefined): boolean {
+  return location?.isActive === true;
+}
+
 /** Active and not a QA/test fixture. */
 export function isListableProduct(product: ListableProduct): boolean {
   return product.isActive === true && !isSyntheticProduct(product);

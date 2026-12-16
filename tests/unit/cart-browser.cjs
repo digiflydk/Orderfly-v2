@@ -109,14 +109,15 @@ const count = (page, quantity) => page.waitForFunction(q => JSON.parse(document.
 for (const width of [390,1280]) test(`stalled restoration remains safe, leaves consent usable and recovers without reload (${width}px)`, async t => {
   catalog=f.catalog();const context=await browser.newContext({viewport:{width,height:844}});t.after(()=>context.close());
   const page=await context.newPage();let waiting;const staleResponse=new Promise(resolve=>waiting=resolve);let calls=0,retryAllowed=false,retryReads=0;
-  await page.clock.install({time:new Date('2026-11-13T12:00:00Z')});await page.clock.pauseAt(new Date('2026-11-13T12:01:00Z'));
+  const pinned=new Date('2026-11-13T12:01:00Z');
+  await page.clock.install({time:new Date('2026-11-13T12:00:00Z')});await page.clock.pauseAt(pinned);
   await page.route('**/restore',async route=>{
     calls++;
     if(!retryAllowed){await staleResponse;return route.fulfill({json:{items:[],discounts:[],removed:0}}).catch(()=>{});}retryReads++;
     const input=route.request().postDataJSON();const restored=f.restoreCartItems(input.choices,catalog,{...input,now:f.scope.now});
     return route.fulfill({json:{...restored,discounts:[]}});
   });
-  const snapshot={version:1,brandId:'b',locationId:'l',deliveryType:'pickup',choices:[f.choice],includeBagFee:true,savedAt:Date.now()};
+  const snapshot={version:1,brandId:'b',locationId:'l',deliveryType:'pickup',choices:[f.choice],includeBagFee:true,savedAt:pinned.getTime()};
   await page.addInitScript(({key,snapshot})=>localStorage.setItem(key,JSON.stringify(snapshot)),{key:f.CART_STORAGE_KEY,snapshot});
   await page.goto(origin+'/?realcss=1');await page.getByRole('status').waitFor();
   assert.equal((await state(page)).ready,false);

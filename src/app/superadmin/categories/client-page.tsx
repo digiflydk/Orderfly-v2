@@ -53,14 +53,14 @@ function SortableCategoryRow({ category, dragDisabled, onDelete }: { category: C
             <TableCell>{category.sortOrder}</TableCell>
             <TableCell>
                 <Badge variant={category.isActive ? 'default' : 'secondary'}>
-                    {category.isActive ? 'Active' : 'Inactive'}
+                    {category.isActive ? 'Aktiv' : 'Inaktiv'}
                 </Badge>
             </TableCell>
             <TableCell className="text-right">
                 <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
-                        <span className="sr-only">Open menu</span>
+                        <span className="sr-only">Åbn menu</span>
                         <MoreHorizontal className="h-4 w-4" />
                     </Button>
                     </DropdownMenuTrigger>
@@ -68,12 +68,12 @@ function SortableCategoryRow({ category, dragDisabled, onDelete }: { category: C
                     <DropdownMenuItem asChild>
                         <Link href={`/superadmin/categories/edit/${category.id}`}>
                         <Edit className="mr-2 h-4 w-4" />
-                        Edit
+                        Redigér
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={onDelete} className="text-destructive">
                         <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
+                        Slet
                     </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
@@ -105,7 +105,7 @@ export function CategoriesClientPage({ initialCategories, locations, brands }: C
       if (result.error) {
         toast({ variant: 'destructive', title: 'Kategorien blev ikke slettet', description: result.message });
       } else {
-        toast({ title: 'Success!', description: result.message });
+        toast({ title: 'Slettet', description: result.message });
         router.refresh();
       }
     });
@@ -115,15 +115,15 @@ export function CategoriesClientPage({ initialCategories, locations, brands }: C
     <>
       <div className="flex items-center justify-between space-y-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Category Management</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Kategorier</h1>
           <p className="text-muted-foreground">
-            Manage product categories for all locations.
+            Administrér produktkategorier for alle lokationer.
           </p>
         </div>
         <Button asChild>
             <Link href="/superadmin/categories/new">
                 <PlusCircle className="mr-2" />
-                Add New Category
+                Opret kategori
             </Link>
         </Button>
       </div>
@@ -145,13 +145,13 @@ export function CategoriesClientPage({ initialCategories, locations, brands }: C
                 <TableHeader>
                 <TableRow>
                     <TableHead className="w-[60px]"></TableHead>
-                    <TableHead>Icon</TableHead>
-                    <TableHead>Category Name</TableHead>
+                    <TableHead>Ikon</TableHead>
+                    <TableHead>Kategorinavn</TableHead>
                     <TableHead>Brand</TableHead>
-                    <TableHead>Locations</TableHead>
-                    <TableHead>Sort</TableHead>
+                    <TableHead>Lokationer</TableHead>
+                    <TableHead>Rækkefølge</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="text-right">Handlinger</TableHead>
                 </TableRow>
                 </TableHeader>
                 <SortableContext items={list.pageRows.map(c => c.id)} strategy={verticalListSortingStrategy}>

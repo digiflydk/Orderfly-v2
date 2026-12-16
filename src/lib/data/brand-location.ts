@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { publicBrandRecord, publicLocationRecord } from '@/lib/public-native-records';
 import { storefrontMedia } from '@/lib/storefront-media';
+import { locationSlugCandidates } from '@/lib/brand-subdomain';
 import type { Brand, Location } from "@/types";
 
 export type BrandDoc = Brand | null;
@@ -46,7 +47,7 @@ export async function getLocationBySlug(brandId: string, locationSlug: string): 
 }
 const cachedLocation = cache(unstable_cache(async (brandId: string, locationSlug: string): Promise<LocationDoc> => {
   const db = getAdminDb();
-  const q = db.collection("locations").where("brandId", "==", brandId).where("slug", "==", locationSlug).limit(1);
+  const q = db.collection("locations").where("brandId", "==", brandId).where("slug", "in", locationSlugCandidates(locationSlug)).limit(1);
   const querySnapshot = await q.get();
   if (querySnapshot.empty) {
       return null;

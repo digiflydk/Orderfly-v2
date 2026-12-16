@@ -78,9 +78,22 @@ test('missing brand is labelled and editable; saving and reopening retains new b
  await page.getByRole('combobox',{name:'Brand',exact:true}).waitFor();
  assert.match(await page.getByRole('combobox',{name:'Brand',exact:true}).innerText(),/Esmeralda QA/);
  assert.equal(await page.getByLabel('Location Name',{exact:true}).inputValue(),'Updated QA Amager');
- // Switching a valid existing assignment is also allowed.
- await chooseBrand(page,'CPH QA');await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/done/locations');
- assert.equal(f.records.get('locations/l').brandId,'c');
+ // Renaming keeps the menu address (#972).
+ assert.equal(f.records.get('locations/l').slug,'amager');assert.equal(await page.getByLabel('URL Slug',{exact:true}).inputValue(),'amager');
+ // A valid brand assignment is locked: catalog records and terminals point at it (#972).
+ assert.equal(await page.getByRole('combobox',{name:'Brand',exact:true}).isDisabled(),true);
+ await page.getByText('Brandet kan ikke ændres. Opret en ny lokation under et andet brand i stedet.').waitFor();
+});
+
+test('changing the menu address of a location needs explicit confirmation',async t=>{
+ const page=await setup(t);await chooseBrand(page);
+ await page.getByLabel('URL Slug',{exact:true}).fill('amager-strand');
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();
+ await page.waitForFunction(()=>/Bekræft ændringen af adresse/.test(window.lastToast?.description||''));
+ assert.equal(f.records.get('locations/l').slug,'amager');
+ await page.getByTestId('confirm-location-slug-change').check();
+ await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/done/locations');
+ assert.equal(f.records.get('locations/l').slug,'amager-strand');
 });
 
 test('brand save survives a stale deployment: fields survive reload, no automatic replay, explicit retry succeeds',async t=>{

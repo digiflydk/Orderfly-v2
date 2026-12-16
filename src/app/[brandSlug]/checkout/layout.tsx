@@ -1,6 +1,6 @@
 // This file is now obsolete as the checkout layout is handled by /[brandSlug]/[locationSlug]/checkout/layout.tsx
 // However, we keep it to prevent build errors and to handle the redirect logic.
-import { getBrandBySlug } from "@/app/superadmin/brands/actions";
+import { getBrandBySlug } from "@/lib/data/brand-location";
 import { Header } from "@/components/layout/header";
 import { notFound } from "next/navigation";
 

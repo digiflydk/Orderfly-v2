@@ -101,7 +101,9 @@ async function checkout({discountReaders,existing=false,kind='none',identityClea
   '@/lib/firestore-optional-fields':identityCleaner?{omitUndefinedFields:v=>v}:optional,
   '@/lib/promotion-rules':load('src/lib/promotion-rules.ts'),
   '@/lib/automatic-discounts':load('src/lib/automatic-discounts.ts'),
-  '@/lib/checkout-price-validation':load('src/lib/checkout-price-validation.ts',{'./promotion-rules':load('src/lib/promotion-rules.ts')}),
+  '@/lib/discount-record':loadTs('src/lib/discount-record.ts'),
+  '@/lib/promotion-schedule':loadTs('src/lib/promotion-schedule.ts'),
+  '@/lib/checkout-price-validation':loadTs('src/lib/checkout-price-validation.ts'),
   '@/lib/customer-identity':customerIdentity,
   '@/lib/integrations/esmeralda-customer-contract':loadTs('src/lib/integrations/esmeralda-customer-contract.ts'),
   '@/lib/checkout-customer-identity':{findCheckoutCustomer:async(brandId,email,phone)=>{
@@ -173,6 +175,8 @@ async function checkout({discountReaders,existing=false,kind='none',identityClea
    releaseDiscount:async(...args)=>{events.push('release');return reservations.releaseDiscount(...args);},
   };
  }
+ // Customer-facing reservation errors always come from the real mapping.
+ mocks['@/lib/discount-reservations'].discountReservationMessage=load('src/lib/discount-reservations.ts',mocks).discountReservationMessage;
  if(discountReaders) mocks['@/lib/server/checkout-discounts']=discountReaders;
  configureMocks?.({mocks,records,marketingDb,events});
  const api=load(path,mocks);

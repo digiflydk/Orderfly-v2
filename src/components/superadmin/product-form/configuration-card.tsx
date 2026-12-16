@@ -7,10 +7,10 @@ import { Switch } from '@/components/ui/switch';
 import type { ProductFormValues } from '@/lib/superadmin/product-schema';
 
 const SWITCHES = [
-  { name: 'isActive', label: 'Active' },
-  { name: 'isFeatured', label: 'Featured' },
-  { name: 'isNew', label: 'New Product' },
-  { name: 'isPopular', label: 'Popular Product' },
+  { name: 'isActive', label: 'Aktiv' },
+  { name: 'isFeatured', label: 'Fremhævet' },
+  { name: 'isNew', label: 'Nyhed' },
+  { name: 'isPopular', label: 'Populær' },
 ] as const;
 const BADGES: readonly string[] = ['isFeatured', 'isNew', 'isPopular'];
 
@@ -26,7 +26,7 @@ export function ConfigurationCard() {
   }
   return (
     <Card>
-      <CardHeader><CardTitle>Configuration</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Indstillinger</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         {SWITCHES.map(({ name, label }) => (
           <FormField

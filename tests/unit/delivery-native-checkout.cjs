@@ -19,7 +19,15 @@ async function fixture(standardDiscounts,runtimeAvailable=true,adopted=true,envi
   const controllerGraph=moduleGraph({react:require('next/dist/compiled/react'),'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>marketingDb},'./runtime':{managedDeliveryRuntimeEnvironment:async scope=>{assert.deepEqual(scope,{brandId:'b',locationId:'l'});return environment;},assertManagedCheckoutRuntime:async(tx,scope,expected)=>{assert.deepEqual(scope,{brandId:'b',locationId:'l'});if(expected!==environment)throw Error('delivery_environment_changed');},managedDeliveryRuntimeAvailable:async()=>runtimeAvailable,resolveManagedDeliveryRuntime:async()=>runtimeAvailable?runtime:null}});
   mocks['@/lib/delivery/quotes/customer-controller']=controllerGraph('src/lib/delivery/quotes/customer-controller.ts');
   mocks['@/lib/delivery/quotes/customer-store']=graph('src/lib/delivery/quotes/customer-store.ts');
-  mocks['@/lib/delivery/payments/stripe-authority']={resolveManagedStripeGateway:async()=>{const selected=livemode;gatewayHook?.();return {stripe:new mocks.stripe.default(),binding:{accountId:'acct_fixture',livemode:selected}};}};
+  // The real gateway guard: the configured Stripe key (live when `livemode`) must match the courier environment.
+  const stripeKey=()=>livemode?'sk_live_fixture':'sk_test_fixture';
+  const authority=moduleGraph({'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>marketingDb},'@/lib/server/payment-settings':{getActiveStripeSecretKey:async()=>stripeKey()},
+   '@/lib/payments/merchant-agreement':{readPinnedStripeAgreement:async()=>({credentials:{secretKey:stripeKey()}})},
+   stripe:{default:class extends mocks.stripe.default{accounts={retrieve:async()=>({id:'acct_fixture'})};}}})('src/lib/delivery/payments/stripe-authority.ts');
+  mocks['@/lib/delivery/payments/stripe-authority']={resolveManagedStripeGateway:async(...args)=>{
+   const key=stripeKey();records.set('platform_settings/payment_gateway',{test:{secretKey:key},live:{secretKey:key}});gatewayHook?.();
+   return authority.resolveManagedStripeGateway(...args);
+  }};
  }});
  const input={checkoutKey:'a'.repeat(64),cartItems:[{id:'p',name:'Pizza',quantity:1,unitPrice:100,totalPrice:100}],customerInfo:{name:'Test',email:'test@example.test',phone:'12345678',street:'Test 2',zipCode:'2300',city:'Copenhagen',subscribeToNewsletter:false,acceptTerms:false},brandId:'b',locationId:'l',paymentDetails:{subtotal:100,deliveryFee:0,discountTotal:0,tips:0,taxes:0,bagFee:4},appliedDiscountId:null,brandSlug:'brand',locationSlug:'location',deliveryTime:'asap'};
  return {...f,input,setGatewayHook:hook=>{gatewayHook=hook;},setEnvironment:(next,nextLive)=>{environment=next;livemode=nextLive;}};
@@ -50,6 +58,14 @@ test('explicit Etage/dør becomes the quoted dropoff unit and the order address,
  for(const bad of ['x'.repeat(61),'2.\u0000th','2.\nth','2.​th']){const h=await fixture();h.input.customerInfo={...h.input.customerInfo,deliveryUnit:bad};const hq=await h.actions.requestManagedDeliveryQuoteAction(h.input);assert.equal(hq.ok,false);assert.equal(hq.code,'invalid_request');}
 });
 test('native free delivery campaign preserves base tariff and revalidates eligibility at checkout',async()=>{const campaigns=[{id:'campaign',brandId:'b',name:'Free delivery',discountType:'free_delivery',minOrderValue:50}];const f=await fixture(campaigns);const q=await f.actions.requestManagedDeliveryQuoteAction(f.input);assert.equal(q.ok,true,JSON.stringify(q));assert.equal(q.customerFeeMinor,0);assert.equal(q.checkoutTotalMinor,10400);const saved=f.records.get(`deliveryQuotes/${q.quoteId}`);assert.equal(saved.economics.baseRules.freeDelivery,undefined);assert.equal(saved.economics.rules.freeDelivery.minimumMinor,0);assert.deepEqual(saved.economics.appliedCampaign.campaignIds,['campaign']);campaigns.splice(0);const result=await f.actions.createStripeCheckoutSessionAction(f.input.cartItems,{...f.input.customerInfo,acceptTerms:true},'delivery','b','l',f.input.paymentDetails,null,'brand','location','asap',undefined,{checkoutKey:f.input.checkoutKey,quoteId:q.quoteId,quoteToken:q.quoteToken,checkoutFingerprint:q.checkoutFingerprint,customerFeeMinor:0,checkoutTotalMinor:q.checkoutTotalMinor,currency:q.currency});assert.equal(result.success,false);assert.equal(f.events.includes('stripe'),false);});
+test('managed free delivery uses the subtotal before the code discount, like the basket and normal delivery (#972)',async()=>{
+ const campaigns=[{id:'campaign',brandId:'b',name:'Free delivery',discountType:'free_delivery',minOrderValue:100}];
+ const f=await fixture(campaigns);f.records.set('discounts/d',{...f.records.get('discounts/d'),orderTypes:['delivery'],perCustomerLimit:0});
+ // 100 kr. reaches the minimum before the 10 % code, 90 kr. after it.
+ const q=await f.actions.requestManagedDeliveryQuoteAction({...f.input,appliedDiscountId:'d'});assert.equal(q.ok,true,JSON.stringify(q));
+ assert.equal(q.customerFeeMinor,0);assert.equal(q.checkoutTotalMinor,9400);
+ assert.deepEqual(f.records.get(`deliveryQuotes/${q.quoteId}`).economics.appliedCampaign.campaignIds,['campaign']);
+});
 test('adopted delivery cannot fall back to legacy payment when runtime configuration is unavailable',async()=>{const f=await fixture(undefined,false);const result=await f.actions.createStripeCheckoutSessionAction(f.input.cartItems,{...f.input.customerInfo,acceptTerms:true},'delivery','b','l',f.input.paymentDetails,null,'brand','location','asap');assert.equal(result.success,false);assert.equal(f.records.has('orders/ORD-TEST'),false);assert.equal(f.events.includes('stripe'),false);});
 test('unapproved runtime denies customer quote before persisting any draft or quote',async()=>{
  const f=await fixture(undefined,false);

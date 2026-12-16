@@ -20,7 +20,7 @@ Work QA after release: repeat the empty-trigger case in #45, verify the explicit
 
 The editor now supplies scoped menu selectors for `combo_in_cart` and the native Popular/Recommended/Campaign selector for `product_tag_in_cart`. Changing trigger type clears its incompatible reference. Brand changes cancel stale selector responses. Campaign priority is an integer 0–9999; higher values win, and existing campaigns default to 0. Priority is shown in the campaign table.
 
-Clearing a start/end date submits an explicit empty field and writes null, rather than retaining the previous database date. Dates that were not submitted by an older client remain untouched, and unchanged selected dates still preserve the original timestamp. Editing preserves views and paid conversions.
+Clearing a start/end date submits an explicit empty field and writes null, rather than retaining the previous database date. Dates that were not submitted by an older client remain untouched, and unchanged selected dates still preserve the original timestamp. Editing preserves paid conversions. The never-counted `views` field is no longer stored (it is removed on the next save) and the campaign list shows paid conversions only ("Køb"); impressions are in the upsell report (#972).
 
 Regression coverage: `tests/unit/upsell-before-cart.cjs`, the existing upsell form/API/price tests, and production-component Playwright in `tests/unit/commerce-p2-browser.cjs`. Release uses local typecheck, build, tests and independent review; all pushed and merged commits carry `[skip ci]` as requested by the PM. Production release verification is read-only.
 
@@ -31,3 +31,9 @@ Campaigns optionally store `excludeProductIds`, `excludeCategoryIds`, and `exclu
 Product/category/tag/menu triggers accept optional minQuantity (default 1) and maxQuantity (default unlimited). Quantities sum across matching standalone catalog rows; menu triggers count menus, not their nested components. The same rule validates checkout pricing. Value-over triggers retain existing arithmetic. When multiple OR triggers match, the first matching trigger supplies the heading count.
 
 Campaigns accept headingSingular and headingPlural (160 characters each). `{antal}` is substituted server-side using the matching quantity. The public DTO exposes only displayHeading, not templates or trigger rules. Empty templates retain upsellName for legacy campaigns. Example: category Pizza, quantity 1–2 offers cans; quantity 3+ offers a large bottle. Explicit exclusions still take precedence. No bottle capacity inference, automatic production campaign changes, or drink-to-meal coverage ratio is introduced.
+
+## Reference and trigger validation (#972)
+
+Saving checks, inside the save transaction, that every offered product and category and every product, category or combo trigger exists and belongs to the campaign's brand, and that every excluded record that still exists belongs to it. An excluded product, category or combo menu that has since been deleted (the form cannot show it) is dropped on save instead of blocking the campaign (a legacy category without brand is shared, as in the catalog read model). A "cart value over" trigger must be an amount in kroner (digits, optional decimals with a point) and a tag trigger one of Popular/Recommended/Campaign. A rejected save writes nothing. Coverage: `tests/unit/upsell-before-cart.cjs`.
+
+The schedule (dates, weekdays, time slots) is the shared `scheduledNow` (`src/lib/promotion-schedule.ts`), also used for combo menus and checkout prices: a time slot that ends before it starts runs past midnight and belongs to the weekday it starts on.

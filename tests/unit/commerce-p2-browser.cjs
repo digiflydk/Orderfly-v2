@@ -13,6 +13,8 @@ const location={id:'l',brandId:'b',slug:'restaurant',name:'Fixture Restaurant',i
 const product={id:'p',brandId:'b',locationIds:['l'],isActive:true,productName:'Fixture Pizza',description:'Tomat og ost',categoryId:'native-pizza',displayCategoryId:'__virtual_menu__',price:75,priceDelivery:80,imageUrl:'/image.png',toppingGroupIds:['g']};
 const products=[product,{...product,id:'drink',productName:'Fixture Soda',description:'Kold drik',price:25,priceDelivery:30,toppingGroupIds:[]},{...product,id:'water',productName:'Fixture Water',price:25,priceDelivery:30,toppingGroupIds:[]}];
 const combo={id:'combo',brandId:'b',locationIds:['l'],isActive:true,imageUrl:'/image.png',comboName:'Pizza og drik',description:'Pizza og valgfri drik',pickupPrice:90,deliveryPrice:100,upgradeProductIds:['p'],orderTypes:['pickup','delivery'],activeDays:[],activeTimeSlots:[],productGroups:[{id:'pizza-group',groupName:'Pizza',productIds:['p'],minSelection:1,maxSelection:1},{id:'drink-group',groupName:'Drik',productIds:['drink','water'],minSelection:1,maxSelection:1}]};
+const fixtureUpsell=(id,offer,trigger,discountType='none',discountValue=0)=>({id,brandId:'b',locationIds:['l'],orderTypes:['pickup','delivery'],isActive:true,activeDays:[],activeTimeSlots:[],upsellName:id,offerType:'product',offerProductIds:[offer],offerCategoryIds:[],triggerConditions:[{type:'product_in_cart',referenceId:trigger}],discountType,discountValue});
+const fixtureUpsells=[fixtureUpsell('u-required','p','drink'),fixtureUpsell('u','drink','p'),fixtureUpsell('first','drink','p'),fixtureUpsell('second','water','drink','percentage',20)];
 const groups=[{id:'g',locationIds:['l'],groupName:'Ekstra',minSelection:0,maxSelection:2},{id:'required',locationIds:['l'],groupName:'Bund',minSelection:1,maxSelection:1}];
 const toppings=[{id:'t',groupId:'g',locationIds:['l'],isActive:true,isDefault:true,toppingName:'Ost',price:5},{id:'bacon',groupId:'g',locationIds:['l'],isActive:true,isDefault:false,toppingName:'Bacon',price:10},{id:'dressing',groupId:'g',locationIds:['l'],isActive:true,isDefault:false,toppingName:'Dressing',price:5},{id:'base',groupId:'required',locationIds:['l'],isActive:true,isDefault:false,toppingName:'Tynd bund',price:0}];
 const capGroups=Array.from({length:51},(_,i)=>({id:`cap-g-${i}`,locationIds:['l'],groupName:`Cap group ${i}`,minSelection:0,maxSelection:2}));
@@ -64,7 +66,7 @@ before(async()=>{
   '@/components/superadmin/FiltersBar':fixture('filter-bar','export const FiltersBar=()=>null;'),
   '@/app/club-session-actions':fixture('club-session','export const getClubSessionProfileAction=async()=>window.fixtureClubSignedIn?{signedIn:true,firstName:"Ole",name:"Ole Hansen",email:window.fixtureClubEmail||"ole@example.test",phone:"+4512345678"}:{signedIn:false};export const getClubSessionStatusAction=async()=>({signedIn:!!window.fixtureClubSignedIn});'),
   '@/app/cart-actions':fixture('cart-action',`export async function restoreCartAction(data){return fetch('/restore',{method:'POST',body:JSON.stringify(data)}).then(r=>r.json());}`),
-  '@/app/superadmin/brands/actions':fixture('brand-action','export const getBrandBySlug=async()=>null;'),
+  '@/lib/data/brand-location':fixture('brand-action','export const getBrandBySlug=async()=>null;'),
   '@/app/superadmin/upsells/actions':fixture('upsells','export const getActiveUpsellForCart=async()=>null;export const incrementUpsellConversion=async()=>{};'),
   '@/hooks/use-toast':fixture('toast','export const useToast=()=>({toast:(message)=>{window.lastCartToast=message;}});'),
   'next/navigation':navigation,
@@ -82,7 +84,11 @@ before(async()=>{
   if(url.pathname==='/style.css'){res.setHeader('Content-Type','text/css');return res.end(css+'\n'+fs.readFileSync(path.join(root,'src/styles/commerce-ui.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/styles/storefront-v2.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/components/product/product-dialog-v2.css'),'utf8'));}
   if(url.pathname==='/image.png'){res.setHeader('Content-Type','image/png');return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l1YAAAAASUVORK5CYII=','base64'));}
   res.setHeader('Content-Type','application/json');
-  if(url.pathname==='/restore'){restoreReads++;let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);return res.end(JSON.stringify({...restoreCartItems(input.choices,{products,combos:[combo],toppings,groups,discounts:[],upsells:[]},input),discounts:[]}));}
+  if(url.pathname==='/restore'){restoreReads++;let raw='';for await(const c of req)raw+=c;const input=JSON.parse(raw);
+   // The server prices the basket from the same catalog and campaigns the page offers (an offer line is repriced at once, #972).
+   const required=new URL(req.headers.referer||'http://localhost').searchParams.get('upsell')==='required';
+   const catalogProducts=required?[{...product,toppingGroupIds:['required']},...products.slice(1)]:products;
+   return res.end(JSON.stringify({...restoreCartItems(input.choices,{products:catalogProducts,combos:[combo],toppings,groups,discounts:[],upsells:fixtureUpsells},input),discounts:[]}));}
   if(url.pathname==='/api/public/product-options'){optionReads++;if(optionFailures-->0){res.statusCode=503;return res.end('{}');}return res.end(JSON.stringify({toppings,groups}));}
   if(url.pathname==='/api/public/cookie-texts')return res.end(JSON.stringify(defaultTexts));
   if(url.pathname==='/api/public/upsell') {

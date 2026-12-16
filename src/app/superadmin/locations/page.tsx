@@ -1,20 +1,21 @@
 import { loadSuperadminPage } from '@/lib/access/superadmin-page';
 import { AccessDeniedPage } from '@/components/superadmin/access-denied-page';
+import { orderflySession } from '@/lib/access/orderfly-session';
 
 import { getAllLocations } from './actions';
 import { getBrands } from '../brands/actions';
 import { LocationsClientPage } from './client-page';
-import type { Brand, Location } from '@/types';
 import { isAdminReady } from '@/lib/runtime';
 import EmptyState from '@/components/ui/empty-state';
 
 async function LocationsPageContent() {
     const result = await loadSuperadminPage('orderfly.catalog:view', () => Promise.all([
         getAllLocations(),
-        getBrands()
+        getBrands(),
+        orderflySession(),
     ]));
     if (!result) return <AccessDeniedPage />;
-    const [locations, brands] = result;
+    const [locations, brands, session] = result;
 
     const brandsMap = new Map(brands.map(b => [b.id, b.name]));
 
@@ -24,7 +25,12 @@ async function LocationsPageContent() {
     }));
 
     return (
-       <LocationsClientPage initialLocations={locationsWithBrandNames} brands={brands} />
+       <LocationsClientPage
+            initialLocations={locationsWithBrandNames}
+            brands={brands}
+            // Location writes are platform administration (superuser only).
+            canManage={session.superuser}
+       />
     );
 }
 

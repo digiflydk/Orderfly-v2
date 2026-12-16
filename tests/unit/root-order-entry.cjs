@@ -44,3 +44,10 @@ test('the landing order modal uses the subdomain entry, not a hard-coded /{brand
   assert.match(source, /window\.location\.assign\(target\)/);
   assert.doesNotMatch(source, /router\.push\(`\/\$\{brand\.slug\}/);
 });
+
+test('the m3pizza landing lists only dishes sold on their own online, in the public projection', () => {
+  const page = fs.readFileSync('src/app/brand-site/m3pizza/page.tsx', 'utf8');
+  // Combo components and restaurant-only dishes stay off the landing; no admin field reaches the browser.
+  assert.match(page, /\.flat\(\)\.filter\(orderableOnline\)\.map\(menuProduct\)/);
+  assert.doesNotMatch(page, /products as any/);
+});

@@ -12,8 +12,8 @@ import { catalogIdentifier } from '@/lib/superadmin/topping-catalog-schema';
 // The owning brand is derived from the stored locations, never from the form.
 const categorySchema = z.object({
   id: catalogIdentifier.optional(),
-  locationIds: z.array(catalogIdentifier).min(1, { message: 'At least one location must be selected.' }),
-  categoryName: z.string().min(2, { message: 'Category name must be at least 2 characters.' }),
+  locationIds: z.array(catalogIdentifier).min(1, { message: 'Vælg mindst én lokation.' }),
+  categoryName: z.string().min(2, { message: 'Kategorinavnet skal være mindst 2 tegn.' }),
   description: z.string().optional(),
   isActive: z.boolean().default(false),
   sortOrder: z.coerce.number().optional(),
@@ -47,7 +47,7 @@ export async function createOrUpdateCategory(
         .map(([field, errors]) => `${field}: ${errors.join(', ')}`)
         .join('; ');
     return {
-      message: 'Validation failed: ' + errorMessages,
+      message: 'Ugyldige felter: ' + errorMessages,
       error: true,
     };
   }
@@ -71,8 +71,8 @@ export async function createOrUpdateCategory(
 
   } catch (e) {
     console.error(e);
-    const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-    return { message: `Failed to save category: ${errorMessage}`, error: true };
+    const errorMessage = e instanceof Error ? e.message : 'Der opstod en ukendt fejl.';
+    return { message: `Kategorien kunne ikke gemmes: ${errorMessage}`, error: true };
   }
 
   revalidatePath('/superadmin/categories');
@@ -89,11 +89,11 @@ export async function deleteCategory(categoryId: string) {
         });
         revalidatePath("/superadmin/categories");
     revalidateTag('storefront');
-        return { message: "Category deleted successfully.", error: false };
+        return { message: 'Kategorien er slettet.', error: false };
     } catch (e) {
         console.error(e);
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Failed to delete category: ${errorMessage}`, error: true };
+        const errorMessage = e instanceof Error ? e.message : 'Der opstod en ukendt fejl.';
+        return { message: `Kategorien kunne ikke slettes: ${errorMessage}`, error: true };
     }
 }
 
@@ -102,10 +102,10 @@ export async function updateCategorySortOrder(orderedCategories: {id: string, so
         await reorderLocationCatalog('categories',orderedCategories);
         revalidatePath('/superadmin/categories');
     revalidateTag('storefront');
-        return { message: 'Category order updated.', error: false };
+        return { message: 'Rækkefølgen er gemt.', error: false };
     } catch(e) {
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Failed to update category order: ${errorMessage}`, error: true };
+        const errorMessage = e instanceof Error ? e.message : 'Der opstod en ukendt fejl.';
+        return { message: `Rækkefølgen kunne ikke gemmes: ${errorMessage}`, error: true };
     }
 }
 

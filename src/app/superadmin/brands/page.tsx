@@ -1,32 +1,16 @@
-
-import { getBrands } from './actions';
-import type { Brand, SubscriptionPlan, User } from '@/types';
-import { getSubscriptionPlans } from '../subscriptions/actions';
-import { getUsers } from '../users/actions';
+import { getBrandOverview } from './actions';
 import { BrandsClientPage } from './client-page';
 import { isAdminReady } from '@/lib/runtime';
 import EmptyState from '@/components/ui/empty-state';
-
+import { loadSuperadminPage } from '@/lib/access/superadmin-page';
+import { AccessDeniedPage } from '@/components/superadmin/access-denied-page';
+import { mpanelAdminEnabled } from '@/lib/mpanel-admin-cutover';
 
 async function BrandsPageContent() {
-    const [brands, users, plans] = await Promise.all([
-        getBrands(),
-        getUsers(),
-        getSubscriptionPlans(),
-    ]);
-
-    // This mapping is for display purposes, as we are fetching all data here.
-    const brandsWithDetails = brands.map(brand => ({
-        ...brand,
-        ownerName: users.find(u => u.id === brand.ownerId)?.name || 'N/A',
-        planName: plans.find(p => p.id === brand.subscriptionPlanId)?.name || 'N/A',
-    }));
-
-    return (
-        <BrandsClientPage
-            initialBrands={brandsWithDetails}
-        />
-    );
+    const overview = await loadSuperadminPage('orderfly.catalog:view', getBrandOverview);
+    if (!overview) return <AccessDeniedPage />;
+    // Brand creation outside the central admin is closed (assertLegacyAdminWrite), so only offer it where it works.
+    return <BrandsClientPage initialBrands={overview.brands} canManage={overview.superuser} canCreate={overview.superuser && mpanelAdminEnabled()} />;
 }
 
 

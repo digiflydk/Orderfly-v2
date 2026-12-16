@@ -1,8 +1,9 @@
-
-// This page is now obsolete as we have a global locations management page.
-// We keep it to prevent 404s from old links but redirect.
+// Old links to a brand's locations open the global overview filtered on that brand.
 import { redirect } from 'next/navigation';
+import type { AsyncPageProps } from '@/types/next-async-props';
+import { resolveParams } from '@/lib/next/resolve-props';
 
-export default function BrandSpecificLocationsPage() {
-    redirect('/superadmin/locations');
+export default async function BrandSpecificLocationsPage({ params }: AsyncPageProps<{ brandId: string }>) {
+    const { brandId } = await resolveParams(params);
+    redirect(`/superadmin/locations?brand=${encodeURIComponent(brandId)}`);
 }

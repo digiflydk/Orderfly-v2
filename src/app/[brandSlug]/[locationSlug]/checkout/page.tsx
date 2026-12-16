@@ -1,7 +1,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import { CheckoutClient } from "@/components/checkout/checkout-client";
-import { getBrandBySlug } from "@/app/superadmin/brands/actions";
+import { getBrandBySlug } from "@/lib/data/brand-location";
 import { getActiveLocationBySlug } from "@/app/superadmin/locations/actions";
 import type { AsyncPageProps } from "@/types/next-async-props";
 import { resolveParams } from "@/lib/next/resolve-props";

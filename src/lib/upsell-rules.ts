@@ -13,6 +13,10 @@ function matchingUpsellQuantities(upsell: Upsell, offeredProductId: string, item
     return count >= (t.minQuantity ?? 1) && count <= (t.maxQuantity ?? Infinity) ? [count] : [];
   });
 }
+/** PO decision 2026-12-16: the discount covers at most as many units as trigger the offer; more are charged at the normal price. */
+export function upsellUnitCap(upsell: Upsell, offeredProductId: string, items: Pick<MinimalCartItem, 'quantity' | 'totalPrice'>[], catalog: CatalogPriceLine[], standardPrices: number[]): number {
+  return Math.max(0, ...matchingUpsellQuantities(upsell, offeredProductId, items, catalog, standardPrices));
+}
 export function upsellHeading(upsell: Upsell, offeredProductId: string, items: Pick<MinimalCartItem, 'quantity' | 'totalPrice'>[], catalog: CatalogPriceLine[], standardPrices: number[]): string {
   const count=matchingUpsellQuantities(upsell,offeredProductId,items,catalog,standardPrices)[0] ?? 0;
   const template=(count === 1 ? upsell.headingSingular : upsell.headingPlural)?.trim();

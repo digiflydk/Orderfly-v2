@@ -69,6 +69,7 @@ const brandSchema = z.object({
   website: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   termsUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   privacyUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
+  cookiesUrl: z.string().url({ message: "Please enter a valid URL." }).optional().or(z.literal('')),
   offersHeading: z.string().optional().or(z.literal('')),
   combosHeading: z.string().optional().or(z.literal('')),
   
@@ -117,6 +118,7 @@ export function BrandFormPage({ brand, users, plans, foodCategories, centralAdmi
         website: brand.website || '',
         termsUrl: brand.termsUrl || '',
         privacyUrl: brand.privacyUrl || '',
+        cookiesUrl: brand.cookiesUrl || '',
         offersHeading: brand.offersHeading || '',
         combosHeading: brand.combosHeading || '',
     } : {
@@ -143,6 +145,7 @@ export function BrandFormPage({ brand, users, plans, foodCategories, centralAdmi
       website: '',
       termsUrl: '',
       privacyUrl: '',
+      cookiesUrl: '',
       offersHeading: '',
       combosHeading: '',
     },
@@ -188,6 +191,7 @@ export function BrandFormPage({ brand, users, plans, foodCategories, centralAdmi
             website: brand.website || '',
             termsUrl: brand.termsUrl || '',
             privacyUrl: brand.privacyUrl || '',
+            cookiesUrl: brand.cookiesUrl || '',
             offersHeading: brand.offersHeading || '',
             combosHeading: brand.combosHeading || '',
         });
@@ -583,6 +587,9 @@ export function BrandFormPage({ brand, users, plans, foodCategories, centralAdmi
                                         )} />
                                         <FormField control={form.control} name="privacyUrl" render={({ field }) => (
                                             <FormItem><FormLabel>Privacy Policy URL</FormLabel><FormControl><Input placeholder="https://mybrand.com/privacy" {...field} /></FormControl><FormMessage /></FormItem>
+                                        )} />
+                                        <FormField control={form.control} name="cookiesUrl" render={({ field }) => (
+                                            <FormItem><FormLabel>Cookiepolitik URL</FormLabel><FormControl><Input placeholder="https://mybrand.com/cookies" {...field} /></FormControl><FormMessage /></FormItem>
                                         )} />
                                     </CardContent>
                                 </Card>

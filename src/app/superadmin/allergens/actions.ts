@@ -71,7 +71,7 @@ export async function deleteAllergen(allergenId: string) {
         const id = catalogIdentifier.parse(allergenId), db = getAdminDb();
         await db.runTransaction(async tx => {
           const used = await tx.get(db.collection('products').where('allergenIds', 'array-contains', id).limit(1));
-          if (!used.empty) throw new Error('Allergenet bruges på produkter. Deaktivér det i stedet, eller fjern det fra produkterne først.');
+          if (!used.empty) throw new Error('Allergenet bruges på produkter. Deaktivér det i stedet: så kan det ikke vælges på flere produkter, men vises fortsat på de produkter, der har det. Eller fjern det fra produkterne først.');
           tx.delete(db.collection('allergens').doc(id));
         });
         revalidatePath("/superadmin/allergens");

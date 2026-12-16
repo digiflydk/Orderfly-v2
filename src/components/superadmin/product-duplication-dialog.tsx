@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,6 +30,8 @@ export function ProductDuplicationDialog({ isOpen, setIsOpen, productIds, produc
   const { toast } = useToast();
   const [targetLocationIds, setTargetLocationIds] = useState<string[]>([]);
   const [isPending, startTransition] = useTransition();
+  // Every copy starts without locations; the previous copy's choice is not carried over.
+  useEffect(() => { if (isOpen) setTargetLocationIds([]); }, [isOpen]);
   const sourceBrandIds = [...new Set(products.filter(product => productIds.includes(product.id)).map(product => product.brandId))];
   const brandId = sourceBrandIds.length === 1 ? sourceBrandIds[0] : null;
   const brandName = brands.find(brand => brand.id === brandId)?.name ?? brandId;
