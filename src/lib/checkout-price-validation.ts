@@ -18,8 +18,8 @@ export type UpsellOffer = { upsellId: string; unit: number; units: number };
  */
 export function checkoutLinePrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: Scope) {
   const now = scope.now || new Date();
-  const active = (d: StandardDiscount | Upsell) => d.isActive && d.brandId === scope.brandId && d.locationIds.includes(scope.locationId) &&
-    d.orderTypes.includes(scope.deliveryType) && scheduledNow(d, now);
+  const active = (d: StandardDiscount | Upsell) => d.isActive && d.brandId === scope.brandId && Array.isArray(d.locationIds) && d.locationIds.includes(scope.locationId) &&
+    Array.isArray(d.orderTypes) && d.orderTypes.includes(scope.deliveryType) && scheduledNow(d, now);
   const standardPrices = catalog.map(line => discounts.filter(d => active(d) && !line.isCombo &&
     ((d.discountType === 'product' && d.referenceIds.includes(line.id)) || (d.discountType === 'category' && !!line.categoryId && d.referenceIds.includes(line.categoryId))))
     .reduce((price,d) => Math.min(price,discountedUnit(line.price,d.discountMethod,d.discountValue)),line.price));
@@ -44,12 +44,12 @@ export function checkoutLinePrices(items: MinimalCartItem[], catalog: CatalogPri
   });
 }
 
-/** The lowest unit price of each line: an upsell price only when it covers the whole line. */
+/** The lowest unit price of each line: the price of the upsell whose units the line claimed, when it covers the whole line. */
 function lineMinimums(items: MinimalCartItem[], lines: ReturnType<typeof checkoutLinePrices>, verifiedUpsellIds?: Set<string>, verifiedLines?: Set<number>) {
-  return lines.map(({ standard, offers }, index) => {
-    const covering = offers.filter(offer => offer.units >= items[index].quantity);
-    if (covering.some(offer => offer.upsellId === items[index].upsellId)) { verifiedUpsellIds?.add(items[index].upsellId!); verifiedLines?.add(index); }
-    return ore(Math.min(standard, ...covering.map(offer => offer.unit))) / 100;
+  return lines.map(({ standard, offers, claimed }, index) => {
+    const quantity = items[index].quantity, upsellId = items[index].upsellId;
+    if (offers.some(offer => offer.upsellId === upsellId && offer.units >= quantity)) { verifiedUpsellIds?.add(upsellId!); verifiedLines?.add(index); }
+    return ore(Math.min(standard, claimed && claimed.units >= quantity ? claimed.unit : standard)) / 100;
   });
 }
 export function minimumCheckoutPrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: Scope) {

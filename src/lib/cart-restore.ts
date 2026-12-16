@@ -64,7 +64,7 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
         combo.productGroups.filter(group => matchesGroup(selection, group)).length !== 1)) valid = false;
       comboSelections = combo.productGroups.map(group => {
         const matches = selected.filter(selection => matchesGroup(selection, group));
-        if (matches.length > 1 || (matches.length === 0 && group.minSelection !== 0)) valid = false;
+        if (matches.length > 1 || (matches.length === 0 && (group.minSelection ?? 0) !== 0)) valid = false;
         const ids = matches[0]?.products.map(p => p.id) || [];
         if (ids.length < group.minSelection || (group.maxSelection > 0 && ids.length > group.maxSelection) || new Set(ids).size !== ids.length) valid = false;
         const products = ids.flatMap(id => {

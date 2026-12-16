@@ -131,3 +131,15 @@ test('schedules: time slots past midnight belong to the day they start; dates fa
  pricing.validateCheckoutPrices([pizzas(1),sodas(1)],[...catalog,sodaLine],[],[{...capUpsell,...night}],late);
  assert.throws(()=>pricing.validateCheckoutPrices([pizzas(1),sodas(1)],[...catalog,sodaLine],[],[{...capUpsell,...night,activeDays:['saturday']}],late));
 });
+test('a line is priced by the upsell whose units it claims, and legacy upsells without scope lists are ignored (#974 review)',()=>{
+ const base={...offer,discountType:'percentage',offerType:'product',offerProductIds:['soda'],offerCategoryIds:[],triggerConditions:[{type:'product_in_cart',referenceId:'p'}]};
+ const a={...base,id:'A',discountValue:50},b={...base,id:'B',discountValue:10};
+ const pizza={...item,quantity:1,totalPrice:100},sodaCatalog={id:'soda',categoryId:'drink',tags:[],price:25,isCombo:false};
+ const soda=(upsellId,unitPrice)=>({id:'soda',name:'Soda',quantity:1,unitPrice,totalPrice:unitPrice,upsellId});
+ const lines=[...catalog,sodaCatalog,sodaCatalog];
+ assert.throws(()=>pricing.validateCheckoutPrices([pizza,soda('B',12.5),soda('A',12.5)],lines,[],[a,b],scope));
+ pricing.validateCheckoutPrices([pizza,soda('B',22.5),soda('A',12.5)],lines,[],[a,b],scope);
+ const legacy={...a};delete legacy.locationIds;delete legacy.orderTypes;
+ pricing.validateCheckoutPrices([pizza,soda(undefined,25)],[...catalog,sodaCatalog],[],[legacy],scope);
+ assert.throws(()=>pricing.validateCheckoutPrices([pizza,soda('A',12.5)],[...catalog,sodaCatalog],[],[legacy],scope));
+});

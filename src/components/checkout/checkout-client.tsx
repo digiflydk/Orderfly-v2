@@ -607,10 +607,10 @@ function CheckoutForm({ location, managedDeliveryEnabled=false, form }: { locati
     }
   }, [paymentUncertain, paymentUrl, discountCode, checkDiscountCode, applyDiscount, removeDiscount, toast]);
 
-  // A code that stops qualifying after the basket changes (items or quantities)
+  // A code that stops qualifying after the basket or the delivery type changes
   // is removed with a notice, so the shown total and the payment total agree.
   const appliedCode = appliedDiscount && !isSignupDiscount(appliedDiscount) ? appliedDiscount.code : null;
-  const basketKey = JSON.stringify(cartItems.map(item => [item.cartItemId, item.id, item.quantity, item.price, item.basePrice, item.toppings.map(t => t.price)]));
+  const basketKey = JSON.stringify([deliveryType, cartItems.map(item => [item.cartItemId, item.id, item.quantity, item.price, item.basePrice, item.toppings.map(t => t.price)])]);
   // Empty at mount: a code applied before the basket was edited elsewhere is re-checked on arrival.
   const checkedBasket = useRef('');
   useEffect(() => {

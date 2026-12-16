@@ -16,7 +16,7 @@ const LOCATION_LISTS: Array<[string, string]> = [
   ['comboMenus', 'combo-menuer'], ['discounts', 'rabatter'], ['standard_discounts', 'standardrabatter'], ['upsells', 'upsells'],
 ];
 const BRAND_RECORDS: Array<[string, string]> = [
-  ['locations', 'lokationer'], ...LOCATION_LISTS, ['qrCodes', 'QR-koder'], ['orders', 'ordrer'],
+  ['locations', 'lokationer'], ...LOCATION_LISTS, ['qrCodes', 'QR-koder'], ['orders', 'ordrer'], ['customers', 'kunder'],
 ];
 
 export function locationReferences(db: Db, locationId: string, brandId: string): Reference[] {
