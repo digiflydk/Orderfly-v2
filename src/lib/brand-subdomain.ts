@@ -50,9 +50,17 @@ export const MENU_CARD_ROUTE = 'menukort';
 
 export const RESERVED_LOCATION_SLUGS = new Set(['club', MENU_CARD_ROUTE]);
 
-/** Returns a Danish explanation when a location slug is reserved, otherwise null. */
+/** Returns a Danish explanation when a new location slug is reserved or malformed, otherwise null. */
 export function locationSlugError(slug: string): string | null {
-  return RESERVED_LOCATION_SLUGS.has(slug.trim().toLowerCase()) ? `"${slug.trim()}" er reserveret og kan ikke bruges som adresse.` : null;
+  if (RESERVED_LOCATION_SLUGS.has(slug.trim().toLowerCase())) return `"${slug.trim()}" er reserveret og kan ikke bruges som adresse.`;
+  if (slug.length < BRAND_SLUG_MIN || slug.length > BRAND_SLUG_MAX) return `Adressen skal være ${BRAND_SLUG_MIN}–${BRAND_SLUG_MAX} tegn.`;
+  if (!SLUG_PATTERN.test(slug)) return 'Adressen må kun indeholde små bogstaver a–z, tal og bindestreg, og skal starte og slutte med et bogstav eller tal.';
+  return null;
+}
+
+/** Stored slugs a requested location address can match: exact, or its lower-case form (older links). */
+export function locationSlugCandidates(slug: string): string[] {
+  return [...new Set([slug, slug.toLowerCase()])];
 }
 
 export function brandSubdomainUrl(slug: string): string {

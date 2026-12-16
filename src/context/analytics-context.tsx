@@ -7,7 +7,7 @@ import { useSearchParams, usePathname } from 'next/navigation';
 import type { AnalyticsAttribution, AnalyticsEventName, Brand } from '@/types';
 import { commercePage } from '@/lib/commerce-metrics';
 import { statisticsAllowed, trackingConsent, trackClientEvent } from '@/lib/analytics';
-import { getBrandBySlug } from '@/app/superadmin/brands/actions';
+import { getBrandBySlug } from '@/lib/data/brand-location';
 import { campaignAttribution, normalizeAttribution, resolveAttribution } from '@/lib/analytics-attribution';
 
 interface AnalyticsContextType {

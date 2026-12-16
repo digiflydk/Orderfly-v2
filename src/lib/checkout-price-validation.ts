@@ -1,61 +1,75 @@
-import { upsellTriggered, upsellParentEligible } from './upsell-rules';
+import { upsellTriggered, upsellParentEligible, upsellUnitCap } from './upsell-rules';
 import { discountedUnit, ore } from './money';
 import type { MinimalCartItem, StandardDiscount, Upsell } from '@/types';
-import { restaurantClock } from './promotion-rules';
+import { scheduledNow } from './promotion-schedule';
 
 export type CatalogPriceLine = {
   id: string; categoryId?: string; tags: string[]; isCombo: boolean; price: number;
 };
+type Scope = { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery'; now?: Date };
+/** An upsell price a line may have, for at most `units` of it (Infinity when the offer gives no discount). */
+export type UpsellOffer = { upsellId: string; unit: number; units: number };
 
-function date(value: unknown): Date | undefined {
-  if (!value) return undefined;
-  if (typeof (value as any).toDate === 'function') return (value as any).toDate();
-  return value instanceof Date ? value : new Date(value as string);
-}
-
-// Catalog records and campaign rows are loaded by the server, never from the request.
-export function minimumCheckoutPrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery'; now?: Date }, verifiedUpsellIds?: Set<string>, verifiedLines?: Set<number>) {
+/**
+ * Per line: the standard minimum unit price, the upsell offers it is eligible for and the offer it draws on.
+ * PO decision 2026-12-16: an upsell discounts at most as many units as trigger it. A line priced below its
+ * standard price draws on those units in basket order (its own upsell first), so a later line gets only what is left.
+ * Catalog records and campaign rows are loaded by the server, never from the request.
+ */
+export function checkoutLinePrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: Scope) {
   const now = scope.now || new Date();
-  const clock = restaurantClock(now);
-  const active = (d: StandardDiscount | Upsell) => {
-    const start = date(d.startDate), end = date(d.endDate);
-    return d.isActive && d.brandId === scope.brandId && d.locationIds.includes(scope.locationId) && d.orderTypes.includes(scope.deliveryType) &&
-      (!start || (Number.isFinite(start.getTime()) && now >= start)) && (!end || (Number.isFinite(end.getTime()) && now <= end)) &&
-      (!d.activeDays?.length || d.activeDays.includes(clock.day)) &&
-      (!d.activeTimeSlots?.length || d.activeTimeSlots.some(t => clock.time >= t.start && clock.time <= t.end));
-  };
+  const active = (d: StandardDiscount | Upsell) => d.isActive && d.brandId === scope.brandId && d.locationIds.includes(scope.locationId) &&
+    d.orderTypes.includes(scope.deliveryType) && scheduledNow(d, now);
   const standardPrices = catalog.map(line => discounts.filter(d => active(d) && !line.isCombo &&
     ((d.discountType === 'product' && d.referenceIds.includes(line.id)) || (d.discountType === 'category' && !!line.categoryId && d.referenceIds.includes(line.categoryId))))
     .reduce((price,d) => Math.min(price,discountedUnit(line.price,d.discountMethod,d.discountValue)),line.price));
+  const live = upsells.filter(active), used = new Map<string, number>();
 
-  return items.map((item,index) => {
+  return items.map((item, index) => {
     const line = catalog[index];
     if (!line || !Number.isFinite(line.price) || line.price < 0 || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 ||
         !Number.isFinite(item.unitPrice) || item.unitPrice < 0 || !Number.isFinite(item.totalPrice) || item.totalPrice < 0) throw new Error('Invalid basket price or quantity.');
-    let minimum = standardPrices[index];
-    if (!line.isCombo) for (const upsell of upsells) {
-      if (!active(upsell) || !upsellParentEligible(upsell, upsells.filter(active), items, catalog, standardPrices)) continue;
+    const standard = standardPrices[index];
+    const offers: UpsellOffer[] = line.isCombo ? [] : live.flatMap(upsell => {
       const offered = upsell.offerType === 'product' ? upsell.offerProductIds.includes(line.id) : !!line.categoryId && upsell.offerCategoryIds.includes(line.categoryId);
-      if (!offered) continue;
-      const triggered = upsellTriggered(upsell, line.id, items, catalog, standardPrices);
-      if (triggered) {
-        minimum = Math.min(minimum,discountedUnit(line.price,upsell.discountType,upsell.discountValue));
-        if (item.upsellId === upsell.id) { verifiedUpsellIds?.add(upsell.id); verifiedLines?.add(index); }
-      }
-    }
-    return ore(minimum) / 100;
+      if (!offered || !upsellParentEligible(upsell, live, items, catalog, standardPrices) || !upsellTriggered(upsell, line.id, items, catalog, standardPrices)) return [];
+      const unit = discountedUnit(line.price, upsell.discountType, upsell.discountValue);
+      const units = unit < line.price ? Math.max(0, upsellUnitCap(upsell, line.id, items, catalog, standardPrices) - (used.get(upsell.id) ?? 0)) : Infinity;
+      return [{ upsellId: upsell.id, unit, units }];
+    });
+    const candidates = ore(item.unitPrice) < ore(standard) ? offers.filter(offer => offer.units > 0 && offer.unit < standard) : [];
+    const claimed = candidates.find(offer => offer.upsellId === item.upsellId) ?? candidates.sort((a, b) => a.unit - b.unit)[0];
+    if (claimed && Number.isFinite(claimed.units)) used.set(claimed.upsellId, (used.get(claimed.upsellId) ?? 0) + Math.min(item.quantity, claimed.units));
+    return { standard, offers, claimed };
   });
 }
 
-export function validateCheckoutPrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery'; now?: Date }, verifiedLines?: Set<number>) {
+/** The lowest unit price of each line: an upsell price only when it covers the whole line. */
+function lineMinimums(items: MinimalCartItem[], lines: ReturnType<typeof checkoutLinePrices>, verifiedUpsellIds?: Set<string>, verifiedLines?: Set<number>) {
+  return lines.map(({ standard, offers }, index) => {
+    const covering = offers.filter(offer => offer.units >= items[index].quantity);
+    if (covering.some(offer => offer.upsellId === items[index].upsellId)) { verifiedUpsellIds?.add(items[index].upsellId!); verifiedLines?.add(index); }
+    return ore(Math.min(standard, ...covering.map(offer => offer.unit))) / 100;
+  });
+}
+export function minimumCheckoutPrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: Scope) {
+  return lineMinimums(items, checkoutLinePrices(items, catalog, discounts, upsells, scope));
+}
+
+export function validateCheckoutPrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: Scope, verifiedLines?: Set<number>) {
   const verifiedUpsellIds = new Set<string>();
-  const minimums = minimumCheckoutPrices(items, catalog, discounts, upsells, scope, verifiedUpsellIds, verifiedLines);
-  const currentStandardPrices = minimumCheckoutPrices(items, catalog, discounts, [], scope);
+  const lines = checkoutLinePrices(items, catalog, discounts, upsells, scope);
+  const minimums = lineMinimums(items, lines, verifiedUpsellIds, verifiedLines);
   items.forEach((item, index) => {
     const minimum = minimums[index];
     // A newly activated/better item offer must also invalidate an older, higher quote.
-    if (!catalog[index].isCombo && ore(item.unitPrice) > ore(currentStandardPrices[index])) {
+    if (!catalog[index].isCombo && ore(item.unitPrice) > ore(lines[index].standard)) {
       throw new Error('Priser eller tilbud er ændret. Opdatér kurven, før du fortsætter.');
+    }
+    // More units at the upsell price than the units that trigger it.
+    const capped = lines[index].offers.find(offer => ore(offer.unit) <= ore(item.unitPrice) && offer.units < item.quantity);
+    if (ore(item.unitPrice) < ore(minimum) && capped) {
+      throw new Error(`Tilbudsprisen gælder højst ${capped.units} stk. Opdatér kurven, før du fortsætter.`);
     }
     // Round a unit once, before quantity. Eligibility never bypasses this floor.
     if (ore(item.unitPrice) < ore(minimum) ||

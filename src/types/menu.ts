@@ -5,6 +5,7 @@ export interface MenuForRender {
   categories: Category[];
   productsByCategory: Record<string, Product[]>;
   fallbackUsed: boolean;
-  /** Server-only: available online products of hidden categories. The QR menu card places dishes by its own sections. */
+  /** Available online products of hidden categories, never menu items. The QR menu card places dishes by its own sections;
+   *  the browser gets only those that combo menus or options refer to (`createMenuPayload`). */
   offMenuProducts: Product[];
 }

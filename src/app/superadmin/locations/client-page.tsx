@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from '@/components/superadmin/admin-link';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -35,21 +36,25 @@ type LocationWithBrandName = Location & { brandName: string };
 interface LocationsClientPageProps {
     initialLocations: LocationWithBrandName[];
     brands: Brand[];
+    canManage: boolean;
 }
 
-export function LocationsClientPage({ initialLocations, brands }: LocationsClientPageProps) {
+export function LocationsClientPage({ initialLocations, brands, canManage }: LocationsClientPageProps) {
   const [isAlertOpen, setIsAlertOpen] = useState(false);
   const [locationToDelete, setLocationToDelete] = useState<Location | null>(null);
   const { toast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [brandFilter, setBrandFilter] = useState('all');
+  // "Manage Locations" on the brand list links here with ?brand=<id>.
+  const requestedBrand = useSearchParams()?.get('brand');
+  const [brandFilter, setBrandFilter] = useState(requestedBrand && brands.some(brand => brand.id === requestedBrand) ? requestedBrand : 'all');
 
   const filteredLocations = useMemo(() => {
+    const query = searchQuery.toLowerCase();
     return initialLocations.filter(location => {
-      const searchMatch = searchQuery === '' || 
-        location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        location.address.toLowerCase().includes(searchQuery.toLowerCase());
+      // Imported locations can lack a name or an address.
+      const searchMatch = query === '' ||
+        [location.name, location.address].some(value => typeof value === 'string' && value.toLowerCase().includes(query));
       
       const brandMatch = brandFilter === 'all' || location.brandId === brandFilter;
 
@@ -64,11 +69,11 @@ export function LocationsClientPage({ initialLocations, brands }: LocationsClien
   
   const handleDelete = async () => {
     if (!locationToDelete) return;
-    const result = await deleteLocation(locationToDelete.id, locationToDelete.brandId);
+    const result = await deleteLocation(locationToDelete.id);
     if(result.error) {
-        toast({ variant: 'destructive', title: 'Error', description: result.message });
+        toast({ variant: 'destructive', title: 'Fejl', description: result.message });
     } else {
-        toast({ title: 'Success!', description: result.message });
+        toast({ title: 'Slettet', description: result.message });
     }
     setIsAlertOpen(false);
     setLocationToDelete(null);
@@ -90,12 +95,12 @@ export function LocationsClientPage({ initialLocations, brands }: LocationsClien
             Create, view, and manage all store locations across all brands.
           </p>
         </div>
-        <Button asChild>
+        {canManage && <Button asChild>
             <Link href="/superadmin/locations/new">
                 <PlusCircle className="mr-2" />
                 Add New Location
             </Link>
-        </Button>
+        </Button>}
       </div>
 
        <div className="flex items-center gap-4">
@@ -135,7 +140,7 @@ export function LocationsClientPage({ initialLocations, brands }: LocationsClien
                 <TableHead>Brand</TableHead>
                 <TableHead>Address</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -149,7 +154,7 @@ export function LocationsClientPage({ initialLocations, brands }: LocationsClien
                       {location.isActive ? 'Active' : 'Inactive'}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
+                  {canManage && <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
@@ -170,12 +175,12 @@ export function LocationsClientPage({ initialLocations, brands }: LocationsClien
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </TableCell>
+                  </TableCell>}
                 </TableRow>
               ))}
               {filteredLocations.length === 0 && (
                 <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
+                    <TableCell colSpan={canManage ? 5 : 4} className="h-24 text-center text-muted-foreground">
                         No locations found.
                     </TableCell>
                 </TableRow>
@@ -188,14 +193,15 @@ export function LocationsClientPage({ initialLocations, brands }: LocationsClien
       <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                <AlertDialogTitle>Slet lokationen {locationToDelete?.name}?</AlertDialogTitle>
                 <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete this location.
+                    En lokation kan ikke slettes, så længe produkter, rabatter, ordrer, QR-koder eller andre poster bruger den.
+                    Vil du lukke lokationen, så deaktivér den i stedet.
                 </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>Continue</AlertDialogAction>
+                <AlertDialogCancel>Annullér</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete}>Slet lokation</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
       </AlertDialog>

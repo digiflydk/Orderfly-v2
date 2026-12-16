@@ -10,7 +10,6 @@ import { useEffect, useMemo, useState, useTransition, useActionState } from 'rea
 import Link from '@/components/superadmin/admin-link';
 import { PendingFeedback } from './pending-feedback';
 import { isQuantityMethod } from '@/lib/automatic-discounts';
-import Image from 'next/image';
 import { format } from 'date-fns';
 import { CalendarIcon, Loader2, PlusCircle, Trash2, Clock } from 'lucide-react';
 import { useFormStatus } from 'react-dom';
@@ -25,7 +24,6 @@ import { standardDiscountFormRecord } from '@/lib/legacy-promotion-form';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
-import { Textarea } from '../ui/textarea';
 import { Calendar } from '../ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { cn } from '@/lib/utils';
@@ -52,7 +50,6 @@ const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'satur
 
 export function StandardDiscountFormPage({ discount, brands, locations, products, categories }: StandardDiscountFormPageProps) {
 	const { toast } = useToast();
-	const [imagePreview, setImagePreview] = useState<string | null>(discount?.discountImageUrl || null);
 	const [categoryFilter, setCategoryFilter] = useState('all');
 	const [isClient, setIsClient] = useState(false);
 
@@ -66,16 +63,13 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
 			...standardDiscountFormRecord(discount as unknown as StandardDiscount),
 			minOrderValue: discount.minOrderValue ?? 0,
 			discountValue: discount.discountValue ?? undefined,
-			discountHeading: discount.discountHeading ?? '',
-			discountDescription: discount.discountDescription ?? '',
 			startDate: discount.startDate ? calendarDate(promotionDay(discount.startDate)) : undefined,
 			endDate: discount.endDate ? calendarDate(promotionDay(discount.endDate)) : undefined,
 		} : {
 			brandId: '', locationIds: [], discountName: '', discountType: 'product' as const, referenceIds: [],
 			discountMethod: 'percentage' as const, discountValue: undefined, minOrderValue: 0, isActive: true,
 			orderTypes: ['pickup' as const, 'delivery' as const], activeDays: WEEKDAYS, activeTimeSlots: [{ start: '00:00', end: '23:59' }],
-			timeSlotValidationType: 'orderTime' as const, allowStacking: false, discountHeading: '',
-			discountDescription: '', assignToOfferCategory: false
+			timeSlotValidationType: 'orderTime' as const, allowStacking: false, assignToOfferCategory: false
 		},
 	});
 
@@ -84,7 +78,6 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
 	const selectedBrandId = watch('brandId');
 	const discountType = watch('discountType');
 	const discountMethod = watch('discountMethod');
-	const imageUrl = watch('discountImageUrl');
 
 	const availableLocations = useMemo(() => {
 		if (!selectedBrandId) return [];
@@ -129,14 +122,6 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
    if (discountMethod !== 'quantity_tiers') setValue('quantityTiers', undefined);
  }, [discountMethod, discountType, setValue]);
 
-	const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-		const file = event.target.files?.[0];
-		if (file) {
-			const reader = new FileReader();
-			reader.onloadend = () => setImagePreview(reader.result as string);
-			reader.readAsDataURL(file);
-		}
-	};
 
 	const title = discount ? 'Edit Standard Discount' : 'Create New Standard Discount';
 	const description = discount ? `Editing details for ${discount.discountName}.` : 'Fill in the details for the new automatic discount.';
@@ -147,14 +132,13 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
 	const handleFormSubmit = form.handleSubmit((data) => {
         setSaveError(null);
 		const formData = new FormData();
-		const imageInput = document.querySelector('input[name="discountImageUrl"]') as HTMLInputElement;
 
 		if (discount?.id) formData.append('id', discount.id);
 
 		Object.entries(data).forEach(([key, value]) => {
 			if (value === undefined || value === null) return;
 
-			if (key === 'activeTimeSlots' || key === 'quantityTiers' || key === 'imageUrl') return;
+			if (key === 'activeTimeSlots' || key === 'quantityTiers') return;
 
 			if (key === 'startDate' || key === 'endDate') {
 				if (value) {
@@ -181,10 +165,6 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
         if (discount?.startDate && !data.startDate) formData.set('clearStartDate', 'true');
         if (discount?.endDate && !data.endDate) formData.set('clearEndDate', 'true');
         formData.append('quantityTiers', JSON.stringify(data.quantityTiers || []));
-
-		if (imageInput?.files?.[0]) {
-			formData.append('discountImageUrl', imageInput.files[0]);
-		}
 
 		startTransition(async () => {
 			const result = await createOrUpdateStandardDiscount(null, formData);
@@ -384,23 +364,6 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
 							</CardContent>
 						</Card>
 
-						<Card>
-							<CardHeader>
-								<CardTitle>Marketing Display (Optional)</CardTitle>
-								<CardDescription>If filled out, this discount will be displayed as a promotional card on the menu.</CardDescription>
-							</CardHeader>
-							<CardContent className="space-y-4">
-								<FormField control={control} name="discountHeading" render={({ field }) => (<FormItem><FormLabel>Heading</FormLabel><FormControl><Input placeholder="E.g., Mid-Week Special" {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-								<FormField control={control} name="discountDescription" render={({ field }) => (<FormItem><FormLabel>Description</FormLabel><FormControl><Textarea placeholder="Short text to promote the offer." {...field} value={field.value ?? ''} /></FormControl></FormItem>)} />
-								<FormItem>
-									<FormLabel>Image</FormLabel>
-									<FormControl>
-										<Input name="discountImageUrl" type="file" accept="image/*" onChange={handleImageChange} />
-									</FormControl>
-									{imagePreview && (<div className="relative mt-2 h-32 w-48"><Image src={imagePreview} alt="Discount preview" fill className="rounded-md border object-cover" data-ai-hint="food offer" /></div>)}
-								</FormItem>
-							</CardContent>
-						</Card>
 
 					</div>
 
@@ -468,6 +431,9 @@ export function StandardDiscountFormPage({ discount, brands, locations, products
 											<Input type="time" {...register(`activeTimeSlots.${index}.end`)} />
 											<Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setValue('activeTimeSlots', (watch('activeTimeSlots') || []).filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></Button>
 										</div>
+									))}
+									{(formState.errors.activeTimeSlots as { message?: string; start?: { message?: string }; end?: { message?: string } }[] | undefined)?.map?.((slot, index) => slot && (
+										<p key={index} role="alert" className="text-sm font-medium text-destructive">{slot.start?.message || slot.end?.message || slot.message}</p>
 									))}
 									<Button type="button" variant="outline" size="sm" onClick={() => setValue('activeTimeSlots', [...(watch('activeTimeSlots') || []), { start: '00:00', end: '23:59' }])}><PlusCircle className="mr-2 h-4 w-4" /> Add Time Slot</Button>
 								</div>

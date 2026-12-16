@@ -1,9 +1,6 @@
 import { z } from 'zod';
+import { promotionTimeSlotsSchema } from './discount-schema';
 
-const activeTimeSlotSchema = z.object({
-	start: z.string(),
-	end: z.string(),
-});
 
 export const standardDiscountSchema = z.object({
 	id: z.string().optional(),
@@ -26,17 +23,14 @@ export const standardDiscountSchema = z.object({
 	isActive: z.boolean().default(true),
 	orderTypes: z.array(z.enum(['pickup', 'delivery'])).min(1, 'At least one order type is required.'),
 	activeDays: z.array(z.string()).optional().default([]),
-	activeTimeSlots: z.array(activeTimeSlotSchema).optional().default([]),
+	activeTimeSlots: promotionTimeSlotsSchema,
 	timeSlotValidationType: z.enum(['orderTime', 'pickupTime']),
 	startDate: z.date().optional(),
 	endDate: z.date().optional(),
 	allowStacking: z.boolean().default(false),
-	// New marketing fields
-	discountHeading: z.string().optional(),
-	discountDescription: z.string().optional(),
-	discountImageUrl: z.string().url({ message: "Please enter a valid URL." }).or(z.literal('')).optional().nullable(),
 	assignToOfferCategory: z.boolean().default(false),
 }).superRefine((data, ctx) => {
+ if (data.startDate && data.endDate && data.endDate < data.startDate) ctx.addIssue({code:'custom',path:['endDate'],message:'Slutdatoen skal være på eller efter startdatoen.'});
  if (['buy_x_pay_y', 'bundle_price', 'quantity_tiers'].includes(data.discountMethod) && !['product', 'category'].includes(data.discountType)) ctx.addIssue({code:'custom',path:['discountMethod'],message:'Quantity offers require products or categories.'});
  if (data.discountMethod === 'bundle_price') {
    if (!data.buyQuantity) ctx.addIssue({code:'custom',path:['buyQuantity'],message:'Choose a bundle quantity.'});

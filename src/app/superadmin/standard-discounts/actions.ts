@@ -4,7 +4,7 @@ import { promotionBoundary } from '@/lib/promotion-calendar';
 import { savedPromotionTimestamp } from '@/lib/server/promotion-timestamp';
 
 import { isQuantityMethod } from '@/lib/automatic-discounts';
-import { restaurantClock } from '@/lib/promotion-rules';
+import { activeStandardDiscounts } from '@/lib/discount-activity';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
@@ -186,78 +186,13 @@ export async function getStandardDiscountById(id: string): Promise<SerializedSta
 	return null;
 }
 
-type ActiveStandardDiscountParams = {
-	brandId: string;
-	locationId: string;
-	deliveryType: 'delivery' | 'pickup';
-	// Add pickupTime for future implementation. For now, it's optional.
-	pickupTime?: Date;
-	// Allow passing a list of discounts for testing purposes
-	discountsForTest?: StandardDiscount[];
-};
-
-export async function getActiveStandardDiscounts({ brandId, locationId, deliveryType, pickupTime, discountsForTest }: ActiveStandardDiscountParams): Promise<StandardDiscount[]> {
-	const now = new Date();
-
-	// NOTE: For now, pickupTime and dispatchTime are theoretical.
-	// We use `now` as a placeholder for these future values.
-	// The logic is structured to easily accommodate them when the checkout flow is updated.
-	const validationTime = pickupTime || now; // Use chosen pickup time if available, otherwise current time.
-	const validationTimeDay = restaurantClock(validationTime).day;
-
-	let allDiscountsForBrand: StandardDiscount[];
-
-	if (discountsForTest) {
-		allDiscountsForBrand = discountsForTest;
-	} else {
-		const snapshot = await getAdminDb().collection('standard_discounts')
-          .where('brandId', '==', brandId)
-          .where('locationIds', 'array-contains', locationId)
-          .where('isActive', '==', true).get();
-		if (snapshot.empty) return [];
-
-		allDiscountsForBrand = snapshot.docs.flatMap(doc => {
-			const data = doc.data();
-			const startDate = promotionDate(data.startDate);
-			const endDate = promotionDate(data.endDate);
-			// A populated but unreadable limit must never make an offer unbounded.
-			if ((data.startDate != null && data.startDate !== '' && !startDate) ||
-			    (data.endDate != null && data.endDate !== '' && !endDate)) return [];
-			return [{
-				...data,
-				id: doc.id,
-				startDate,
-				endDate,
-				createdAt: promotionDate(data.createdAt),
-				updatedAt: promotionDate(data.updatedAt),
-			} as StandardDiscount];
-		});
-	}
-
-	// Filter by delivery type, date, day, and time in code
-	const activeNowDiscounts = allDiscountsForBrand.filter(discount => {
-		if (!discount.orderTypes.includes(deliveryType)) return false;
-
-		// Use 'now' for date range validation regardless of type
-		if (discount.startDate && now < discount.startDate) return false;
-		if (discount.endDate && now > discount.endDate) return false;
-
-		// Determine which day to check against based on validation type
-		const dayToCheck = discount.timeSlotValidationType === 'pickupTime' ? validationTimeDay : restaurantClock(now).day;
-		if ((discount.activeDays || []).length > 0 && !(discount.activeDays || []).includes(dayToCheck)) return false;
-
-		// Determine which time to check against
-		const timeToCheck = discount.timeSlotValidationType === 'pickupTime' ? validationTime : now;
-
-		if ((discount.activeTimeSlots || []).length > 0) {
-			const currentTimeString = restaurantClock(timeToCheck).time;
-			const inActiveTime = discount.activeTimeSlots.some(slot => currentTimeString >= slot.start && currentTimeString <= slot.end);
-			if (!inActiveTime) return false;
-		}
-		return true;
-	});
-
-	return activeNowDiscounts;
+/** Active rules for checkout, cart restore and upsells; filtering is the pure `activeStandardDiscounts`. */
+export async function getActiveStandardDiscounts({ brandId, locationId, deliveryType }: { brandId: string; locationId: string; deliveryType: 'delivery' | 'pickup' }): Promise<StandardDiscount[]> {
+	const snapshot = await getAdminDb().collection('standard_discounts')
+		.where('brandId', '==', brandId)
+		.where('locationIds', 'array-contains', locationId)
+		.where('isActive', '==', true).get();
+	return activeStandardDiscounts(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })), deliveryType);
 }
 
 export async function updateStandardDiscountStatus(id: string, isActive: boolean): Promise<StandardDiscountActionResult> {

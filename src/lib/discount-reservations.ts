@@ -25,6 +25,20 @@ export function sameReservationReleaseIdentity(left: unknown, right: Reservation
     && value.discountId === right.discountId && value.firstTimeReservation === right.firstTimeReservation;
 }
 
+// Internal reservation errors stay English for logs/tests; customers see Danish (#972).
+const reservationMessages: Record<string, string> = {
+  'Discount or customer no longer exists': 'Rabatten findes ikke længere. Fjern rabatkoden, og prøv igen.',
+  'Discount no longer available': 'Rabatten er ikke længere aktiv. Fjern rabatkoden, og prøv igen.',
+  'First-order promotion already used or reserved': 'Rabatten gælder kun din første ordre og er allerede brugt eller i gang i en anden betaling.',
+  'Checkout signup campaign changed': 'Tilmeldingskampagnen er ændret. Genindlæs siden.',
+  'Club signup discount is not available for this customer': 'Club-rabatten er ikke tilgængelig for denne kunde.',
+  'Discount usage limit reached or reserved by another checkout': 'Rabatten er brugt op eller i gang i en anden betaling. Prøv igen om lidt, eller fjern rabatkoden.',
+  'Discount already used or reserved for this customer': 'Du har allerede brugt rabatten, eller den er i gang i en anden betaling.',
+};
+export function discountReservationMessage(error: unknown): string {
+  return (error instanceof Error && reservationMessages[error.message]) || 'Ordren kunne ikke reserveres. Prøv igen, eller fjern en eventuel rabatkode.';
+}
+
 function refs(brandId: string, customerId: string, discountId: string | null) {
   const key = (parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
   return {

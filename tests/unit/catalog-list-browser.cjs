@@ -77,16 +77,16 @@ const rowNames = page => page.locator('tbody tr td:nth-child(3)').allTextContent
 test('category delete confirms the chosen row and shows a refusal', async t => {
   const page = await pageFor(t, '/superadmin/categories');
   await page.evaluate(() => { window.__replies = { deleteCategory: { error: true, message: 'Kategorien bruges af 2 produkter.' } }; });
-  await page.getByRole('row', { name: /Kategori 02/ }).getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('row', { name: /Kategori 02/ }).getByRole('button', { name: 'Åbn menu' }).click();
+  await page.getByRole('menuitem', { name: 'Slet' }).click();
   await page.getByRole('alertdialog', { name: 'Slet Kategori 02?' }).waitFor();
   await page.getByRole('button', { name: 'Slet', exact: true }).click();
   await page.getByText('Kategorien bruges af 2 produkter.').first().waitFor();
   assert.deepEqual(await calls(page), [['deleteCategory', 'c2']]);
   await page.getByRole('alertdialog').waitFor({ state: 'detached' });
   // Cancel never deletes, and the page stays usable after the dialog closes.
-  await page.getByRole('row', { name: /Kategori 04/ }).getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('row', { name: /Kategori 04/ }).getByRole('button', { name: 'Åbn menu' }).click();
+  await page.getByRole('menuitem', { name: 'Slet' }).click();
   await page.getByRole('button', { name: 'Annuller' }).click();
   assert.equal((await calls(page)).length, 1);
   await page.getByLabel('Søg', { exact: true }).fill('Kategori 04');
@@ -143,8 +143,8 @@ test('product list filters by location, category and status and deletes through 
   await page.getByLabel('Kategori', { exact: true }).selectOption('c1');
   await page.getByLabel('Status', { exact: true }).selectOption('active');
   assert.deepEqual(await page.locator('tbody tr td:nth-child(4)').allTextContents(), ['Margherita']);
-  await page.getByRole('button', { name: 'Open menu' }).click();
-  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Åbn menu' }).click();
+  await page.getByRole('menuitem', { name: 'Slet' }).click();
   await page.getByRole('alertdialog', { name: 'Slet Margherita?' }).waitFor();
   await page.getByRole('button', { name: 'Slet', exact: true }).click();
   await page.waitForFunction(() => window.__refreshed === 1);

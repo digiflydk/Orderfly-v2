@@ -47,7 +47,7 @@ test('priority is explicit, stable for legacy records and higher first',()=>{
 });
 test('revenue counts only individually verified offered lines, including options and quantity',()=>{
  const campaign={...offer,triggerConditions:[{type:'product_in_cart',referenceId:'pizza'}]};
- const items=[{id:'pizza',upsellId:'offer',name:'Pizza',quantity:1,unitPrice:100,totalPrice:100},
+ const items=[{id:'pizza',upsellId:'offer',name:'Pizza',quantity:2,unitPrice:100,totalPrice:200},
   {id:'drink',upsellId:'offer',name:'Drink',quantity:2,unitPrice:20,totalPrice:46}];
  const rows=new Set();
  assert.deepEqual(validateCheckoutPrices(items,[{...product,tags:[],isCombo:false},soda],[],[campaign],scope,rows),['offer']);
@@ -60,15 +60,15 @@ test('editing clears both dates, preserves paid counters and saves priority',asy
   'server-only':{},'@/lib/access/orderfly-session':{verifiedOrderflyIdentity:async()=>({})},
   '@/app/superadmin/standard-discounts/actions':{},'../products/actions':{},'@/lib/access/location-catalog':{},
   'next/cache':{revalidatePath:()=>{}},'next/navigation':{redirect:()=>{throw Error('REDIRECT')}},
-  '@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:id=>({id})})}),admin:{firestore:{Timestamp:{now:()=>123,fromDate:d=>d}}}},
-  '@/lib/access/scoped-data':{mutateScopedDocument:async(c,id,permission,kind,update)=>{assert.equal(permission,'orderfly.catalog:edit');saved=update(saved)}},
+  '@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:id=>({id})}),}),admin:{firestore:{Timestamp:{now:()=>123,fromDate:d=>d}}}},
+  '@/lib/access/scoped-data':{mutateScopedDocument:async(c,id,permission,kind,update)=>{assert.equal(permission,'orderfly.catalog:edit');saved=await update(saved,{get:async()=>({exists:true,data:()=>({brandId:'b'})})})}},
  };
  const api=loadTs('src/app/superadmin/upsells/actions.ts',mocks);
  const {upsellFormData}=loadTs('src/lib/upsell-form-data.ts');
  const values={...offer,upsellName:'Offer',priority:9,triggerConditions:[{id:'t',type:'combo_in_cart',referenceId:'menu'}]};
  await assert.rejects(api.createOrUpdateUpsell(null,upsellFormData(values,'offer')),/REDIRECT/);
  assert.equal(saved.startDate,null);assert.equal(saved.endDate,null);assert.equal(saved.priority,9);
- assert.equal(saved.views,12);assert.equal(saved.conversions,3);assert.equal(saved.triggerConditions[0].referenceId,'menu');
+ assert.equal('views' in saved,false,'impressions are in the upsell report, not a stale counter');assert.equal(saved.conversions,3);assert.equal(saved.triggerConditions[0].referenceId,'menu');
  for(const key of ['excludeProductIds','excludeCategoryIds','excludeComboIds'])saved[key]=['keep'];
  const legacy=upsellFormData(values,'offer');legacy.delete('exclusionsSubmitted');
  await assert.rejects(api.createOrUpdateUpsell(null,legacy),/REDIRECT/);
@@ -76,6 +76,32 @@ test('editing clears both dates, preserves paid counters and saves priority',asy
  await assert.rejects(api.createOrUpdateUpsell(null,upsellFormData(values,'offer')),/REDIRECT/);
  for(const key of ['excludeProductIds','excludeCategoryIds','excludeComboIds'])assert.deepEqual(saved[key],[]);
  const invalid=await api.createOrUpdateUpsell(null,upsellFormData({...values,priority:-1},'offer'));assert.equal(invalid.error,true);assert.equal(saved.priority,9);
+});
+test('saving rejects references outside the brand and a non-numeric cart value before writing',async()=>{
+ const rows={'drink':{brandId:'b'},'menu':{brandId:'b'},'foreign':{brandId:'other'},'legacy-category':{}};
+ let writes=0;
+ const tx={get:async ref=>({exists:ref.id in rows,data:()=>rows[ref.id]})};
+ const api=loadTs('src/app/superadmin/upsells/actions.ts',{
+  'server-only':{},'@/lib/access/orderfly-session':{verifiedOrderflyIdentity:async()=>({})},
+  '@/app/superadmin/standard-discounts/actions':{},'@/lib/access/location-catalog':{},
+  'next/cache':{revalidatePath:()=>{}},'next/navigation':{redirect:()=>{throw Error('REDIRECT')}},
+  '@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:id=>({id})})}),admin:{firestore:{Timestamp:{now:()=>123,fromDate:d=>d}}}},
+  '@/lib/access/scoped-data':{mutateScopedDocument:async(c,id,permission,kind,update)=>{await update(null,tx);writes++;}},
+ });
+ const {upsellFormData}=loadTs('src/lib/upsell-form-data.ts');
+ const values={...offer,upsellName:'Offer',triggerConditions:[{id:'t',type:'combo_in_cart',referenceId:'menu'}]};
+ await assert.rejects(api.createOrUpdateUpsell(null,upsellFormData({...values,excludeCategoryIds:['legacy-category']})),/REDIRECT/);
+ assert.equal(writes,1);
+ for(const patch of [{offerProductIds:['foreign']},{offerProductIds:['missing']},{excludeComboIds:['foreign']},{triggerConditions:[{id:'t',type:'product_in_cart',referenceId:'foreign'}]}]){
+  const result=await api.createOrUpdateUpsell(null,upsellFormData({...values,...patch}));
+  assert.equal(result.error,true);assert.match(result.message,/valgte brand/);assert.equal(writes,1);
+ }
+ for(const referenceId of ['abc','12,5','-5']){
+  const result=await api.createOrUpdateUpsell(null,upsellFormData({...values,triggerConditions:[{id:'t',type:'cart_value_over',referenceId}]}));
+  assert.equal(result.error,true);assert.ok(result.errors.some(e=>e.path.join('.')==='triggerConditions.0.referenceId'));
+ }
+ assert.equal((await api.createOrUpdateUpsell(null,upsellFormData({...values,triggerConditions:[{id:'t',type:'product_tag_in_cart',referenceId:'Forged'}]}))).error,true);
+ assert.equal(writes,1);
 });
 test('fractional prices use the checkout integer-ore boundary for strict thresholds',()=>{
  const {lineMoney}=loadTs('src/lib/money.ts');

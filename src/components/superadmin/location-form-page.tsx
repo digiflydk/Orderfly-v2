@@ -4,7 +4,7 @@ import { WorldlineSettings } from './worldline-settings';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useMemo, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import Link from '@/components/superadmin/admin-link';
 import Image from 'next/image';
 
@@ -25,7 +25,7 @@ import { createOrUpdateLocation } from '@/app/superadmin/locations/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { countries } from '@/lib/countries';
-import { locationSlugError } from '@/lib/brand-subdomain';
+import { locationSlugError, slugifyBrandName } from '@/lib/brand-subdomain';
 import { deliveryMethodLabel, deliveryMethodLabelSchema, DELIVERY_METHOD_LABEL_MAX_LENGTH } from '@/lib/delivery-method-labels';
 import {
   Select,
@@ -60,11 +60,8 @@ const locationSchema = z.object({
   name: z.string().min(2, {
     message: 'Location name must be at least 2 characters.',
   }),
-  slug: z.string().min(2, {
+  slug: z.string().trim().min(1, {
     message: 'Slug is required.',
-  }).superRefine((slug, ctx) => {
-    const error = locationSlugError(slug);
-    if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
   }),
   street: z.string().min(2, 'Street name is required.'),
   zipCode: z
@@ -228,8 +225,18 @@ export function LocationFormPage({
   const [isPending, startTransition] = useTransition();
   const { toast } = useToast();
 
+  const storedSlug = location?.slug || '';
+  // A stored address stays valid as it is; a new or changed one must follow the slug rules.
+  const schema = useMemo(() => locationSchema.superRefine(({ slug }, ctx) => {
+    const error = slug !== storedSlug ? locationSlugError(slug) : null;
+    if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['slug'], message: error });
+  }), [storedSlug]);
+  const [confirmSlugChange, setConfirmSlugChange] = useState(false);
+  // The brand is fixed once set; only a location whose brand is missing can be assigned one.
+  const brandLocked = !!location && brands.some(brand => brand.id === location.brandId);
+
   const form = useForm<LocationFormValues>({
-    resolver: zodResolver(locationSchema) as any,
+    resolver: zodResolver(schema) as any,
     defaultValues: (location
       ? {
           ...location,
@@ -364,6 +371,8 @@ export function LocationFormPage({
       }
     });
 
+    if (storedSlug && data.slug !== storedSlug && confirmSlugChange) formData.append('confirmSlugChange', 'on');
+
     startTransition(async () => {
       clearSaveError();
       try {
@@ -465,7 +474,7 @@ export function LocationFormPage({
                       <Select
                         onValueChange={field.onChange}
                         value={field.value ?? ''}
-                        disabled={isPending || brands.length === 0}
+                        disabled={isPending || brands.length === 0 || brandLocked}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -489,7 +498,9 @@ export function LocationFormPage({
                       </Select>
 
                       <FormDescription>
-                        {brands.length === 0
+                        {brandLocked
+                          ? 'Brandet kan ikke ændres. Opret en ny lokation under et andet brand i stedet.'
+                          : brands.length === 0
                           ? 'Der er ingen brands at vælge. Opret et brand først.'
                           : 'Vælg det brand, som lokationen skal tilhøre.'}
                       </FormDescription>
@@ -515,20 +526,8 @@ export function LocationFormPage({
                           value={field.value ?? ''}
                           onChange={event => {
                             field.onChange(event);
-
-                            const slug =
-                              event.target.value
-                                .toLowerCase()
-                                .replace(/\s+/g, '-')
-                                .replace(
-                                  /[^\w-]+/g,
-                                  '',
-                                );
-
-                            form.setValue(
-                              'slug',
-                              slug,
-                            );
+                            // Only a new location gets its address from the name; renaming keeps the address.
+                            if (!location) form.setValue('slug', slugifyBrandName(event.target.value));
                           }}
                         />
                       </FormControl>
@@ -552,6 +551,13 @@ export function LocationFormPage({
                           value={field.value ?? ''}
                         />
                       </FormControl>
+
+                      {storedSlug && field.value !== storedSlug && (
+                        <label className="flex items-start gap-2 text-sm">
+                          <input type="checkbox" checked={confirmSlugChange} onChange={event => setConfirmSlugChange(event.target.checked)} data-testid="confirm-location-slug-change" />
+                          <span>Jeg forstår, at menuadressen /{storedSlug} holder op med at virke.</span>
+                        </label>
+                      )}
 
                       <FormMessage />
                     </FormItem>

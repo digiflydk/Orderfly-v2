@@ -9,7 +9,7 @@ test('brand reads use canonical document IDs, retain nameless records and join l
  const f=fixture([['brands/b',{...brand,id:'obsolete'}],['brands/c',{companyName:'Other Pizza',id:''}],['locations/l',{...location,id:'obsolete-location',brandId:'b'}]]);
  const brands=await f.brands.getBrands();assert.equal(brands.length,2);
  assert.deepEqual(brands.map(b=>[b.id,b.name]),[['b','Esmeralda QA'],['c','Other Pizza']]);
- assert.equal((await f.brands.getBrandById('b')).id,'b');assert.equal((await f.brands.getBrandBySlug(brand.slug)).id,'b');
+ assert.equal((await f.brands.getBrandById('b')).id,'b');
  const loc=await f.locations.getLocationById('l');assert.equal(loc.id,'l');
  assert.equal(new Map(brands.map(b=>[b.id,b.name])).get(loc.brandId),'Esmeralda QA');
  assert.equal((await f.locations.getAllLocations())[0].id,'l');

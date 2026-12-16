@@ -8,7 +8,8 @@ import { AuthorityError } from '@/lib/access/authority';
 import { authorizeLocationCatalog, boundedProducts, catalogProductUse, getLocationCatalogDocument, listLocationCatalog, mutateLocationCatalog, removedLocations } from '@/lib/access/location-catalog';
 
 import type { Product, Topping, ToppingGroup } from '@/types';
-import { catalogIdentifier, isSingleChoice, singleChoiceDefaultError, toppingGroupSchema, toppingSchema } from '@/lib/superadmin/topping-catalog-schema';
+import { catalogIdentifier, isSingleChoice, requiredGroupError, singleChoiceDefaultError, toppingGroupSchema, toppingSchema, uncompletableAt } from '@/lib/superadmin/topping-catalog-schema';
+import { soldAtLocation } from '@/lib/catalog/read-model';
 import { getProducts } from '@/app/superadmin/products/actions';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { revalidateTag } from 'next/cache';
@@ -20,6 +21,26 @@ const groupProducts = (tx: FirebaseFirestore.Transaction, groupId: string) => bo
 async function refuseRemovedLocations(tx: FirebaseFirestore.Transaction, groupId: string, removed: string[], usesRow: (product: Record<string, any>) => boolean, message: string) {
   const used = (await catalogProductUse(tx, groupQuery(groupId), removed)).filter(usesRow);
   if (used.length) throw new Error(`${message} bruges af ${used.length === 1 ? '1 produkt' : `${used.length} produkter`} på de lokationer, du fjerner. Fjern det fra produkterne først, eller behold lokationerne.`);
+}
+/** Products whose own option settings (override or condition) name the option. */
+const namesOption = (toppingId: string) => (product: Record<string, any>) => Object.hasOwn(product.toppingOverrides ?? {}, toppingId)
+  || Object.values(product.toppingGroupConditions ?? {}).some(ids => Array.isArray(ids) && ids.includes(toppingId));
+const groupOptions = async (tx: FirebaseFirestore.Transaction, groupId: string) => {
+  const rows = await tx.get(getAdminDb().collection('toppings').where('groupId', '==', groupId).limit(101));
+  if (rows.size > 100) throw new AuthorityError('too_many_records', 409);
+  return rows.docs.map(row => ({...row.data(), id: row.id}));
+};
+// A required group must stay completable wherever a product that uses it is sold.
+async function refuseUncompletable(tx: FirebaseFirestore.Transaction, group: Record<string, any>, options: Record<string, any>[], products: Record<string, any>[]) {
+  if (!(Number(group.minSelection) > 0) || !products.length) return;
+  const brandOf = new Map<string, unknown>();
+  for (const locationId of group.locationIds ?? []) {
+    const location = await tx.get(getAdminDb().collection('locations').doc(locationId));
+    if (location.exists) brandOf.set(locationId, location.data()!.brandId);
+  }
+  const stuck = products.filter(product => uncompletableAt(group, options, product,
+    [...brandOf].filter(([locationId, brandId]) => brandId === product.brandId && soldAtLocation(product, locationId)).map(([locationId]) => locationId)).length);
+  if (stuck.length) throw new Error(`${requiredGroupError} Det gælder ${stuck.length === 1 ? '1 produkt' : `${stuck.length} produkter`}.`);
 }
 function refreshCatalog() { revalidatePath('/superadmin/toppings'); revalidateTag('storefront'); }
 function removalValid(group: Record<string, any>, option: Record<string, any>) {
@@ -75,6 +96,8 @@ export async function createOrUpdateToppingGroup(
         await refuseRemovedLocations(tx, groupId, removedLocations(before, effectiveGroup), () => true, 'Tilvalgsgruppen');
         const uses = await groupProducts(tx, groupId);
         if (uses.length && (before.kind ?? 'addition') !== (effectiveGroup.kind ?? 'addition')) throw new Error('Fjern gruppen fra produkterne før gruppetypen ændres.');
+        if (Number(effectiveGroup.minSelection) > Number(before.minSelection ?? 0) || effectiveGroup.locationIds.some((location: string) => !before.locationIds?.includes(location)))
+          await refuseUncompletable(tx, effectiveGroup, children.docs.map(child => ({...child.data(), id: child.id})), uses);
       }
       return {...before,...groupData,id:groupId};
     });
@@ -163,8 +186,11 @@ export async function createOrUpdateTopping(
       const siblings = await tx.get(getAdminDb().collection('toppings').where('groupId', '==', toppingData.groupId).limit(101));
       const defaultError = singleChoiceDefaultError(group.data()!, [...siblings.docs.filter(row => row.id !== toppingId).map(row => row.data()), next], next);
       if (defaultError) throw new Error(defaultError);
-      if (before) await refuseRemovedLocations(tx, before.groupId, removedLocations(before, next), product => Object.hasOwn(product.toppingOverrides ?? {}, toppingId) || Object.values(product.toppingGroupConditions ?? {}).some(ids => Array.isArray(ids) && ids.includes(toppingId)), 'Tilvalget');
+      if (before) await refuseRemovedLocations(tx, before.groupId, removedLocations(before, next), namesOption(toppingId), 'Tilvalget');
       if (before && before.groupId !== toppingData.groupId && (await groupProducts(tx, before.groupId)).length) throw new Error('Tilvalget bruges på produkter og kan ikke flyttes til en anden gruppe.');
+      // Deactivating, narrowing or lowering an option must leave every required group completable.
+      if (before && ((before.isActive === true && next.isActive !== true) || removedLocations(before, next).length || (next.maxQuantity ?? 1) < (before.maxQuantity ?? 1)))
+        await refuseUncompletable(tx, group.data()!, [...siblings.docs.filter(row => row.id !== toppingId).map(row => ({...row.data(), id: row.id})), next], await groupProducts(tx, toppingData.groupId));
       return next;
     });
 
@@ -180,7 +206,11 @@ export async function createOrUpdateTopping(
 export async function deleteTopping(toppingId: string) {
     try {
         await mutateLocationCatalog('toppings',toppingId,'orderfly.catalog:delete',async(before,tx)=>{
-          if (before && (await groupProducts(tx, before.groupId)).length) throw new Error('Tilvalget bruges på produkter. Fjern gruppetilknytningerne før sletning.');
+          if (!before) return null;
+          const products = await groupProducts(tx, before.groupId);
+          if (products.some(namesOption(toppingId))) throw new Error('Tilvalget bruges i produkternes tilvalgsindstillinger. Fjern det derfra før sletning.');
+          const group = await tx.get(getAdminDb().collection('topping_groups').doc(before.groupId));
+          if (group.exists) await refuseUncompletable(tx, group.data()!, (await groupOptions(tx, before.groupId)).filter(option => option.id !== toppingId), products);
           return null;
         });
         refreshCatalog();
@@ -205,8 +235,10 @@ export async function getToppingById(id:string):Promise<Topping|null>{return awa
 export async function getToppingProducts(): Promise<Product[]> {
   return (await getProducts()).filter(product => product.isActive && !isSyntheticProduct(product) && !product.toppingGroupIds?.length).sort((a,b)=>a.productName.localeCompare(b.productName));
 }
-export async function getToppingUsage(): Promise<Record<string,{products:{id:string;name:string}[];count:number}>> {
-  const [groups, products] = await Promise.all([getToppingGroups(), getProducts()]);
+/** Products using each group; pass the groups already read to avoid reading them twice. */
+export async function getToppingUsage(groups?: Pick<ToppingGroup, 'id'>[]): Promise<Record<string,{products:{id:string;name:string}[];count:number}>> {
+  const products = await getProducts();
+  groups ??= await getToppingGroups();
   return Object.fromEntries(groups.map(group => {
     const used = products.filter(product => product.toppingGroupIds?.includes(group.id)).map(product => ({id:product.id,name:product.productName}));
     return [group.id,{products:used,count:used.length}];

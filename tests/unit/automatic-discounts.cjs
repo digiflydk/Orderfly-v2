@@ -9,7 +9,7 @@ function load(path,mocks={}) {
  return mod.exports;
 }
 const calc=load('src/lib/automatic-discounts.ts',{'./money':load('src/lib/money.ts')});
-const schema=load('src/lib/standard-discount-schema.ts');
+const schema=load('src/lib/standard-discount-schema.ts',{'./discount-schema':load('src/lib/discount-schema.ts')});
 const rules=load('src/lib/promotion-rules.ts');
 const offer={brandId:'b',locationIds:['l'],discountName:'3 for 2',discountType:'category',referenceIds:['pizza'],discountMethod:'buy_x_pay_y',buyQuantity:3,payQuantity:2,isActive:true,orderTypes:['pickup','delivery'],activeDays:[],activeTimeSlots:[],timeSlotValidationType:'orderTime'};
 const line=(quantity,unitPrice=100,id='p',categoryId='pizza')=>({id,categoryId,quantity,unitPrice});
@@ -68,7 +68,7 @@ test('same form/server schema accepts supported scopes and rejects invalid deals
 test('real action persists quantity fields, retains location on edit, rejects cross-brand references',async()=>{
  let saved, sequence=0; const records={'brands/b':{},'locations/l':{brandId:'b'},'categories/pizza':{locationIds:['l']},'products/foreign':{brandId:'other'}};
  const api=load('src/app/superadmin/standard-discounts/actions.ts',{
-  '@/lib/automatic-discounts':calc,'@/lib/standard-discount-schema':schema,'@/lib/promotion-rules':rules,
+  '@/lib/automatic-discounts':calc,'@/lib/standard-discount-schema':schema,'@/lib/promotion-rules':rules,'@/lib/discount-activity':{},
   '@/lib/promotion-date':require('../helpers/load-ts.cjs').loadTs('src/lib/promotion-date.ts'),
   '@/lib/access/orderfly-session':{verifiedOrderflyIdentity:async()=>({provider:'firebase',subject:'actor'})},
   '@/lib/firebase-admin':{getAdminDb:()=>({collection:p=>({doc:(id=(sequence++===0?'new':'new-'+sequence))=>({id,path:p+'/'+id})})})},

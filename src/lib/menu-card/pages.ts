@@ -1,7 +1,7 @@
 import type { Allergen, ComboMenu, Location, Product } from '@/types';
 import { esmeraldaProductImage } from '@/lib/esmeralda-menu-images';
 import { comboEligible, comboProductsAvailable } from '@/lib/combo-eligibility';
-import { soldAtLocation } from '@/lib/catalog/read-model';
+import { productAvailableAt } from '@/lib/catalog/read-model';
 import type { MenuCard, MenuCardLanguage } from './schema';
 import { menuCardComboSchedule } from './presentation';
 
@@ -29,10 +29,7 @@ export type MenuCardView = { language: MenuCardLanguage; images: boolean; cover:
 
 type Scope = Pick<MenuCard, 'brandId' | 'locationId'>;
 /** Sold at this location under the storefront rules; combo-only products count (they are menu components). */
-function offered(product: MenuCardProduct, card: Scope): boolean {
-  return product.isActive === true && product.brandId === card.brandId && product.isTestData !== true
-    && soldAtLocation(product, card.locationId);
-}
+const offered = (product: MenuCardProduct, card: Scope) => productAvailableAt(product, { brandId: card.brandId, locationId: card.locationId });
 
 /** Shown on this location's card: a visible menu whose every dish is sold here (combo-only components included). */
 export function menuCardComboShown(combo: MenuCardCombo, card: Scope, products: MenuCardProduct[]): boolean {
@@ -88,8 +85,9 @@ function dish(product: MenuCardProduct, language: MenuCardLanguage, allergens: M
     image: image(product, isV2),
     vegetarian: /\(V\)/.test(product.productName),
     allergens: (product.allergenIds ?? []).flatMap(id => {
+      // A deactivated allergen stays on the dishes that have it (owner decision 2026-12-16); it only can no longer be newly selected.
       const allergen = allergens.get(id);
-      if (!allergen?.isActive) return [];
+      if (!allergen) return [];
       return [language === 'en' ? english(allergen.translations?.en?.allergenName, allergen.allergenName, auto) : allergen.allergenName];
     }),
   };

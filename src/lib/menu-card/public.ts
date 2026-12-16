@@ -12,6 +12,7 @@ import { MENU_CARD_LANGUAGES, menuCardPath, parseStoredMenuCard, type MenuCard, 
 import { storefrontRows } from '@/lib/storefront-cache';
 import { buildMenuCardView, type MenuCardCombo, type MenuCardProduct, type MenuCardView } from './pages';
 import { readMenuCardTranslations } from './translations';
+import { locationOpen } from '@/lib/catalog/read-model';
 
 export type PublicMenuCard = {
   brandName: string;
@@ -47,7 +48,7 @@ async function previewMenuCard(brandId: string, locationId: string) {
  */
 export async function loadPublicMenuCard(brandSlug: string, locationSlug: string, options: { preview: boolean }): Promise<PublicMenuCard> {
   const { brand, location } = await getBrandAndLocation(brandSlug, locationSlug);
-  if (!brand || brand.status === 'suspended' || !location || location.brandId !== brand.id || location.isActive === false) notFound();
+  if (!brand || brand.status === 'suspended' || !location || location.brandId !== brand.id || !locationOpen(location)) notFound();
   const draft = options.preview ? await previewMenuCard(brand.id, location.id) : null;
   const card = draft ?? await cachedMenuCard(brand.id, location.id);
   if (!card || !(card.published || draft)) notFound();

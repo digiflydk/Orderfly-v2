@@ -26,8 +26,8 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Core Details</CardTitle>
-        <CardDescription>Public-facing product information.</CardDescription>
+        <CardTitle>Grundoplysninger</CardTitle>
+        <CardDescription>Produktoplysninger, som kunderne ser.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {productId && <input type="hidden" name="id" value={productId} />}
@@ -39,7 +39,7 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
               <FormLabel>Brand</FormLabel>
               <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={pending}>
                 <FormControl>
-                  <SelectTrigger><SelectValue placeholder="Select a brand" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder="Vælg et brand" /></SelectTrigger>
                 </FormControl>
                 <SelectContent>
                   {brands.map(brand => <SelectItem key={brand.id} value={brand.id}>{brand.name}</SelectItem>)}
@@ -48,8 +48,8 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
               <input type="hidden" name="brandId" value={field.value ?? ''} />
               {productId && (
                 <FormDescription>
-                  Changing brand moves this product. Choose a category and locations for the new brand. Incompatible selections are cleared;
-                  prices and the existing image are kept.
+                  Et nyt brand flytter produktet. Vælg kategori og lokationer for det nye brand. Valg, der ikke passer, ryddes;
+                  priser og det nuværende billede beholdes.
                 </FormDescription>
               )}
               <FormMessage />
@@ -61,8 +61,8 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
           name="productName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Product Name</FormLabel>
-              <FormControl><Input placeholder="e.g., Margherita Pizza" {...field} value={field.value ?? ''} /></FormControl>
+              <FormLabel>Produktnavn</FormLabel>
+              <FormControl><Input placeholder="fx Margherita" {...field} value={field.value ?? ''} /></FormControl>
               <FormMessage />
             </FormItem>
           )}
@@ -72,8 +72,8 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
           name="description"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Description</FormLabel>
-              <FormControl><Textarea placeholder="A short, tasty description." {...field} value={field.value ?? ''} /></FormControl>
+              <FormLabel>Beskrivelse</FormLabel>
+              <FormControl><Textarea placeholder="En kort, appetitlig beskrivelse." {...field} value={field.value ?? ''} /></FormControl>
               <FormMessage />
             </FormItem>
           )}
@@ -84,10 +84,10 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
             name="categoryId"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Category</FormLabel>
+                <FormLabel>Kategori</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={!selectedBrandId}>
                   <FormControl>
-                    <SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder="Vælg en kategori" /></SelectTrigger>
                   </FormControl>
                   <SelectContent>
                     {brandCategories.map(category => <SelectItem key={category.id} value={category.id}>{category.categoryName}</SelectItem>)}
@@ -98,10 +98,10 @@ export function CoreDetailsCard({ productId, brands, brandCategories, pending, c
               </FormItem>
             )}
           />
-          <PriceField name="price" label="Price (Pickup)" placeholder="0.00" />
+          <PriceField name="price" label="Pris (afhentning)" placeholder="0.00" />
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <PriceField name="priceDelivery" label="Price (Delivery)" />
+          <PriceField name="priceDelivery" label="Pris (levering)" />
           <PriceField name="priceMenuCard" label="Pris på menukort" description="Tom = afhentningsprisen bruges. Vises kun på QR-menukortet." />
         </div>
         {children}

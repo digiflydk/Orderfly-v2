@@ -1,4 +1,5 @@
 import 'server-only';
+import { locationOpen } from '@/lib/catalog/read-model';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -53,7 +54,7 @@ async function allowed(brandId: string, locationId: string, permission: string) 
 }
 async function activeLocation(read: Promise<FirebaseFirestore.DocumentSnapshot>, brandId: string) {
   const location = await read;
-  if (!location.exists || location.data()?.brandId !== brandId || location.data()?.isActive === false) throw new MenuCardError('location_inactive', 'Afdelingen er ikke aktiv. Menukortet kan kun redigeres for aktive afdelinger.');
+  if (!location.exists || location.data()?.brandId !== brandId || !locationOpen(location.data())) throw new MenuCardError('location_inactive', 'Afdelingen er ikke aktiv. Menukortet kan kun redigeres for aktive afdelinger.');
   return location.data()!;
 }
 /** Every product must exist in this brand and be sold at the location; inactive dishes may stay on a stored card. */
@@ -76,7 +77,7 @@ function locationCombos(snapshots: FirebaseFirestore.DocumentSnapshot[], brandId
 export async function readMenuCardOverview(): Promise<MenuCardOverviewRow[]> {
   const catalog = await nativeCatalog(MENU_CARD_PERMISSIONS.view), db = getAdminDb();
   const brandNames = new Map(catalog.brands.map(brand => [brand.id, brand.name]));
-  const locations = catalog.locations.filter(location => location.isActive && brandNames.has(location.brandId));
+  const locations = catalog.locations.filter(location => locationOpen(location) && brandNames.has(location.brandId));
   const cards = await Promise.all(locations.map(location => db.doc(menuCardPath(location.brandId, location.id)).get()));
   return locations.map((location, index): MenuCardOverviewRow => {
     const data = cards[index].exists ? cards[index].data()! : null;

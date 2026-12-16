@@ -29,10 +29,12 @@ function fixture() {
     'next/navigation': { notFound: () => { throw Error('notFound'); } },
     'react/jsx-runtime': { jsx: (type, props) => ({type, props}), jsxs: (type, props) => ({type, props}) },
     '@/lib/access/superadmin-page': gate,
+    '@/lib/access/orderfly-session': { orderflySession: async () => ({ superuser: true }) },
     '@/components/superadmin/access-denied-page': { AccessDeniedPage: function AccessDeniedPage() {} },
     '@/lib/runtime': { isAdminReady: () => true },
     '@/components/ui/empty-state': { default: function EmptyState() {} },
     '@/lib/upsell-serialization': { upsellClientData: x => x },
+    '@/lib/promotion-eligibility': loadTs('src/lib/promotion-eligibility.ts'),
     '@/app/superadmin/brands/actions': { getBrands: read(brands) },
     '@/app/superadmin/locations/actions': { getAllLocations: read(locations) },
     '../locations/actions': { getAllLocations: read(locations) },
@@ -104,6 +106,7 @@ for (const [route,client] of lists) test(`${route}: expired session redirects be
   const result=await render();
   assert.equal(result.type.name,client);
   if(route==='combos')assert.equal(result.props.initialCombos[0].locationNames,'');
+  if(route==='locations')assert.equal(result.props.canManage,true);
   if(route==='discounts')assert.equal(result.props.initialDiscounts[0].code,'SUMMER20');
   if(route==='standard-discounts')assert.equal(result.props.initialDiscounts[0].discountName,'Pizza Pizza');
 });
@@ -141,7 +144,7 @@ test('legacy combo date formats and absent locations are safe on list and detail
     startDate:'2026-09-01T10:00:00Z',endDate:{_seconds:1790877600,_nanoseconds:0},createdAt:'2026-08-01T10:00:00Z'};
   const snapshot={id:'legacy-meal',data:()=>row,updateTime:{toDate:()=>new Date('2026-09-02T10:00:00Z')}};
   const actions=loadTs('src/app/superadmin/combos/actions.ts',{
-    'next/cache':{revalidatePath(){},revalidateTag(){}},
+    'server-only':{},'next/cache':{revalidatePath(){},revalidateTag(){}},
     'next/navigation':{redirect(){}},
     '@/lib/firebase-admin':{getAdminDb:()=>({})},
     '@/lib/access/orderfly-session':{verifiedOrderflyIdentity:async()=>({})},

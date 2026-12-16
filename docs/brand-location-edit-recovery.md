@@ -11,7 +11,7 @@ This change starts from main `7022c81` after PR #73. No production documents, br
 
 ## Findings and resulting behavior
 
-The location form explicitly disabled its brand selector whenever `location` was supplied. The selector is now editable on existing locations. A dangling current reference is shown as **Brand mangler. Vælg et brand.**, with all existing brands available for selection. An empty catalogue has an explicit explanation.
+The location form explicitly disabled its brand selector whenever `location` was supplied. The selector is now editable on existing locations whose brand is missing (changed in #972: a valid brand is locked, see below). A dangling current reference is shown as **Brand mangler. Vælg et brand.**, with all existing brands available for selection. An empty catalogue has an explicit explanation.
 
 Brand readers previously spread stored data after the Firestore document ID, so an obsolete embedded `id` could replace the real ID. `orderBy('name')` also excluded documents without a name field. All three readers in the brand action module now use canonical document IDs. The list includes all existing brand documents, uses a fallback display name, and sorts the result in Danish. Location overview/edit reads also retain canonical document IDs. A truly missing reference is labelled **Brand mangler**, not silently assigned by name or guessed from a slug. The reported production Esmeralda documents have not been inspected: whether those specific references are dangling or were misread remains for read-only live verification.
 
@@ -80,3 +80,17 @@ CART_CHROMIUM_PATH=/path/to/chromium node --test tests/unit/product-page-browser
 ```
 
 After deployment, open the actual product overview and an existing product on desktop/mobile. Confirm names, prices, edit links and product choices. If the generic server error persists, capture its digest and corresponding server log to identify any additional live-data failure. No product mutation or production data import was performed in this fix.
+
+## Integrity rules (#972)
+
+The second catalog review (`docs/catalog-code-review-2-2026-12-16.md`, findings 1–8) found that brand and location changes could lock catalog records for everyone. Access control refuses records whose brand or location no longer exists, so these rules keep the references intact:
+
+- **Deleting a location** (superuser only) is refused while anything uses it: products, categories, option groups, options, combo menus, discounts, standard discounts and upsells that list it in `locationIds`, QR codes and orders with its `locationId`, its printers, its terminal login (`terminalCredentials/{id}`) or its QR menu card (`brands/{brand}/menuCards/{id}`). The message names what uses it and says to deactivate the location instead. The check and the delete run in one transaction (`src/lib/superadmin/delete-references.ts`), and a delete is written to `auditLogs` as `location_deleted`.
+- **Deleting a brand** (superuser only) is refused while it has locations, catalog records, QR codes or orders; the message suggests setting the status to suspended. A delete is audited as `brand_deleted`. The dialog no longer promises to delete "all associated data".
+- **The brand of a location is locked** once it points at an existing brand. The server refuses a change, and the form disables the selector. Only a location whose brand is missing can be assigned one (the repair case above).
+- **Location slugs**: see `docs/brand-subdomains.md` (format, uniqueness per brand, slug kept on rename, confirmed and audited change). Opening hours of an open day must be `HH:MM`.
+- **Suspended brand**: checkout refuses a brand with `status: suspended` ("Restauranten tager ikke imod bestillinger lige nu."), also from a tab opened before the suspension.
+- **Merchant users**: brand and location writes stay superuser-only. Users with `orderfly.catalog:view` see the brand and location lists read-only, without owner names and without create, edit and delete buttons; "Add New Brand" is only offered where brand creation works (central mPanel administration). The location list search tolerates records without name or address. "Brandindstillinger" on the webshop overview is shown to users with `orderfly.website:edit` and opens only the brand's appearance form; superusers get the full brand form. "Manage Locations" opens the location list filtered on the brand (`/superadmin/locations?brand={id}`).
+- The brand list reads only the owners it shows (`getAll`), not the whole `users` collection.
+
+Tests: `tests/unit/brand-location-integrity.cjs`, `tests/unit/brand-location-edit.cjs`, `tests/unit/brand-location-browser.cjs`.

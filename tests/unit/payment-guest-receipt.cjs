@@ -52,8 +52,7 @@ test('Worldline-only projection option preserves Stripe, Free and pickup behavio
 test('native confirmation page requests a scoped receipt projection without Worldline reconciliation',async()=>{
  const fs=require('node:fs'),ts=require('typescript');const calls=[];const view={id:'o',paymentStatus:'Pending',status:'Pending'};
  const exports={};const mocks={
-  '@/app/superadmin/brands/actions':{getBrandBySlug:async()=>({id:'b',slug:'brand'})},
-  '@/lib/data/brand-location':{getLocationBySlug:async()=>({id:'l',slug:'location',brandId:'b'})},
+  '@/lib/data/brand-location':{getBrandBySlug:async()=>({id:'b',slug:'brand'}),getLocationBySlug:async()=>({id:'l',slug:'location',brandId:'b'})},
   '@/lib/server/guest-receipt':{readGuestReceipt:async(proof,options)=>{calls.push({proof,options});return view;}},
   './confirmation-client':{ConfirmationClient:()=>null},
   '@/lib/next/resolve-props':{resolveParams:async p=>p,resolveSearchParams:async p=>p},

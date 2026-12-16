@@ -22,7 +22,7 @@ type Props = {
 export function ImageField({ inputRef, disabled, preview, selectedName, keepsExisting, onSelect, onClear }: Props) {
   return (
     <FormItem>
-      <FormLabel>Product Image (optional)</FormLabel>
+      <FormLabel>Produktbillede (valgfrit)</FormLabel>
       <FormControl>
         <Input
           ref={inputRef}
@@ -34,17 +34,17 @@ export function ImageField({ inputRef, disabled, preview, selectedName, keepsExi
         />
       </FormControl>
       <FormDescription>
-        Optional. You can create the product now and add an image later. JPEG, PNG or AVIF. Maximum 5 MB.
-        {keepsExisting && ' Without a new file, the existing image is kept.'}
+        Valgfrit. Du kan oprette produktet nu og tilføje et billede senere. JPEG, PNG eller AVIF. Højst 5 MB.
+        {keepsExisting && ' Uden en ny fil beholdes det nuværende billede.'}
       </FormDescription>
       {selectedName && (
         <Button type="button" variant="outline" className="mt-2" disabled={disabled} onClick={onClear}>
-          Remove selected file
+          Fjern valgt fil
         </Button>
       )}
       {preview && (
         <div className="relative mt-2 h-32 w-32">
-          <Image src={safeImage(preview)} alt="Image Preview" fill className="rounded-md border object-contain" data-ai-hint="delicious food" />
+          <Image src={safeImage(preview)} alt="Forhåndsvisning af billede" fill className="rounded-md border object-contain" data-ai-hint="delicious food" />
         </div>
       )}
     </FormItem>

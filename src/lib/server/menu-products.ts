@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { FieldPath } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { Product, ProductForMenu } from '@/types';
-import { inMenuCategory, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
+import { inMenuCategory, locationOpen, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
 import { storefrontMedia } from '@/lib/storefront-media';
 import { menuProduct } from './menu-payload';
 
@@ -15,7 +15,7 @@ export async function publicMenuProducts(locationId: string, productIds?: string
   const ids = productIds === undefined ? null : [...new Set(z.array(identifier).max(500).parse(productIds))];
   const db = getAdminDb(), location = await db.collection('locations').doc(locationId).get();
   const tenant = location.data()?.brandId;
-  if (!location.exists || location.data()?.isActive !== true || !identifier.safeParse(tenant).success || (brandId && tenant !== brandId)) return [];
+  if (!location.exists || !locationOpen(location.data()) || !identifier.safeParse(tenant).success || (brandId && tenant !== brandId)) return [];
   const brand = await db.collection('brands').doc(tenant).get();
   if (!brand.exists || brand.data()?.status === 'suspended') return [];
   const scope = {brandId: tenant, locationId};

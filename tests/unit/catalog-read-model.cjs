@@ -7,6 +7,20 @@ const {checkout}=require('../helpers/checkout-fixture.cjs');
 const model=loadTs('src/lib/catalog/read-model.ts');
 const scope={brandId:'b',locationId:'l'};
 
+test('option groups apply where the product has them and they are assigned; a location is open only when active',()=>{
+ const group={id:'g',locationIds:['l']};
+ assert.equal(model.optionGroupInScope(group,{toppingGroupIds:['g']},'l'),true);
+ assert.equal(model.optionGroupInScope(group,{toppingGroupIds:[]},'l'),false);
+ assert.equal(model.optionGroupInScope(group,{},'l'),false);
+ assert.equal(model.optionGroupInScope({id:'g',locationIds:[]},{toppingGroupIds:['g']},'l'),false,'an empty group location list is no location');
+ assert.equal(model.optionGroupInScope(group,{toppingGroupIds:['g']},'other'),false);
+ assert.equal(model.locationOpen({isActive:true}),true);
+ for(const location of [{isActive:false},{},{isActive:'yes'},null,undefined])assert.equal(model.locationOpen(location),false,JSON.stringify(location));
+ // Every catalog reader uses the shared predicates instead of inline copies.
+ for(const file of ['src/lib/cart-restore.ts','src/lib/checkout-items.ts','src/lib/combo-modifiers.ts'])assert.match(fs.readFileSync(file,'utf8'),/optionGroupInScope\(g, product, scope\.locationId\)/,file);
+ for(const file of ['src/lib/server/menu-products.ts','src/app/cart-actions.ts','src/lib/menu-card/public.ts'])assert.match(fs.readFileSync(file,'utf8'),/locationOpen\(/,file);
+});
+
 test('predicates: empty locationIds is every location for products only; categories, combos and discounts name their locations',()=>{
  assert.equal(model.soldAtLocation({locationIds:[]},'l'),true);
  assert.equal(model.soldAtLocation({},'l'),true);
@@ -71,14 +85,23 @@ test('cart restore drops products of a hidden category and combos without an exp
  assert.equal(comboEligible({...f.combo,locationIds:[]},{...f.scope}),false);
 });
 
-test('restore action reads the location categories for the restore',async()=>{
+function restoreAction(locationActive=true){
  const collections=[];
  const query=name=>{collections.push(name);const q={where:()=>q,get:async()=>({docs:name==='categories'?[{id:'drinks',data:()=>({brandId:'b',isActive:true,locationIds:['l']})}]:[]})};return q;};
- const db={collection:name=>({...query(name),doc:id=>({id,get:async()=>({exists:true,data:()=>({brandId:'b',isActive:true})})})}),
+ const db={collection:name=>({...query(name),doc:id=>({id,get:async()=>({exists:true,data:()=>({brandId:'b',isActive:name==='locations'?locationActive:true})})})}),
   getAll:async(...refs)=>refs.map(ref=>({id:ref.id,exists:true,data:()=>({...f.product,id:ref.id})}))};
  const {restoreCartAction}=loadTs('src/app/cart-actions.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db},'@/app/superadmin/standard-discounts/actions':{getActiveStandardDiscounts:async()=>[]}});
+ return {collections,restoreCartAction};
+}
+test('restore action reads the location categories for the restore',async()=>{
+ const {collections,restoreCartAction}=restoreAction();
  const result=await restoreCartAction({...f.scope,now:undefined,choices:[f.choice]});
  assert.ok(collections.includes('categories'));assert.equal(result.removed,1);
+});
+test('restore action refuses an inactive location before reading its catalog',async()=>{
+ const {collections,restoreCartAction}=restoreAction(false);
+ await assert.rejects(restoreCartAction({...f.scope,now:undefined,choices:[f.choice]}),/context is invalid/);
+ assert.deepEqual(collections.filter(name=>['products','categories','toppings'].includes(name)),[]);
 });
 
 test('checkout refuses a product whose category the menu hides, and an inactive location',async()=>{
@@ -102,5 +125,5 @@ test('an inactive location keeps its confirmation and review pages; the menu pag
  await assert.doesNotReject(layout(false));
  await assert.doesNotReject(layout(true));
  const page=fs.readFileSync('src/app/[brandSlug]/[locationSlug]/page.tsx','utf8');
- assert.match(page,/location\.isActive === false\) notFound\(\)/);
+ assert.match(page,/!locationOpen\(location\)\) notFound\(\)/);
 });

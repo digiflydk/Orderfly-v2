@@ -1,27 +1,35 @@
 import type { ComboMenu } from '@/types';
-import { restaurantClock } from './promotion-rules';
+import { scheduledNow } from './promotion-schedule';
+import { comboMinimumAdjustments } from './combo-pricing';
 import { assignedToLocation } from '@/lib/catalog/read-model';
 
 type Schedule = Pick<ComboMenu, 'isActive' | 'brandId' | 'locationIds' | 'orderTypes' | 'activeDays' | 'activeTimeSlots'> & {startDate?: unknown; endDate?: unknown; isTestData?: boolean; dineInOnly?: boolean};
 /** Orderable online now. A restaurant-only (dineInOnly) menu never is; only the QR menu card shows it.
  *  Like the storefront read, a menu is offered only at the locations it names (empty = none). */
 export function comboEligible(combo: Schedule, scope: {brandId?: string; locationId: string; deliveryType?: 'pickup' | 'delivery'; now?: Date}) {
-  const now = scope.now || new Date(), clock = restaurantClock(now);
-  const instant = (value: unknown) => typeof (value as {toDate?: unknown})?.toDate === 'function'
-    ? (value as {toDate: () => Date}).toDate() : new Date(value as string);
   return combo.isActive && combo.isTestData !== true && combo.dineInOnly !== true && (!scope.brandId || combo.brandId === scope.brandId) &&
     assignedToLocation(combo, scope.locationId) &&
     (!scope.deliveryType || combo.orderTypes?.includes(scope.deliveryType)) &&
-    (!combo.startDate || instant(combo.startDate) <= now) && (!combo.endDate || instant(combo.endDate) >= now) &&
-    (!combo.activeDays?.length || combo.activeDays.includes(clock.day)) &&
-    (!combo.activeTimeSlots?.length || combo.activeTimeSlots.some(slot => clock.time >= slot.start && clock.time <= slot.end));
+    scheduledNow(combo, scope.now);
 }
 
-export function comboProductsAvailable(
-  combo: Pick<ComboMenu, 'productGroups'>,
-  products: Array<{id: string}>,
-) {
+/**
+ * The menu with only its available options (PO decision 2026-12-16): it stays offered while every group can
+ * still be completed (its minimum met by available products); an optional group without any is left out.
+ * Null when it cannot be completed or its catalog data cannot be priced, so the storefront never renders it.
+ */
+export function availableCombo<T extends Pick<ComboMenu, 'productGroups'>>(combo: T, products: Array<{id: string}>): T | null {
   const available = new Set(products.map(product => product.id));
-  return combo.productGroups.length > 0 &&
-    combo.productGroups.every(group => group.productIds.length > 0 && group.productIds.every(id => available.has(id)));
+  const productGroups = (combo.productGroups || [])
+    .map(group => ({...group, productIds: [...new Set(group.productIds || [])].filter(id => available.has(id))}))
+    .filter(group => group.productIds.length || (group.minSelection ?? 0) !== 0);
+  if (!productGroups.length || productGroups.some(({minSelection = 0, productIds}) => !Number.isSafeInteger(minSelection) || minSelection < 0
+    || productIds.length < Math.max(1, minSelection))) return null;
+  const offered = {...combo, productGroups};
+  try { comboMinimumAdjustments(offered); } catch { return null; }
+  return offered;
+}
+
+export function comboProductsAvailable(combo: Pick<ComboMenu, 'productGroups'>, products: Array<{id: string}>) {
+  return availableCombo(combo, products) !== null;
 }

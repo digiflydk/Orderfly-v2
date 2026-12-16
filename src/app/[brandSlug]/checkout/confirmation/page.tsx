@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { readGuestReceipt } from '@/lib/server/guest-receipt';
-import { getBrandBySlug } from '@/app/superadmin/brands/actions';
+import { getBrandBySlug } from '@/lib/data/brand-location';
 import { getLocationById } from '@/app/superadmin/locations/actions';
 import type { AsyncPageProps } from '@/types/next-async-props';
 import { resolveParams, resolveSearchParams } from '@/lib/next/resolve-props';

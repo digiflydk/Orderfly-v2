@@ -72,8 +72,8 @@ async function setup(t){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));t.after(()=>assert.deepEqual(errors,[]));
  await page.goto(origin+'/superadmin/products/new');
  await page.getByRole('combobox',{name:'Brand',exact:true}).click();await page.getByRole('option',{name:'Esmeralda QA',exact:true}).click();
- await page.getByRole('combobox',{name:'Category',exact:true}).click();await page.getByRole('option',{name:'QA Vand',exact:true}).click();
- await page.getByLabel('Product Name',{exact:true}).fill('Kildevand 0,5 l');
+ await page.getByRole('combobox',{name:'Kategori',exact:true}).click();await page.getByRole('option',{name:'QA Vand',exact:true}).click();
+ await page.getByLabel('Produktnavn',{exact:true}).fill('Kildevand 0,5 l');
  await page.locator('input[name="price"]').fill('20');await page.locator('input[name="priceDelivery"]').fill('20');
  await page.getByLabel('QA Amager',{exact:true}).check();
  return page;
@@ -81,15 +81,15 @@ async function setup(t){
 for(const format of ['jpeg','png','avif'])test(`create and reload actual ${format} in admin and customer card`,async t=>{
  const page=await setup(t),bytes=await image(format);
  await page.locator('input[type="file"]').setInputFiles({name:`water.${format}`,mimeType:`image/${format}`,buffer:bytes});
- await page.getByRole('button',{name:'Create Product',exact:true}).click();
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();
  await page.waitForURL('**/superadmin/products').catch(async error=>{error.message+='\nForm: '+await page.locator('body').innerText();throw error;});assert.ok(lastId);
  const saved=f.records.get('products/'+lastId);assert.equal(saved.brandId,'b');assert.equal(saved.price,20);assert.equal(saved.priceDelivery,20);assert.deepEqual(saved.locationIds,['l']);
  await page.goto(origin+'/superadmin/products/edit/'+lastId);await page.reload();
- assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Kildevand 0,5 l');
+ assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'Kildevand 0,5 l');
  assert.equal(await page.getByLabel('QA Amager',{exact:true}).isChecked(),true);assert.equal(await page.getByLabel('QA Hellerup',{exact:true}).isChecked(),false);
- await page.waitForFunction(()=>{const img=document.querySelector('img[alt="Image Preview"]');return img&&img.naturalWidth>0;});
- assert.equal(await page.getByAltText('Image Preview').getAttribute('src'),saved.imageUrl);
- await page.getByLabel('Product Name',{exact:true}).fill('Kildevand edited');await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.waitForFunction(()=>{const img=document.querySelector('img[alt="Forhåndsvisning af billede"]');return img&&img.naturalWidth>0;});
+ assert.equal(await page.getByAltText('Forhåndsvisning af billede').getAttribute('src'),saved.imageUrl);
+ await page.getByLabel('Produktnavn',{exact:true}).fill('Kildevand edited');await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.records.get('products/'+lastId).imageUrl,saved.imageUrl);assert.equal(f.objects.size,1);
  await page.goto(origin+'/menu/'+lastId);await page.reload();
  await page.waitForFunction(()=>{const img=document.querySelector('article img');return img&&img.naturalWidth>0;});
@@ -99,24 +99,24 @@ test('server validation, upload failure and transport failure retain all entries
  const page=await setup(t);const bytes=await image();
  await page.getByLabel('QA Extras',{exact:true}).check();await page.getByLabel('QA Milk',{exact:true}).check();
  await page.locator('input[type="file"]').setInputFiles({name:'water.jpg',mimeType:'image/jpeg',buffer:bytes});
- await page.getByLabel('Product Name',{exact:true}).fill('K');await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'Product name must'}).waitFor();
- await page.getByLabel('Product Name',{exact:true}).fill('Kildevand 0,5 l');
- f.failure.upload=true;await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'Image upload failed'}).waitFor();
+ await page.getByLabel('Produktnavn',{exact:true}).fill('K');await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.getByRole('alert').filter({hasText:'Produktnavnet skal være'}).waitFor();
+ await page.getByLabel('Produktnavn',{exact:true}).fill('Kildevand 0,5 l');
+ f.failure.upload=true;await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.getByRole('alert').filter({hasText:'Image upload failed'}).waitFor();
  assert.equal(f.writes.length,0);
  await page.route('**/save',route=>route.fulfill({status:503,body:'Unavailable'}));
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'Could not contact the server'}).waitFor();
- assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Kildevand 0,5 l');assert.equal(await page.locator('input[name="price"]').inputValue(),'20');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.getByRole('alert').filter({hasText:'Could not contact the server'}).waitFor();
+ assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'Kildevand 0,5 l');assert.equal(await page.locator('input[name="price"]').inputValue(),'20');
  for(const name of ['QA Amager','QA Extras','QA Milk'])assert.equal(await page.getByLabel(name,{exact:true}).isChecked(),true);
  assert.equal(await page.locator('input[type="file"]').evaluate(el=>el.files[0].name),'water.jpg');
  await page.unroute('**/save');f.failure.upload=false;
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.writes.length,1);const saved=f.records.get('products/'+lastId);assert.deepEqual(saved.toppingGroupIds,['g']);assert.deepEqual(saved.allergenIds,['a']);
 });
 test('oversized file is rejected before submitting without clearing entries',async t=>{
  const page=await setup(t);
  await page.locator('input[type="file"]').setInputFiles({name:'large.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(5*1024*1024+1)});
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'at most 5 MB'}).waitFor();
- assert.equal(f.writes.length,0);assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Kildevand 0,5 l');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.getByRole('alert').filter({hasText:'at most 5 MB'}).waitFor();
+ assert.equal(f.writes.length,0);assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'Kildevand 0,5 l');
 });
 test('switching brands clears hidden brand-scoped selections',async t=>{
  const page=await setup(t);
@@ -128,7 +128,7 @@ test('switching brands clears hidden brand-scoped selections',async t=>{
 });
 test('clearing an existing delivery price removes the override',async t=>{
  const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');
- await page.locator('input[name="priceDelivery"]').fill('');await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.locator('input[name="priceDelivery"]').fill('');await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(Object.hasOwn(f.records.get('products/hellerup'),'priceDelivery'),false);
 });
 test('menu card price and English text are suggested, saved on approval and cleared',async t=>{
@@ -138,13 +138,13 @@ test('menu card price and English text are suggested, saved on approval and clea
  await page.getByRole('status').filter({hasText:'Forslag – gennemse og gem for at godkende.'}).waitFor();
  assert.equal(await page.getByLabel('Navn på engelsk',{exact:true}).inputValue(),'Still water');assert.equal(f.writes.length,0);
  await page.getByLabel('Beskrivelse på engelsk',{exact:true}).fill('Served cold');
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  let saved=f.records.get('products/'+lastId);assert.equal(saved.priceMenuCard,35);assert.equal(saved.price,20);
  assert.deepEqual(saved.translations,{en:{productName:'Still water',description:'Served cold'}});
  await page.goto(origin+'/superadmin/products/edit/'+lastId);await page.reload();
  assert.equal(await page.getByLabel('Pris på menukort',{exact:true}).inputValue(),'35');
  await page.getByLabel('Pris på menukort',{exact:true}).fill('');await page.getByLabel('Navn på engelsk',{exact:true}).fill('');await page.getByLabel('Beskrivelse på engelsk',{exact:true}).fill('');
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  saved=f.records.get('products/'+lastId);assert.equal(Object.hasOwn(saved,'priceMenuCard'),false);assert.equal(Object.hasOwn(saved,'translations'),false);assert.equal(saved.priceDelivery,20);
 });
 
@@ -153,12 +153,12 @@ test('"Kun i menuer" hides a product from the webshop and is saved, reloaded and
  const toggle=page.getByRole('switch',{name:'Kun i menuer'});
  assert.equal(await toggle.getAttribute('aria-checked'),'false');
  await toggle.click();
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.records.get('products/'+lastId).comboOnly,true);
  await page.goto(origin+'/superadmin/products/edit/'+lastId);
  assert.equal(await page.getByRole('switch',{name:'Kun i menuer'}).getAttribute('aria-checked'),'true');
  await page.getByRole('switch',{name:'Kun i menuer'}).click();
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.records.get('products/'+lastId).comboOnly,false);
 });
 
@@ -167,12 +167,12 @@ test('"Kun i restauranten" keeps a product off the webshop and is saved, reloade
  const toggle=page.getByRole('switch',{name:'Kun i restauranten'});
  assert.equal(await toggle.getAttribute('aria-checked'),'false');
  await toggle.click();
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.records.get('products/'+lastId).dineInOnly,true);
  await page.goto(origin+'/superadmin/products/edit/'+lastId);
  assert.equal(await page.getByRole('switch',{name:'Kun i restauranten'}).getAttribute('aria-checked'),'true');
  await page.getByRole('switch',{name:'Kun i restauranten'}).click();
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.records.get('products/'+lastId).dineInOnly,false);
 });
 
@@ -182,11 +182,11 @@ test('editing can move a product to another brand and reload its valid selection
  await page.getByRole('combobox',{name:'Brand',exact:true}).click();await page.getByRole('option',{name:'CPH QA',exact:true}).click();
  assert.equal(await page.getByLabel('QA Hellerup',{exact:true}).count(),0);
  assert.equal(await page.getByLabel('QA Sauce',{exact:true}).count(),0);
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();
- await page.getByRole('alert').filter({hasText:'A category must be selected.'}).waitFor();assert.equal(f.writes.length,0);assert.equal(lastId,null);
- await page.getByRole('combobox',{name:'Category',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:'Vælg en kategori.'}).waitFor();assert.equal(f.writes.length,0);assert.equal(lastId,null);
+ await page.getByRole('combobox',{name:'Kategori',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();
  await page.getByLabel('QA CPH',{exact:true}).check();await page.getByLabel('QA CPH Extras',{exact:true}).check();
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  const saved=f.records.get('products/hellerup');assert.equal(saved.brandId,'c');assert.equal(saved.price,50);assert.equal(saved.priceDelivery,60);assert.equal(saved.imageUrl,'https://existing.example/keep.jpg');assert.deepEqual(saved.locationIds,['foreign']);assert.deepEqual(saved.toppingGroupIds,['foreign']);
  await page.goto(origin+'/superadmin/products/edit/hellerup');await page.reload();
  assert.match(await page.getByRole('combobox',{name:'Brand',exact:true}).innerText(),/CPH QA/);
@@ -195,14 +195,14 @@ test('editing can move a product to another brand and reload its valid selection
 test('permission-denied upload message keeps replacement image and edited brand for retry',async t=>{
  const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');
  await page.getByRole('combobox',{name:'Brand',exact:true}).click();await page.getByRole('option',{name:'CPH QA',exact:true}).click();
- await page.getByRole('combobox',{name:'Category',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();await page.getByLabel('QA CPH',{exact:true}).check();
+ await page.getByRole('combobox',{name:'Kategori',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();await page.getByLabel('QA CPH',{exact:true}).check();
  await page.locator('input[type="file"]').setInputFiles({name:'replacement.jpg',mimeType:'image/jpeg',buffer:await image()});
  f.failure.upload=Object.assign(Error('Access denied'),{code:403});
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.getByRole('alert').filter({hasText:'storage access was denied (403)'}).waitFor();
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.getByRole('alert').filter({hasText:'storage access was denied (403)'}).waitFor();
  assert.equal(f.records.get('products/hellerup').brandId,'b');assert.equal(f.writes.length,0);
  assert.match(await page.getByRole('combobox',{name:'Brand',exact:true}).innerText(),/CPH QA/);
  assert.equal(await page.locator('input[type="file"]').evaluate(el=>el.files[0].name),'replacement.jpg');
- f.failure.upload=false;await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ f.failure.upload=false;await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  const saved=f.records.get('products/hellerup');assert.equal(saved.brandId,'c');assert.match(decodeURIComponent(saved.imageUrl),/brands\/c\/products\/hellerup\//);
 });
 
@@ -210,72 +210,72 @@ test('brand reference rejection names the dependency and keeps the form and imag
  const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');
  f.records.set('comboMenus/meal',{brandId:'b',comboName:'QA Lunch Menu',isActive:false,productGroups:[{productIds:['hellerup']}]});
  await page.getByRole('combobox',{name:'Brand',exact:true}).click();await page.getByRole('option',{name:'CPH QA',exact:true}).click();
- await page.getByRole('combobox',{name:'Category',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();await page.getByLabel('QA CPH',{exact:true}).check();
- await page.getByLabel('Product Name',{exact:true}).fill('Moved product');
+ await page.getByRole('combobox',{name:'Kategori',exact:true}).click();await page.getByRole('option',{name:'QA CPH Vand',exact:true}).click();await page.getByLabel('QA CPH',{exact:true}).check();
+ await page.getByLabel('Produktnavn',{exact:true}).fill('Moved product');
  await page.locator('input[type="file"]').setInputFiles({name:'replacement.jpg',mimeType:'image/jpeg',buffer:await image()});
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Combo menu "QA Lunch Menu" (meal)'}).waitFor();
  assert.equal(f.writes.length,0);assert.equal(f.storageCalls.length,0);assert.equal(f.records.get('products/hellerup').brandId,'b');
- assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Moved product');
+ assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'Moved product');
  assert.match(await page.getByRole('combobox',{name:'Brand',exact:true}).innerText(),/CPH QA/);
  assert.equal(await page.getByLabel('QA CPH',{exact:true}).isChecked(),true);
  assert.equal(await page.locator('input[name="price"]').inputValue(),'50');assert.equal(await page.locator('input[name="priceDelivery"]').inputValue(),'60');
  assert.equal(await page.locator('input[type="file"]').evaluate(el=>el.files[0].name),'replacement.jpg');
  f.records.delete('comboMenus/meal');
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  const saved=f.records.get('products/hellerup');assert.equal(saved.brandId,'c');assert.equal(saved.productName,'Moved product');assert.match(decodeURIComponent(saved.imageUrl),/brands\/c\/products\/hellerup\//);
  assert.equal(f.writes.length,1);assert.equal(f.objects.size,1);
 });
 
 for(const width of [390,1280])test(`create without choosing an image while storage is denied (${width})`,async t=>{
  const page=await setup(t);await page.setViewportSize({width,height:900});f.failure.upload=Object.assign(Error('Access denied'),{code:403});
- await page.getByText('Product Image (optional)',{exact:true}).waitFor();assert.equal(await page.locator('input[type="file"]').getAttribute('required'),null);
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByText('Produktbillede (valgfrit)',{exact:true}).waitFor();assert.equal(await page.locator('input[type="file"]').getAttribute('required'),null);
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.ok(lastId);assert.equal(f.storageCalls.length,0);const saved=f.records.get('products/'+lastId);assert.equal(Object.hasOwn(saved,'imageUrl'),false);assert.equal(saved.price,20);assert.equal(saved.priceDelivery,20);assert.deepEqual(saved.locationIds,['l']);
- await page.goto(origin+'/superadmin/products/edit/'+lastId);await page.reload();assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Kildevand 0,5 l');assert.equal(await page.getByAltText('Image Preview').count(),0);
+ await page.goto(origin+'/superadmin/products/edit/'+lastId);await page.reload();assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'Kildevand 0,5 l');assert.equal(await page.getByAltText('Forhåndsvisning af billede').count(),0);
 });
 test('explicit create without image recovers from 403, preserves associations and allows a later image',async t=>{
  const page=await setup(t);await page.getByLabel('QA Extras',{exact:true}).check();await page.getByLabel('QA Milk',{exact:true}).check();
  await page.locator('input[type="file"]').setInputFiles({name:'water.jpg',mimeType:'image/jpeg',buffer:await image()});
- f.failure.upload=Object.assign(Error('Access denied'),{code:403});await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'storage access was denied (403)'}).waitFor();
- assert.equal(f.writes.length,0);await page.getByRole('button',{name:'Create without image',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ f.failure.upload=Object.assign(Error('Access denied'),{code:403});await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.getByRole('alert').filter({hasText:'storage access was denied (403)'}).waitFor();
+ assert.equal(f.writes.length,0);await page.getByRole('button',{name:'Opret uden billede',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.storageCalls.length,1);assert.equal(f.writes.length,1);const id=lastId,saved=f.records.get('products/'+id);assert.equal(saved.imageUrl,undefined);assert.deepEqual(saved.toppingGroupIds,['g']);assert.deepEqual(saved.allergenIds,['a']);assert.equal(saved.priceDelivery,20);
- await page.goto(origin+'/superadmin/products/edit/'+id);f.failure.upload=false;await page.locator('input[type="file"]').setInputFiles({name:'later.jpg',mimeType:'image/jpeg',buffer:await image()});await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
- assert.equal(lastId,id);assert.equal(f.objects.size,1);await page.goto(origin+'/superadmin/products/edit/'+id);await page.reload();await page.waitForFunction(()=>document.querySelector('img[alt="Image Preview"]')?.naturalWidth>0);
+ await page.goto(origin+'/superadmin/products/edit/'+id);f.failure.upload=false;await page.locator('input[type="file"]').setInputFiles({name:'later.jpg',mimeType:'image/jpeg',buffer:await image()});await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ assert.equal(lastId,id);assert.equal(f.objects.size,1);await page.goto(origin+'/superadmin/products/edit/'+id);await page.reload();await page.waitForFunction(()=>document.querySelector('img[alt="Forhåndsvisning af billede"]')?.naturalWidth>0);
 });
 test('discarding a failed replacement keeps existing image and saves the other edits',async t=>{
- const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');await page.getByLabel('Product Name',{exact:true}).fill('Updated without replacement');
+ const page=await setup(t);await page.goto(origin+'/superadmin/products/edit/hellerup');await page.getByLabel('Produktnavn',{exact:true}).fill('Updated without replacement');
  await page.locator('input[type="file"]').setInputFiles({name:'replacement.jpg',mimeType:'image/jpeg',buffer:await image()});f.failure.upload=Object.assign(Error('Access denied'),{code:403});
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.getByRole('alert').filter({hasText:'storage access was denied (403)'}).waitFor();
- await page.getByRole('button',{name:'Save without replacing image',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.getByRole('alert').filter({hasText:'storage access was denied (403)'}).waitFor();
+ await page.getByRole('button',{name:'Gem uden at skifte billede',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(f.storageCalls.length,1);assert.equal(f.records.get('products/hellerup').imageUrl,'https://existing.example/keep.jpg');assert.equal(f.records.get('products/hellerup').productName,'Updated without replacement');
 });
 test('remove selected file clears rejected file and preview without losing product details',async t=>{
  const page=await setup(t);await page.locator('input[type="file"]').setInputFiles({name:'large.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(5*1024*1024+1)});
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.getByRole('alert').filter({hasText:'at most 5 MB'}).waitFor();
- await page.getByRole('button',{name:'Remove selected file',exact:true}).click();assert.equal(await page.locator('input[type="file"]').evaluate(el=>el.files.length),0);assert.equal(await page.getByRole('alert').count(),0);assert.equal(await page.getByAltText('Image Preview').count(),0);assert.equal(await page.getByLabel('Product Name',{exact:true}).inputValue(),'Kildevand 0,5 l');
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');assert.equal(f.storageCalls.length,0);
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.getByRole('alert').filter({hasText:'at most 5 MB'}).waitFor();
+ await page.getByRole('button',{name:'Fjern valgt fil',exact:true}).click();assert.equal(await page.locator('input[type="file"]').evaluate(el=>el.files.length),0);assert.equal(await page.getByRole('alert').count(),0);assert.equal(await page.getByAltText('Forhåndsvisning af billede').count(),0);assert.equal(await page.getByLabel('Produktnavn',{exact:true}).inputValue(),'Kildevand 0,5 l');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');assert.equal(f.storageCalls.length,0);
 });
 
 test('client validation shows field errors at the fields without calling the server',async t=>{
  const page=await setup(t);let saves=0;page.on('request',request=>{if(request.url().endsWith('/save'))saves++;});
- await page.getByLabel('Product Name',{exact:true}).fill('K');
- await page.getByRole('button',{name:'Create Product',exact:true}).click();
+ await page.getByLabel('Produktnavn',{exact:true}).fill('K');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();
  await page.getByRole('alert').filter({hasText:'Ret de markerede felter'}).waitFor();
- const nameItem=page.getByLabel('Product Name',{exact:true}).locator('xpath=ancestor::div[contains(@class,"space-y-2")][1]');
- await nameItem.getByText('Product name must be at least 2 characters.',{exact:true}).waitFor();
- assert.equal(await page.getByLabel('Product Name',{exact:true}).getAttribute('aria-invalid'),'true');
+ const nameItem=page.getByLabel('Produktnavn',{exact:true}).locator('xpath=ancestor::div[contains(@class,"space-y-2")][1]');
+ await nameItem.getByText('Produktnavnet skal være mindst 2 tegn.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Produktnavn',{exact:true}).getAttribute('aria-invalid'),'true');
  assert.equal(saves,0);assert.equal(f.writes.length,0);
- await page.getByLabel('Product Name',{exact:true}).fill('Kildevand 0,5 l');
- await page.getByText('Product name must be at least 2 characters.',{exact:true}).waitFor({state:'detached'});
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByLabel('Produktnavn',{exact:true}).fill('Kildevand 0,5 l');
+ await page.getByText('Produktnavnet skal være mindst 2 tegn.',{exact:true}).waitFor({state:'detached'});
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.equal(saves,1);assert.equal(f.records.get('products/'+lastId).productName,'Kildevand 0,5 l');
 });
 test('featured, new and popular stay exclusive in the form',async t=>{
  const page=await setup(t);
- await page.getByRole('switch',{name:'Featured'}).click();await page.getByRole('switch',{name:'New Product'}).click();
- assert.equal(await page.getByRole('switch',{name:'Featured'}).getAttribute('aria-checked'),'false');
- await page.getByRole('button',{name:'Create Product',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('switch',{name:'Fremhævet'}).click();await page.getByRole('switch',{name:'Nyhed'}).click();
+ assert.equal(await page.getByRole('switch',{name:'Fremhævet'}).getAttribute('aria-checked'),'false');
+ await page.getByRole('button',{name:'Opret produkt',exact:true}).click();await page.waitForURL('**/superadmin/products');
  const saved=f.records.get('products/'+lastId);assert.equal(saved.isNew,true);assert.equal(saved.isFeatured,false);assert.equal(saved.isPopular,false);
 });
 test('a deleted allergen is dropped with a note so the product can be saved',async t=>{
@@ -283,6 +283,6 @@ test('a deleted allergen is dropped with a note so the product can be saved',asy
  await page.goto(origin+'/superadmin/products/edit/hellerup');
  await page.getByRole('status').filter({hasText:'1 allergen(er) findes ikke længere'}).waitFor();
  assert.equal(await page.getByLabel('QA Milk',{exact:true}).isChecked(),true);
- await page.getByRole('button',{name:'Save Changes',exact:true}).click();await page.waitForURL('**/superadmin/products');
+ await page.getByRole('button',{name:'Gem ændringer',exact:true}).click();await page.waitForURL('**/superadmin/products');
  assert.deepEqual(f.records.get('products/hellerup').allergenIds,['a']);
 });

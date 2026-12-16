@@ -34,8 +34,8 @@ import { checkoutCustomerIdentityMessage, checkoutFailureCode } from '@/lib/chec
 import { customerHasEmail, customerHasPhone, mergeCustomerIdentity } from '@/lib/customer-identity';
 import { normalizePhone } from '@/lib/integrations/esmeralda-customer-contract';
 import { omitUndefinedFields } from '@/lib/firestore-optional-fields';
-import { newsletterEligible, newsletterAllowsStacking, cartLineEligible, assignedCustomerMatches, restaurantClock, discountMinimumError } from '@/lib/promotion-rules';
-import { reserveDiscount, releaseDiscount } from '@/lib/discount-reservations';
+import { newsletterEligible, newsletterAllowsStacking, cartLineEligible, assignedCustomerMatches, discountMinimumError } from '@/lib/promotion-rules';
+import { reserveDiscount, releaseDiscount, discountReservationMessage } from '@/lib/discount-reservations';
 import { reconcileStaleDiscountHolds } from '@/lib/server/stale-discount-holds';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { headers, cookies } from 'next/headers';
@@ -45,8 +45,10 @@ import Stripe from 'stripe';
 import { db } from '@/lib/server/firestore-compat';
 import { collection, doc, setDoc, getDoc, runTransaction, updateDoc, where, getDocs, documentId, query, limit, serverTimestamp } from '@/lib/server/firestore-compat';
 import type { CartItem, Discount, OrderDetail, Brand, Location, CustomerInfo, Customer, StandardDiscount, Upsell, PaymentDetails, MinimalCartItem, Product, Category, ComboMenu, Topping, ComboSelection, LoyaltySettings, AnonymousCookieConsent } from '@/types';
+import { checkoutDiscount, type CheckoutDiscount } from '@/lib/discount-record';
 import { getDiscountByCode, getDiscountById } from '@/lib/server/checkout-discounts';
-import { bestAutomaticDiscount, isQuantityMethod, type OfferLine } from '@/lib/automatic-discounts';
+import { bestAutomaticDiscount, freeDeliveryDiscounts, isQuantityMethod, type OfferLine } from '@/lib/automatic-discounts';
+import { scheduledNow } from '@/lib/promotion-schedule';
 import { getActiveStandardDiscounts } from '@/app/superadmin/standard-discounts/actions';
 import {withDeliveryRequest} from '@/lib/delivery/quotes/request-context';
 import {loadQuoteRestaurant} from '@/lib/delivery/quotes/restaurant-cache';
@@ -366,8 +368,8 @@ function validateDiscountEligibility(discount: Discount, context: DiscountEligib
 
     if (discount.brandId !== context.brandId) return 'Rabatten tilhører et andet brand.';
     if (!discount.isActive) return 'Rabatten er ikke længere aktiv.';
-    if (!discount.locationIds.includes(context.locationId)) return 'Rabatten gælder ikke for denne restaurant.';
-    if (!discount.orderTypes.includes(context.deliveryType)) return 'Rabatten gælder ikke for denne ordretype.';
+    if (!Array.isArray(discount.locationIds) || !discount.locationIds.includes(context.locationId)) return 'Rabatten gælder ikke for denne restaurant.';
+    if (!Array.isArray(discount.orderTypes) || !discount.orderTypes.includes(context.deliveryType)) return 'Rabatten gælder ikke for denne ordretype.';
     if (discount.usageLimit > 0 && discount.usedCount >= discount.usageLimit) return 'Rabatten har nået sin anvendelsesgrænse.';
     const minimumError = discountMinimumError(discount.minOrderValue, context.subtotal,
         applicationType === 'code' ? context.chargedSubtotal : undefined);
@@ -378,12 +380,10 @@ function validateDiscountEligibility(discount: Discount, context: DiscountEligib
     if (startDate && startDate > now) return 'Rabatten er endnu ikke aktiv.';
     if (endDate && endDate < now) return 'Rabatten er udløbet.';
 
-    const currentDay = restaurantClock(now).day;
-    if ((discount.activeDays || []).length > 0 && !discount.activeDays.includes(currentDay)) return 'Rabatten gælder ikke i dag.';
-    if ((discount.activeTimeSlots || []).length > 0) {
-        const currentTime = restaurantClock(now).time;
-        if (!discount.activeTimeSlots.some(slot => currentTime >= slot.start && currentTime <= slot.end)) return 'Rabatten gælder ikke på dette tidspunkt.';
-    }
+    // Weekdays and time slots, also over midnight, follow the shared schedule rule.
+    const activeTimeSlots = Array.isArray(discount.activeTimeSlots) ? discount.activeTimeSlots : [];
+    if (!scheduledNow({ activeDays: Array.isArray(discount.activeDays) ? discount.activeDays : [], activeTimeSlots }, now))
+        return activeTimeSlots.length ? 'Rabatten gælder ikke på dette tidspunkt.' : 'Rabatten gælder ikke i dag.';
 
     if (!assignedCustomerMatches(discount.assignedToCustomerId, context.customerId)) return 'Rabatten er knyttet til en anden kunde.';
     if (discount.firstTimeCustomerOnly && (context.customer?.totalOrders || 0) > 0) return 'Rabatten gælder kun nye kunder.';
@@ -635,7 +635,7 @@ async function resolveAuthoritativeCheckoutPricing(input: {
     let selectedDiscountAmount = 0;
     if (appliedDiscountId) {
       selectedDiscount = await getDiscountById(appliedDiscountId);
-      if (!selectedDiscount) throw new Error('The selected discount no longer exists.');
+      if (!selectedDiscount) throw new Error('Rabatkoden findes ikke længere. Fjern den, og prøv igen.');
       if (customerInfo.subscribeToClub) {
         clubPreflight = await validateClubCheckoutSignup({...clubSignupInput(),discountId:selectedDiscount.applicationType === 'club_signup' ? selectedDiscount.id : undefined});
         if (!clubPreflight.eligible) throw new Error('Club-tilmeldingen eller kampagnen er ændret. Genindlæs siden.');
@@ -646,7 +646,7 @@ async function resolveAuthoritativeCheckoutPricing(input: {
       // Use validated charged merchandise, including options/combos, only when
       // the persisted newsletter campaign explicitly enables item stacking.
       const prizeIndex=selectedDiscount.gameProductId?resolvedLines.findIndex((line,index)=>line.catalog?.id===selectedDiscount!.gameProductId&&eligibleLines[index]>0):-1;
-      if(selectedDiscount.gameProductId&&prizeIndex<0)throw new Error('Add the prize product to your basket before using this code.');
+      if(selectedDiscount.gameProductId&&prizeIndex<0)throw new Error('Læg præmieproduktet i kurven, før du bruger koden.');
       const selectedSubtotal=prizeIndex>=0?money(Math.min(resolvedLines[prizeIndex].price,eligibleLines[prizeIndex])):newsletterAllowsStacking(selectedDiscount) ? chargedItemsSubtotal : eligibleSubtotal;
       const eligibilityError = validateDiscountEligibility(selectedDiscount, {
         brandId,
@@ -677,9 +677,9 @@ async function resolveAuthoritativeCheckoutPricing(input: {
       : automaticCartDiscount?.name;
     const appliedDiscountIdForOrder = manualDiscountWins ? selectedDiscount?.id || null : null;
 
-    const hasFreeDelivery = deliveryType === 'delivery' && activeStandardDiscounts.some(discount =>
-      discount.discountType === 'free_delivery' && chargedItemsSubtotal >= (discount.minOrderValue || 0)
-    );
+    // PO decision 2 (#972): the basket, normal and managed delivery share this base.
+    const freeDeliveryCampaigns = freeDeliveryDiscounts(activeStandardDiscounts, chargedItemsSubtotal);
+    const hasFreeDelivery = deliveryType === 'delivery' && freeDeliveryCampaigns.length > 0;
     const effectiveDeliveryFee = deliveryType === 'delivery' && !hasFreeDelivery
       ? money(Math.max(0, toNumber(location.deliveryFee)))
       : 0;
@@ -711,7 +711,7 @@ async function resolveAuthoritativeCheckoutPricing(input: {
   });
   return {cartItems,cartOptions:validated.options,discountCard,discountCardInput,clubSignupInput,selectedDiscount,verifiedUpsellIds,upsellMeasurement,resolvedCustomer,
     appliedDiscountIdForOrder,cartDiscountTotal,serverPaymentDetails,totalAmount,subtotalAfterDiscount,
-    freeDeliveryCampaignIds:activeStandardDiscounts.filter(d=>d.discountType==='free_delivery'&&subtotalAfterDiscount>=(d.minOrderValue||0)).map(d=>d.id).sort()};
+    freeDeliveryCampaignIds:freeDeliveryCampaigns.map(d=>d.id).sort()};
 }
 
 export async function requestManagedDeliveryQuoteAction(input:Parameters<typeof executeManagedDeliveryQuote>[0]):Promise<(import('@/lib/delivery/quotes/customer-boundary').CustomerQuoteDto|import('@/lib/delivery/quotes/customer-boundary').CustomerQuoteFailure)&{timings:QuoteTimings}> {
@@ -801,6 +801,8 @@ export async function createStripeCheckoutSessionAction(
     const [brand, location] = await tenantRead;
     mark('tenant');
     if (!brand || !location || location.brandId !== brand.id) throw new Error("Brand or location not found in the requested tenant scope");
+    // The webshop hides a suspended brand; a tab opened before the suspension must not order either.
+    if (brand.status === 'suspended') throw new Error('Restauranten tager ikke imod bestillinger lige nu.');
     const paymentMethod = customerInfo.paymentMethod || 'online';
     assertCheckoutPaymentMethod(location, deliveryType, paymentMethod);
     let stripe: Stripe | undefined;
@@ -1183,7 +1185,8 @@ export async function createStripeCheckoutSessionAction(
       : stage === 'configuration' ? `Restaurantens betalingsaftale er deaktiveret, mangler nøgler eller er utilgængelig. Kontakt restauranten. Fejlkode: ${diagnosticCode}.`
       : stage === 'newsletter_consent' ? 'Tilmeldingen kunne ikke gemmes. Prøv igen, eller fjern afkrydsningen for nyhedsbrev og fortsæt uden tilmelding.'
       : managedDeliveryAcceptance && stage === 'validation' ? 'Leveringstilbuddet eller kurven er ændret. Beregn levering igen, og kontrollér totalbeløbet.'
-      : ['validation', 'reservation'].includes(stage) && e instanceof Error
+      : stage === 'reservation' ? discountReservationMessage(e)
+      : stage === 'validation' && e instanceof Error
         ? e.message
         : stage === 'worldline_session' && e instanceof WorldlineRequestError && e.outcome === 'rejected'
           ? `Betalingsudbyderen afviste betalingsstarten. Kontakt restauranten. Fejlkode: ${diagnosticCode}.`
@@ -1202,9 +1205,8 @@ export async function validateDiscountAction(
     customerEmail?: string,
     cartProductIds?: string[],
     chargedSubtotal?: number
-): Promise<{ success: boolean; message: string; discount?: Discount; }> {
-    const codeUpper = code.toUpperCase();
-    const discount = await getDiscountByCode(codeUpper, brandId);
+): Promise<{ success: boolean; message: string; discount?: CheckoutDiscount; }> {
+    const discount = typeof code === 'string' ? await getDiscountByCode(code.trim().toUpperCase(), brandId) : null;
 
     if (!discount) {
         return { success: false, message: 'Ugyldig rabatkode.' };
@@ -1247,7 +1249,7 @@ export async function validateDiscountAction(
     });
     if (eligibilityError) return { success: false, message: eligibilityError };
     
-    return { success: true, message: 'Rabatten er tilføjet!', discount };
+    return { success: true, message: 'Rabatten er tilføjet!', discount: checkoutDiscount(discount) };
 }
 
 // New helper functions for confirmation page

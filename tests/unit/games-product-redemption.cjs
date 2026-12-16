@@ -33,6 +33,6 @@ test('game item code cannot discount an unrelated basket',async()=>{
   const result=await checkout({kind:'code',items:checkoutItems(items),
     seed:[product('q',80),['discounts/d',discount]]});
   assert.equal(result.result.success,false);
-  assert.match(result.result.error,/prize product/i);
+  assert.equal(result.result.error,'Læg præmieproduktet i kurven, før du bruger koden.');
   assert.equal(result.events.includes('stripe'),false);
 });

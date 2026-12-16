@@ -4,6 +4,7 @@ import type { RestoreCatalog } from './cart-restore';
 import { restoreCartItems } from './cart-restore';
 import { resolveComboProductModifiers } from './combo-modifiers';
 import { resolveToppingOptions, type EffectiveTopping, type OptionScope } from './topping-options';
+import { optionGroupInScope } from '@/lib/catalog/read-model';
 
 /** A chosen option label and whether it is the catalog's free, unchanged default. */
 export type CheckoutOption = { label: string; includedDefault: boolean };
@@ -19,7 +20,7 @@ function includedDefault(option: EffectiveTopping | undefined, quantity: number)
   return !!option && option.kind !== 'removal' && option.isDefault === true && quantity === option.defaultQuantity && option.price === 0;
 }
 function describeOptions(product: Product, toppings: CartItemTopping[], catalog: RestoreCatalog, scope: OptionScope): CheckoutOption[] {
-  const groups = catalog.groups.filter(g => product.toppingGroupIds?.includes(g.id) && g.locationIds.includes(scope.locationId));
+  const groups = catalog.groups.filter(g => optionGroupInScope(g, product, scope.locationId));
   const options = resolveToppingOptions(product, groups, catalog.toppings, catalog.products, scope);
   return toppings.map(topping => {
     const matches = options.filter(option => option.id === topping.id);

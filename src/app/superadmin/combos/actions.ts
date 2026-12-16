@@ -8,68 +8,13 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getScopedDocument, listScopedDocuments, mutateScopedDocument } from '@/lib/access/scoped-data';
 import { Timestamp } from 'firebase-admin/firestore';
-import type { ComboMenu, Product, Category, ProductForMenu } from '@/types';
-import { z } from 'zod';
-import { comboProductAdjustmentsSchema, validComboAdjustmentKeys } from '@/lib/combo-pricing-schema';
+import type { ComboMenu } from '@/types';
+import type { z } from 'zod';
+import { comboMenuSchema } from '@/lib/combo-schema';
 import { redirect } from 'next/navigation';
-import { getProductsByIds } from '../products/actions';
-import { optionalComboImageUrl } from '@/lib/optional-image-url';
 import { omitUndefinedFields } from '@/lib/firestore-optional-fields';
+import { getComboBrandReferences } from '@/lib/superadmin/product-brand-references';
 import { promotionDate } from '@/lib/promotion-date';
-
-const productGroupSchema = z.object({
-  id: z.string(),
-  productPriceAdjustments: comboProductAdjustmentsSchema,
-  groupName: z.string().min(1, "Group name is required."),
-  productIds: z.array(z.string()).min(1, "Each group must have at least one product."),
-  minSelection: z.coerce.number().min(0, "Min selection must be 0 or more."),
-  maxSelection: z.coerce.number().min(0, "Max selection must be 0 or more."),
-}).refine(validComboAdjustmentKeys, {message: 'Supplements must refer to selected products.', path: ['productPriceAdjustments']}).refine(data => data.maxSelection === 0 || data.maxSelection >= data.minSelection, {
-    message: "Max selection must be 0 (for unlimited) or greater than or equal to min selection.",
-    path: ["maxSelection"],
-});
-
-const activeTimeSlotSchema = z.object({
-  start: z.string(),
-  end: z.string(),
-});
-
-const comboMenuSchema = z.object({
-    id: z.string().optional(),
-    brandId: z.string().min(1, 'A brand must be selected.'),
-    locationIds: z.array(z.string()).min(1, 'At least one location must be selected.'),
-    comboName: z.string().min(2, 'Combo name must be at least 2 characters.'),
-    description: z.string().optional(),
-    imageUrl: optionalComboImageUrl,
-    pickupPrice: z.coerce.number().min(0, "Price must be a non-negative number.").optional(),
-    deliveryPrice: z.coerce.number().min(0, "Price must be a non-negative number.").optional(),
-    isActive: z.boolean().default(true),
-    startDate: z.date().optional(),
-    endDate: z.date().optional(),
-    activeDays: z.array(z.string()).optional().default([]),
-    activeTimeSlots: z.array(activeTimeSlotSchema).optional().default([]),
-    orderTypes: z.array(z.enum(['pickup', 'delivery'])).min(1, 'At least one order type must be selected.'),
-    tags: z.array(z.enum(['Popular', 'Recommended', 'Campaign'])).optional().default([]),
-    isTestData: z.boolean().optional(),
-    storefrontVersions: z.array(z.enum(['v1', 'v2'])).min(1).optional(),
-    dineInOnly: z.boolean().optional(),
-    upgradeProductIds: z.array(z.string()).max(30).default([]),
-    productGroups: z.array(productGroupSchema).min(1, 'At least one product group must be configured.'),
-}).refine(data => data.pickupPrice !== undefined || data.deliveryPrice !== undefined, {
-    message: "At least one price (Pickup or Delivery) must be provided.",
-    path: ["pickupPrice"],
-}).refine(data => {
-    return !(data.orderTypes.includes('pickup') && (data.pickupPrice === undefined || data.pickupPrice === null));
-}, {
-    message: "Pickup price must be set if pickup is an available order type.",
-    path: ["pickupPrice"],
-}).refine(data => {
-    return !(data.orderTypes.includes('delivery') && (data.deliveryPrice === undefined || data.deliveryPrice === null));
-}, {
-    message: "Delivery price must be set if delivery is an available order type.",
-    path: ["deliveryPrice"],
-});
-
 
 export type FormState = {
   message: string;
@@ -141,7 +86,7 @@ export async function createOrUpdateCombo(
     if (!validatedFields.success) {
       console.error('Validation errors:', validatedFields.error.flatten());
       return {
-        message: 'Validation failed. Check your inputs.',
+        message: 'Menuen kunne ikke gemmes. Kontrollér felterne.',
         error: true,
         errors: validatedFields.error.issues,
       };
@@ -150,47 +95,10 @@ export async function createOrUpdateCombo(
     const comboData = validatedFields.data;
 
     const allProductIds = comboData.productGroups.flatMap(g => g.productIds);
-    if (comboData.upgradeProductIds.some(id => !allProductIds.includes(id))) return {message:'Every upgrade product must also be an option in this combo.',error:true};
-    if (allProductIds.length === 0) {
-      return { message: "Combo must contain at least one product.", error: true };
-    }
+    if (comboData.upgradeProductIds.some(id => !allProductIds.includes(id))) return {message:'Alle opgraderingsprodukter skal også være valgmuligheder i menuen.',error:true};
+    if (new Set(allProductIds).size > 30) return { message: 'En menu kan højst have 30 forskellige produkter.', error: true };
 
-    if (allProductIds.length > 30) {
-        return { message: "Cannot fetch more than 30 products for a combo.", error: true };
-    }
-
-    const products = await getProductsByIds(allProductIds, comboData.brandId);
-
-    if(allProductIds.some(id => !products.some(p => p.id === id && p.brandId === comboData.brandId))) {
-      return { message: "Error: All selected products must belong to the selected brand.", error: true };
-    }
-
-    const calculateNormalPriceForType = (priceType: 'pickup' | 'delivery'): number => {
-      return comboData.productGroups.reduce((total, group) => {
-          const highestPricedProductInGroup = group.productIds.reduce((maxPrice, productId) => {
-              const product = products.find(p => p.id === productId);
-              if (!product) return maxPrice;
-              const price = priceType === 'delivery' ? (product.priceDelivery ?? product.price) : product.price;
-              return Math.max(maxPrice, price);
-          }, 0);
-          return total + (highestPricedProductInGroup * group.minSelection); // Using minSelection for this calculation
-      }, 0);
-    }
-
-    const calculatedNormalPricePickup = calculateNormalPriceForType('pickup');
-    const calculatedNormalPriceDelivery = calculateNormalPriceForType('delivery');
-
-    const priceDifferencePickup = typeof comboData.pickupPrice === 'number' ? calculatedNormalPricePickup - comboData.pickupPrice : undefined;
-    const priceDifferenceDelivery = typeof comboData.deliveryPrice === 'number' ? calculatedNormalPriceDelivery - comboData.deliveryPrice : undefined;
-
-      const dataToSave = {
-        ...comboData,
-        calculatedNormalPricePickup,
-        calculatedNormalPriceDelivery,
-        priceDifferencePickup,
-        priceDifferenceDelivery,
-        updatedAt: Timestamp.now(),
-      } as any;
+    const dataToSave = { ...comboData, updatedAt: Timestamp.now() } as any;
 
     if (comboData.startDate) dataToSave.startDate = Timestamp.fromDate(comboData.startDate);
     if (comboData.endDate) dataToSave.endDate = Timestamp.fromDate(comboData.endDate);
@@ -218,7 +126,12 @@ export async function createOrUpdateCombo(
         // combo must name products that its locations sell, so an admin can always switch it off.
         if(dataToSave.isActive===true&&sold.length&&liveLocations.some(locationId=>!sold.includes(locationId)))throw new Error(`Produktet "${data?.productName??productId}" sælges ikke på alle combo-menuens lokationer. Tilføj lokationerne på produktet, eller fjern det fra menuen.`);
       }
-      return {...before,...omitUndefinedFields(dataToSave)};
+      const saved: Record<string, unknown> = {...before,...omitUndefinedFields(dataToSave)};
+      // An emptied date or price is removed (like upsells), not kept from the previous version.
+      for (const key of ['startDate', 'endDate', 'pickupPrice', 'deliveryPrice']) if (formData.get(key) === '') delete saved[key];
+      // Fields no longer stored (they went stale when product prices changed and nothing read them).
+      for (const key of ['calculatedNormalPricePickup', 'calculatedNormalPriceDelivery', 'priceDifferencePickup', 'priceDifferenceDelivery']) delete saved[key];
+      return saved;
     }, true);
 
   } catch (e) {
@@ -234,7 +147,11 @@ export async function createOrUpdateCombo(
 
 export async function deleteCombo(comboId: string) {
     try {
-        await mutateScopedDocument('comboMenus',comboId,'orderfly.catalog:delete','locations',()=>null);
+        await mutateScopedDocument('comboMenus',comboId,'orderfly.catalog:delete','locations',async(before,tx)=>{
+          const references = await getComboBrandReferences(getAdminDb(), before!.brandId, comboId, tx);
+          if (references.length) throw new Error(`Menuen bruges af: ${references.join('; ')}. Fjern den derfra før sletning (inaktive er medregnet).`);
+          return null;
+        });
         revalidatePath("/superadmin/combos");
     revalidateTag('storefront');
         return { message: "Combo deleted successfully.", error: false };

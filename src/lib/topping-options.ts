@@ -2,7 +2,7 @@ import type { Product, Topping, ToppingGroup, CartItemTopping } from '@/types';
 import { activeToppingGroupIds } from './topping-conditions';
 import { money } from './money';
 import { MAX_TOPPINGS_PER_ITEM } from './commerce-limits';
-import { isListableProduct, soldAtLocation } from '@/lib/catalog/read-model';
+import { isListableProduct, optionGroupInScope, assignedToLocation, soldAtLocation } from '@/lib/catalog/read-model';
 import { orderableOnline } from '@/lib/online-product';
 
 export type OptionProduct = Pick<Product, 'toppingGroupIds' | 'toppingGroupConditions' | 'toppingOverrides'> & Partial<Pick<Product, 'id' | 'brandId' | 'locationIds'>>;
@@ -18,7 +18,7 @@ export function resolveToppingOptions(product: OptionProduct, groups: ToppingGro
   const attached = new Set(product.toppingGroupIds || []);
   return toppings.flatMap(option => {
     const group = groups.find(g => g.id === option.groupId && attached.has(g.id));
-    if (!group || !option.isActive || (scope && (!group.locationIds?.includes(scope.locationId) || !option.locationIds?.includes(scope.locationId)))) return [];
+    if (!group || !option.isActive || (scope && (!optionGroupInScope(group, product, scope.locationId) || !assignedToLocation(option, scope.locationId)))) return [];
     if (group.kind !== undefined && group.kind !== 'addition' && group.kind !== 'removal') return [];
     const override = product.toppingOverrides && own(product.toppingOverrides, option.id) ? product.toppingOverrides[option.id] : undefined;
     if (override && (typeof override !== 'object' || Array.isArray(override))) return [];

@@ -2,7 +2,8 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode, useCallback, useEffect, useRef, useMemo } from 'react';
-import type { Product, CartItemTopping, Brand, Location, ComboMenu, ComboSelection, Discount, StandardDiscount, CartItem, ProductForMenu } from '@/types';
+import type { Product, CartItemTopping, Brand, Location, ComboMenu, ComboSelection, StandardDiscount, CartItem, ProductForMenu } from '@/types';
+import type { CheckoutDiscount } from '@/lib/discount-record';
 import { restoreCartAction } from '@/app/cart-actions';
 import { CART_STORAGE_KEY, cartChoices, cartSnapshotSchema, readCartSnapshot, requestedDelivery, type CartSnapshot, restorableSelectedTime } from '@/lib/cart-snapshot';
 import Cookies from 'js-cookie';
@@ -43,13 +44,13 @@ interface CartContextType {
   checkoutTotal: number;
   itemCount: number;
   subtotal: number;
-  appliedDiscount: Discount | null;
+  appliedDiscount: CheckoutDiscount | null;
   standardDiscounts: StandardDiscount[];
   itemDiscount: number;
   cartDiscount: { name: string, amount: number } | null;
   voucherDiscount: { name: string, amount: number } | null;
   freeDeliveryDiscountApplied: boolean;
-  applyDiscount: (discount: Discount) => void;
+  applyDiscount: (discount: CheckoutDiscount) => void;
   removeDiscount: () => void;
   finalDiscount: { name: string; amount: number } | null; // For payment submission
 }
@@ -66,7 +67,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [location, setLocation] = useState<Location | null>(null);
   const [deliveryType, setDeliveryTypeState] = useState<'delivery' | 'pickup' | null>(null);
   const [selectedTime, setSelectedTime] = useState('asap');
-  const [appliedDiscount, setAppliedDiscount] = useState<Discount | null>(null);
+  const [appliedDiscount, setAppliedDiscount] = useState<CheckoutDiscount | null>(null);
   const [standardDiscounts, setStandardDiscounts] = useState<StandardDiscount[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
   const [includeBagFee, setIncludeBagFee] = useState(true);
@@ -243,6 +244,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (cartReady) persist();
   }, [cartItems, includeBagFee, selectedTime, cartReady, persist]);
 
+  // An upsell price covers at most the units that trigger it (PO decision 2026-12-16): with an offer in
+  // the basket, every quantity change is repriced at once, so extra units show at the normal price.
+  const offerKey = cartItems.some(item => item.upsellId) ? JSON.stringify(cartItems.map(item => [item.cartItemId, item.quantity])) : '';
   // Reprice an open basket on focus and periodically without resetting checkout fields.
   // Discard replies if the user edits/switches restaurant while the read is in flight.
   useEffect(() => {
@@ -270,10 +274,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (!disposed) setCartNotice('Priserne kunne ikke opdateres. De kontrolleres igen før betaling.');
       } finally { busy = false; }
     };
+    if (offerKey) void refresh();
     window.addEventListener('focus', refresh);
     const interval = window.setInterval(refresh, 30000);
     return () => { disposed = true; window.removeEventListener('focus', refresh); window.clearInterval(interval); };
-  }, [cartReady, contextKey]);
+  }, [cartReady, contextKey, offerKey]);
 
   const saveCartForCheckout = useCallback((orderId: string) => {
     checkoutOrderId.current = orderId;
@@ -362,7 +367,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setIncludeBagFee(true);
   }, []);
 
-  const applyDiscount = useCallback((discount: Discount) => {
+  const applyDiscount = useCallback((discount: CheckoutDiscount) => {
     setAppliedDiscount(discount);
   }, []);
 

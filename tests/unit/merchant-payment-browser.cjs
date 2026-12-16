@@ -94,7 +94,7 @@ before(async () => {
     '@/context/cart-context': cart, '@/app/checkout/actions': checkoutActions, '@/app/club-session-actions': fixture('club-session', 'export const getClubSessionProfileAction=async()=>window.fixtureClubSignedIn?{signedIn:true,firstName:"Ole",name:"Ole Hansen",email:window.fixtureClubEmail||"ole@example.test",phone:"+4512345678"}:{signedIn:false};export const getClubSessionStatusAction=async()=>({signedIn:!!window.fixtureClubSignedIn});'), '@/app/merchant/orders/actions': orderActions,
     '@/app/superadmin/sales/orders/actions': fixture('statuses', `import {call} from ${JSON.stringify(transport)};export const updateOrderStatus=(...args)=>call('status',args);`),
     [path.join(root, 'src/app/merchant/payments/actions')]: fixture('payment-settings-actions', `import {call} from ${JSON.stringify(transport)};export const savePaymentMethods=(...args)=>call('settings',args);`),
-    '@/app/superadmin/brands/actions': fixture('brands', 'export const getBrandBySlug=async()=>null;'),
+    '@/lib/data/brand-location': fixture('brands', 'export const getBrandBySlug=async()=>null;'),
     '@/hooks/use-toast': fixture('toast', 'export const useToast=()=>({toast:()=>{}});'),
     '@/app/superadmin/locations/client-actions': fixture('times', `export const calculateTimeSlots=()=>({asap_pickup:'Today - 18:20',asap_delivery:'Today - 18:40',pickup_times:['Today - 18:20'],delivery_times:['Today - 18:40']});`),
     [path.join(root, 'src/components/checkout/timeslot-dialog')]: fixture('time-dialog', 'export const TimeSlotDialog=()=>null;'),

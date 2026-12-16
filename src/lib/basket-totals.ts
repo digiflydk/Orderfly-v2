@@ -1,12 +1,13 @@
-import type { CartItem, Brand, Location, Discount, StandardDiscount } from '@/types';
-import { bestAutomaticDiscount } from './automatic-discounts';
+import type { CartItem, Brand, Location, StandardDiscount } from '@/types';
+import type { CheckoutDiscount } from './discount-record';
+import { bestAutomaticDiscount, freeDeliveryDiscounts } from './automatic-discounts';
 import { isLockedItem } from './cart-utils';
 import { newsletterAllowsStacking } from './promotion-rules';
 import { discountCardAmountOre } from './loyalty/discount-card/rules';
 import { money, sumMoney, lineMoney, percentageMoney } from './money';
 export function basketTotals({cartItems, appliedDiscount, standardDiscounts, deliveryType, location, brand, includeBagFee, discountCard}: {
   discountCard?: {name:string;percentage:number} | null;
-  cartItems: CartItem[]; appliedDiscount: Discount | null; standardDiscounts: StandardDiscount[];
+  cartItems: CartItem[]; appliedDiscount: CheckoutDiscount | null; standardDiscounts: StandardDiscount[];
   deliveryType: 'pickup' | 'delivery' | null; location: Location | null; brand: Brand | null; includeBagFee: boolean;
 }) {
     const currentItemCount = cartItems.reduce((count, item) => count + item.quantity, 0);
@@ -52,12 +53,7 @@ export function basketTotals({cartItems, appliedDiscount, standardDiscounts, del
     let isFreeDelivery = false;
     if (deliveryType === 'delivery' && location) {
       currentDeliveryFee = money(location.deliveryFee);
-      const freeDeliveryDiscount = standardDiscounts.find(d =>
-        d.discountType === 'free_delivery' && (currentSubtotal - currentItemDiscount) >= (d.minOrderValue || 0)
-      );
-      if (freeDeliveryDiscount) {
-        isFreeDelivery = true;
-      }
+      isFreeDelivery = freeDeliveryDiscounts(standardDiscounts, sumMoney([currentSubtotal, -currentItemDiscount])).length > 0;
     }
 
     const totalCartLevelDiscount = sumMoney([finalCartDiscount?.amount || 0, finalVoucherDiscount?.amount || 0]);

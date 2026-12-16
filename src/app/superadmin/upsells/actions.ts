@@ -12,7 +12,8 @@ import { savedPromotionTimestamp } from '@/lib/server/promotion-timestamp';
 import { verifiedOrderflyIdentity } from '@/lib/access/orderfly-session';
 import { getScopedDocument, listScopedDocuments, mutateScopedDocument } from '@/lib/access/scoped-data';
 import { listLocationCatalog } from '@/lib/access/location-catalog';
-import { restaurantClock } from '@/lib/promotion-rules';
+import { scheduledNow } from '@/lib/promotion-schedule';
+import { promotionDate } from '@/lib/promotion-date';
 import { upsellClientData } from '@/lib/upsell-serialization';
 import { revalidatePath } from 'next/cache';
 import { getAdminDb, admin } from '@/lib/firebase-admin';
@@ -20,16 +21,6 @@ import type { Upsell, Product, Category, CartItem, ProductForMenu, Brand, Locati
 import { z, type ZodIssue } from 'zod';
 import { redirect } from 'next/navigation';
 import { orderableOnline } from '@/lib/online-product';
-
-function toDate(value: unknown): Date | undefined {
-  if (!value) return undefined;
-  if (value instanceof Date) return value;
-  if (typeof value === 'object' && value !== null && 'toDate' in value && typeof (value as { toDate?: unknown }).toDate === 'function') {
-    return (value as { toDate: () => Date }).toDate();
-  }
-  const parsed = new Date(value as string | number);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
-}
 
 const activeTimeSlotSchema = z.object({
   start: z.string(),
@@ -48,7 +39,27 @@ const triggerConditionSchema = z.object({
   referenceId: z.string().min(1, 'A reference value is required.'),
   minQuantity: z.number().int().min(1).max(999).optional(),
   maxQuantity: z.number().int().min(1).max(999).optional(),
-}).refine(v => !v.maxQuantity || v.maxQuantity >= (v.minQuantity ?? 1), {message:'Maksimum skal være mindst minimum.',path:['maxQuantity']});
+}).refine(v => !v.maxQuantity || v.maxQuantity >= (v.minQuantity ?? 1), {message:'Maksimum skal være mindst minimum.',path:['maxQuantity']})
+  .refine(v => v.type !== 'cart_value_over' || (/^\d+(\.\d+)?$/.test(v.referenceId) && Number.isFinite(Number(v.referenceId))), {message:'Kurvens værdi skal være et beløb i kroner.',path:['referenceId']})
+  .refine(v => v.type !== 'product_tag_in_cart' || ['Popular', 'Recommended', 'Campaign'].includes(v.referenceId), {message:'Vælg et gyldigt mærke.',path:['referenceId']});
+
+/** Every product, category and combo menu the campaign names must be the brand's (a legacy category without brand is shared). */
+async function foreignUpsellReferences(db: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction, data: z.infer<typeof upsellSchema>): Promise<boolean> {
+  const triggers = (type: string) => data.triggerConditions.filter(t => t.type === type).map(t => t.referenceId);
+  const references: Record<string, string[]> = {
+    products: [...data.offerProductIds, ...data.excludeProductIds, ...triggers('product_in_cart')],
+    categories: [...data.offerCategoryIds, ...data.excludeCategoryIds, ...triggers('category_in_cart')],
+    comboMenus: [...data.excludeComboIds, ...triggers('combo_in_cart')],
+  };
+  for (const [collection, list] of Object.entries(references)) {
+    const ids = [...new Set(list)];
+    if (!ids.length) continue;
+    if (ids.some(value => !/^[^/]{1,160}$/.test(value))) return true;
+    const rows = await Promise.all(ids.map(value => tx.get(db.collection(collection).doc(value))));
+    if (rows.some(row => !row.exists || (row.data()?.brandId !== data.brandId && !(collection === 'categories' && row.data()?.brandId == null)))) return true;
+  }
+  return false;
+}
 
 const upsellSchema = z.object({
  afterUpsellId: z.string().max(160).optional().default(''),
@@ -198,19 +209,15 @@ export async function createOrUpdateUpsell(
     
     const dataToSave: Omit<
       Upsell,
-      'id' | 'createdAt' | 'updatedAt' | 'startDate' | 'endDate' | 'views' | 'conversions'
+      'id' | 'createdAt' | 'updatedAt' | 'startDate' | 'endDate' | 'conversions'
     > & {
       createdAt?: admin.firestore.Timestamp;
       updatedAt: admin.firestore.Timestamp;
       startDate?: admin.firestore.Timestamp;
       endDate?: admin.firestore.Timestamp;
-      views: number;
-      conversions: number;
     } = {
       ...normalised,
       updatedAt: admin.firestore.Timestamp.now(),
-      views: 0,
-      conversions: 0,
     };
     
     if (startDate) dataToSave.startDate = admin.firestore.Timestamp.fromDate(startDate);
@@ -226,7 +233,8 @@ export async function createOrUpdateUpsell(
     const upsellRef = id ? db.collection('upsells').doc(id) : db.collection('upsells').doc();
     
     const writeData = Object.fromEntries(Object.entries({ ...dataToSave, id: upsellRef.id }).filter(([, value]) => value !== undefined));
-    await mutateScopedDocument('upsells',upsellRef.id,id?'orderfly.catalog:edit':'orderfly.catalog:create','locations',before=>{
+    await mutateScopedDocument('upsells',upsellRef.id,id?'orderfly.catalog:edit':'orderfly.catalog:create','locations',async(before,tx)=>{
+      if (await foreignUpsellReferences(db, tx, validatedFields.data)) throw new Error('Upsellen henviser til produkter, kategorier eller menuer, der ikke findes i det valgte brand.');
       if (id && formData.get('sequenceSubmitted') !== '1') {
         for (const key of ['afterUpsellId','automaticBadges','badgeOverrides','controlPercent']) delete writeData[key];
       }
@@ -238,7 +246,8 @@ export async function createOrUpdateUpsell(
         if (day === '') writeData[key] = null;
         if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) writeData[key] = savedPromotionTimestamp(day, before?.[key], key === 'endDate');
       }
-      return {...before,...writeData,views:before?.views??0,conversions:before?.conversions??0};
+      const { views: _views, ...kept } = before ?? {};
+      return {...kept,...writeData,conversions:before?.conversions??0};
     }, true);
     
   } catch (e) {
@@ -309,7 +318,6 @@ export async function getActiveUpsellForCart({
   products: ProductForMenu[];
 } | null> {
   const now = new Date();
-  const currentDay = restaurantClock(now).day;
   const db = getAdminDb();
 
   // 1. Fetch all potentially active upsells for the brand and location
@@ -328,24 +336,9 @@ export async function getActiveUpsellForCart({
     } as Upsell;
   });
   
-  // 2. Filter by date, day, and time in code
-  const activeNowUpsells = allUpsells.sort(compareUpsells).filter(upsell => {
-
-      if (!(upsell.orderTypes || []).includes(deliveryType)) return false;
-      const startDate = toDate(upsell.startDate) ?? null;
-      const endDate = toDate(upsell.endDate) ?? null;
-      if (startDate && now < startDate) return false;
-      if (endDate && now > endDate) return false;
-
-      if ((upsell.activeDays || []).length > 0 && !upsell.activeDays.includes(currentDay)) return false;
-
-      if ((upsell.activeTimeSlots || []).length > 0) {
-          const currentTime = restaurantClock(now).time;
-          const inActiveTime = upsell.activeTimeSlots.some(slot => currentTime >= slot.start && currentTime <= slot.end);
-          if(!inActiveTime) return false;
-      }
-      return true;
-  });
+  // 2. Filter by order type and schedule (dates, weekdays, time slots) in code
+  const activeNowUpsells = allUpsells.sort(compareUpsells).filter(upsell =>
+    (upsell.orderTypes || []).includes(deliveryType) && scheduledNow(upsell, now));
   
   if (activeNowUpsells.length === 0) return null;
 
@@ -395,10 +388,10 @@ export async function getActiveUpsellForCart({
                   const serializableUpsell = {
                     ...upsell,
                     displayHeading: upsellHeading(upsell, products[0].id, context.items, context.catalog, context.standardPrices),
-                    startDate: toDate(upsell.startDate)?.toISOString(),
-                    endDate: toDate(upsell.endDate)?.toISOString(),
-                    createdAt: toDate(upsell.createdAt)?.toISOString(),
-                    updatedAt: toDate(upsell.updatedAt)?.toISOString(),
+                    startDate: promotionDate(upsell.startDate)?.toISOString(),
+                    endDate: promotionDate(upsell.endDate)?.toISOString(),
+                    createdAt: promotionDate(upsell.createdAt)?.toISOString(),
+                    updatedAt: promotionDate(upsell.updatedAt)?.toISOString(),
                   };
                   return { upsell: serializableUpsell as unknown as Upsell, products: products as ProductForMenu[] }; // Return the first valid upsell found
               }

@@ -14,7 +14,7 @@ test('website overview rejects missing website grants before touching database',
 test('location-scoped website viewer sees only owned permitted locations and cannot edit brand',async()=>{
  const rows=new Map([['brands/b',{name:'Own',slug:'own',status:'active',ownerEmail:'private'}],['locations/l',{brandId:'b',name:'Own location',slug:'one',isActive:true}],['locations/hidden',{brandId:'b',slug:'hidden',isActive:true}],['locations/foreign',{brandId:'other',slug:'foreign',isActive:true}]]);
  const f=fixture([{brandId:'b',locationIds:['l','foreign','missing']}],rows);
- const result=await f.api.getStorefrontOverview();assert.equal(result.length,1);assert.deepEqual(result[0].locations,[{id:'l',name:'Own location',active:true,href:'/own/one'}]);assert.equal(result[0].canEditBrand,false);assert.equal(result[0].ownerEmail,undefined);assert.deepEqual(f.seen,[['b',null,'orderfly.catalog:edit']]);
+ const result=await f.api.getStorefrontOverview();assert.equal(result.length,1);assert.deepEqual(result[0].locations,[{id:'l',name:'Own location',active:true,href:'/own/one'}]);assert.equal(result[0].canEditBrand,false);assert.equal(result[0].ownerEmail,undefined);assert.deepEqual(f.seen,[['b',null,'orderfly.website:edit']]);
 });
 test('website overview reports native status and missing slugs, without inventing active CMS domains',async()=>{
  const rows=new Map([['brands/b',{name:'Beta',slug:'//external.test',status:'suspended'}],['locations/l',{brandId:'b',name:'Restaurant',slug:'restaurant',isActive:false}]]);

@@ -7,12 +7,13 @@ import { isAdminReady } from '@/lib/runtime';
 import EmptyState from '@/components/ui/empty-state';
 
 async function ToppingsPageContent() {
+    const groupsRead = getToppingGroups();
     const [toppingGroups, toppings, locations, brands, usage] = await Promise.all([
-        getToppingGroups(),
+        groupsRead,
         getToppings(),
         getAllLocations(),
         getBrands(),
-        getToppingUsage(),
+        groupsRead.then(getToppingUsage),
     ]);
 
     return (

@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { getBrandAndLocation } from '@/lib/data/brand-location';
 import { getMenuForRender } from '@/lib/server/catalog';
+import { menuProduct } from '@/lib/server/menu-payload';
+import { orderableOnline } from '@/lib/online-product';
 import { getStorefrontLinks } from '@/lib/storefront-links';
 import { getStorefrontDiscounts } from '@/app/storefront-actions';
 import { M3PIZZA_MENU_PATH } from '@/lib/m3pizza-order-flow';
@@ -32,9 +34,10 @@ async function Content() {
       optionalCheckoutValue(() => getStorefrontDiscounts({brandId: brand.id, locationId: location.id, deliveryType: 'pickup'}), [], 3000),
       optionalCheckoutValue(() => getStorefrontDiscounts({brandId: brand.id, locationId: location.id, deliveryType: 'delivery'}), [], 3000),
     ]);
-    const products = Object.values(menu.productsByCategory).flat();
+    // Only dishes sold on their own online, in the public projection (no admin fields reach the browser).
+    const products = Object.values(menu.productsByCategory).flat().filter(orderableOnline).map(menuProduct);
     const discounts = [...new Map([...pickup, ...delivery].map(discount => [discount.id, discount])).values()];
-    return <LandingClient brand={brand} location={location} products={products as any} discounts={discounts} config={config} />;
+    return <LandingClient brand={brand} location={location} products={products} discounts={discounts} config={config} />;
   } catch { return <Fallback />; }
 }
 export default function BrandLanding() {

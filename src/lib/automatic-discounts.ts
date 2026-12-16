@@ -1,6 +1,11 @@
 import { ore, money, percentageMoney } from './money';
 import type { StandardDiscount } from '@/types';
 
+/** PO decision 2 (#972): free delivery is decided on the item subtotal before cart discounts, everywhere. */
+export function freeDeliveryDiscounts(discounts: StandardDiscount[], subtotalBeforeDiscount: number): StandardDiscount[] {
+  return discounts.filter(d => d.discountType === 'free_delivery' && subtotalBeforeDiscount >= (d.minOrderValue || 0));
+}
+
 export type OfferLine = { id: string; categoryId?: string; quantity: number; unitPrice: number };
 
 export function isQuantityMethod(method: string) {

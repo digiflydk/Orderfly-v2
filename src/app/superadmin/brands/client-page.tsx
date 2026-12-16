@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PlusCircle, MoreHorizontal, Edit, Trash2, Search, MapPin } from "lucide-react";
-import type { Brand } from '@/types';
+import type { BrandOverviewRow } from './actions';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,13 +30,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from '@/components/ui/input';
 
-type BrandWithDetails = Brand & { ownerName: string; planName: string };
-
 interface BrandsClientPageProps {
-    initialBrands: BrandWithDetails[];
+    initialBrands: BrandOverviewRow[];
+    /** Brand writes are platform administration (superuser only). */
+    canManage: boolean;
+    canCreate: boolean;
 }
 
-export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
+export function BrandsClientPage({ initialBrands, canManage, canCreate }: BrandsClientPageProps) {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -52,9 +53,9 @@ export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
   const handleDelete = async (brandId: string) => {
     const result = await deleteBrand(brandId);
     if(result.error) {
-        toast({ variant: 'destructive', title: 'Error', description: result.message });
+        toast({ variant: 'destructive', title: 'Fejl', description: result.message });
     } else {
-        toast({ title: 'Success!', description: result.message });
+        toast({ title: 'Slettet', description: result.message });
     }
   }
 
@@ -67,12 +68,12 @@ export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
             Create, view, and manage all brands on the platform from Firestore.
           </p>
         </div>
-        <Button asChild>
+        {canCreate && <Button asChild>
           <Link href="/superadmin/brands/new">
             <PlusCircle className="mr-2" />
             Add New Brand
           </Link>
-        </Button>
+        </Button>}
       </div>
 
       <div className="relative">
@@ -91,7 +92,7 @@ export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
             <TableHeader>
               <TableRow>
                 <TableHead>Brand Name</TableHead>
-                <TableHead>Owner</TableHead>
+                {canManage && <TableHead>Owner</TableHead>}
                 <TableHead>Location</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -101,7 +102,7 @@ export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
               {filteredBrands.map((brand) => (
                 <TableRow key={brand.id}>
                   <TableCell className="font-medium">{brand.name}</TableCell>
-                  <TableCell>{brand.ownerName}</TableCell>
+                  {canManage && <TableCell>{brand.ownerName}</TableCell>}
                   <TableCell>{brand.city}, {brand.country}</TableCell>
                   <TableCell>{brand.status}</TableCell>
                   <TableCell className="text-right">
@@ -113,18 +114,19 @@ export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
+                        {canManage && <DropdownMenuItem asChild>
                           <Link href={`/superadmin/brands/edit/${brand.id}`}>
                             <Edit className="mr-2 h-4 w-4" />
                             Edit Brand
                           </Link>
-                        </DropdownMenuItem>
+                        </DropdownMenuItem>}
                         <DropdownMenuItem asChild>
-                          <Link href={`/superadmin/locations/${brand.id}`}>
+                          <Link href={`/superadmin/locations?brand=${encodeURIComponent(brand.id)}`}>
                             <MapPin className="mr-2 h-4 w-4" />
                             Manage Locations
                           </Link>
                         </DropdownMenuItem>
+                        {canManage && <>
                         <DropdownMenuSeparator />
                         <AlertDialog>
                           <AlertDialogTrigger asChild>
@@ -135,18 +137,19 @@ export function BrandsClientPage({ initialBrands }: BrandsClientPageProps) {
                           </AlertDialogTrigger>
                           <AlertDialogContent>
                             <AlertDialogHeader>
-                              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                              <AlertDialogTitle>Slet brandet {brand.name}?</AlertDialogTitle>
                               <AlertDialogDescription>
-                                This action cannot be undone. This will permanently delete the brand
-                                and all its associated data from our servers.
+                                Kun brandet selv slettes. Det kan ikke slettes, så længe det har lokationer, produkter,
+                                ordrer eller andre poster. Vil du lukke brandet, så sæt dets status til suspenderet.
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleDelete(brand.id)}>Continue</AlertDialogAction>
+                              <AlertDialogCancel>Annullér</AlertDialogCancel>
+                              <AlertDialogAction onClick={() => handleDelete(brand.id)}>Slet brand</AlertDialogAction>
                             </AlertDialogFooter>
                           </AlertDialogContent>
                         </AlertDialog>
+                        </>}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

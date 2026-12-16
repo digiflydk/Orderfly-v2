@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { cartChoicesSchema } from '@/lib/cart-snapshot';
 import { restoreCartItems, type RestoreCatalog } from '@/lib/cart-restore';
+import { locationOpen } from '@/lib/catalog/read-model';
 import { getActiveStandardDiscounts } from '@/app/superadmin/standard-discounts/actions';
 
 const id = z.string().min(1).max(200).refine(value => !value.includes('/'));
@@ -11,7 +12,7 @@ const requestSchema = z.object({ brandId: id, locationId: id, deliveryType: z.en
 export async function restoreCartAction(raw: unknown) {
   const input = requestSchema.parse(raw), db = getAdminDb();
   const [brand, location] = await Promise.all([db.collection('brands').doc(input.brandId).get(), db.collection('locations').doc(input.locationId).get()]);
-  if (!brand.exists || !location.exists || location.data()?.brandId !== input.brandId) throw new Error('Restaurant context is invalid.');
+  if (!brand.exists || !location.exists || location.data()?.brandId !== input.brandId || !locationOpen(location.data())) throw new Error('Restaurant context is invalid.');
   if (!input.choices.length) return { items: [], removed: 0, discounts: await getActiveStandardDiscounts(input) };
   async function byIds(collection: string, ids: string[]) {
     const unique = [...new Set(ids)];

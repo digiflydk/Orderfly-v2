@@ -5,32 +5,33 @@ import { requirePlatformSuperuser } from '@/lib/access/orderfly-session';
 import { publicLocationRecord } from '@/lib/public-native-records';
 import { selectorCatalog } from '@/lib/access/native-catalog';
 import { calculateTimeSlots } from '@/lib/time-slots';
-import { locationSlugError } from '@/lib/brand-subdomain';
+import { locationSlugCandidates, locationSlugError, slugifyBrandName } from '@/lib/brand-subdomain';
+import { locationReferences, usedBy } from '@/lib/superadmin/delete-references';
 import { deliveryMethodLabelSchema } from '@/lib/delivery-method-labels';
 
 import { revalidatePath, revalidateTag } from 'next/cache';
-import { getAdminDb } from '@/lib/firebase-admin';
-import type { Location, Brand, TimeSlotResponse } from '@/types';
+import { getAdminDb, getAdminFieldValue } from '@/lib/firebase-admin';
+import type { Location, TimeSlotResponse } from '@/types';
 import { z } from 'zod';
 import { redirect } from 'next/navigation';
 import * as admin from 'firebase-admin';
 import { hasPermission } from '@/lib/auth/permissions';
+import { orderflySession } from '@/lib/access/orderfly-session';
 
 
+const clockTime = /^([01]\d|2[0-3]):[0-5]\d$/;
 const openingHoursSchema = z.object({
   isOpen: z.boolean().default(false),
   open: z.string(),
   close: z.string(),
-});
+}).refine(hours => !hours.isOpen || (clockTime.test(hours.open) && clockTime.test(hours.close)), { message: 'Åbningstider skal angives som TT:MM.' });
 
 const locationSchema = z.object({
   id: z.string().optional(),
   brandId: z.string().min(1, { message: 'Brand is required.' }),
   name: z.string().min(2, { message: 'Location name must be at least 2 characters.' }),
-  slug: z.string().min(2, { message: 'Slug is required.' }).superRefine((slug, ctx) => {
-    const error = locationSlugError(slug);
-    if (error) ctx.addIssue({ code: z.ZodIssueCode.custom, message: error });
-  }),
+  // Format and uniqueness are checked against the stored location below.
+  slug: z.string().trim().min(1, { message: 'Slug is required.' }),
   street: z.string().min(2, 'Street name is required.'),
   zipCode: z.string().min(2, 'PO Box / ZIP Code is required.'),
   city: z.string().min(2, 'City is required.'),
@@ -103,10 +104,8 @@ export async function createOrUpdateLocation(
     rawData.openingHours[day].isOpen = isChecked(`openingHours.${day}.isOpen`);
   });
 
-  // Manual slug generation if not provided
-  if (!rawData.slug && rawData.name) {
-    rawData.slug = (rawData.name as string).toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '');
-  }
+  // A location without an address gets one from its name, like the form does on creation.
+  if (!rawData.slug && rawData.name) rawData.slug = slugifyBrandName(String(rawData.name));
    
   const manualOverrideValue = formData.get('manual_override');
   if (manualOverrideValue === null || manualOverrideValue === '') {
@@ -140,14 +139,34 @@ export async function createOrUpdateLocation(
         delete finalData.manual_override;
     }
 
+    const { slug, brandId } = locationData;
+    const actorId = (await orderflySession()).actorId;
     const error = await db.runTransaction(async transaction => {
-      const brandDoc = await transaction.get(db.collection('brands').doc(locationData.brandId));
+      const brandDoc = await transaction.get(db.collection('brands').doc(brandId));
       if (!brandDoc.exists) return 'Det valgte brand findes ikke. Vælg et eksisterende brand.';
-      if (id) {
-        const locationDoc = await transaction.get(locationRef);
-        if (!locationDoc.exists) return 'Lokationen findes ikke længere. Genindlæs lokationsoversigten.';
+      const stored = id ? (await transaction.get(locationRef)).data() : undefined;
+      if (id && !stored) return 'Lokationen findes ikke længere. Genindlæs lokationsoversigten.';
+      // Catalog records, access and terminals point at the location's brand: it is set once,
+      // and only repaired when the stored brand is missing.
+      const storedBrandId = typeof stored?.brandId === 'string' && stored.brandId ? stored.brandId : null;
+      if (storedBrandId && storedBrandId !== brandId && (await transaction.get(db.collection('brands').doc(storedBrandId))).exists)
+        return 'Brandet på en lokation kan ikke ændres. Opret en ny lokation under det andet brand i stedet.';
+      // The slug is the public menu address: a change moves it, so it must be confirmed.
+      const previousSlug = typeof stored?.slug === 'string' && stored.slug ? stored.slug : null;
+      if (slug !== previousSlug) {
+        const slugError = locationSlugError(slug);
+        if (slugError) return slugError;
+        if (previousSlug && formData.get('confirmSlugChange') !== 'on')
+          return `Bekræft ændringen af adresse fra "${previousSlug}" til "${slug}". Den nuværende menuadresse holder op med at virke.`;
+      }
+      if (slug !== previousSlug || brandId !== storedBrandId) {
+        const sameSlug = await transaction.get(db.collection('locations').where('brandId', '==', brandId).where('slug', '==', slug).limit(2));
+        if (sameSlug.docs.some(doc => doc.id !== locationRef.id)) return `Adressen "${slug}" bruges allerede af en anden lokation under brandet. Vælg en anden.`;
       }
       transaction.set(locationRef, finalData, { merge: true });
+      if (previousSlug && slug !== previousSlug) transaction.create(db.collection('auditLogs').doc(), {
+        action: 'location_slug_changed', brandId, locationId: locationRef.id, oldSlug: previousSlug, newSlug: slug, actorId, createdAt: getAdminFieldValue().serverTimestamp(),
+      });
       return null;
     });
     if (error) return { message: error, error: true };
@@ -159,42 +178,40 @@ export async function createOrUpdateLocation(
   }
   
   revalidatePath(`/superadmin/locations`);
-    revalidateTag('storefront');
+  revalidateTag('storefront');
   redirect(`/superadmin/locations`);
 }
 
-export async function deleteLocation(locationId: string, brandId: string) {
-  await requirePlatformSuperuser();
-    try {
-        const db = getAdminDb();
-        await db.collection("locations").doc(locationId).delete();
-        revalidatePath(`/superadmin/locations`);
-    revalidateTag('storefront');
-        revalidatePath(`/superadmin/locations/${brandId}`);
-    revalidateTag('storefront');
-        return { message: "Location deleted successfully.", error: false };
-    } catch (e) {
-        console.error(e);
-        const errorMessage = e instanceof Error ? e.message : 'An unknown error occurred.';
-        return { message: `Failed to delete location: ${errorMessage}`, error: true };
-    }
+export async function deleteLocation(locationId: string): Promise<FormState> {
+  const { actorId } = await requirePlatformSuperuser();
+  try {
+    const db = getAdminDb();
+    const locationRef = db.collection('locations').doc(locationId);
+    const error = await db.runTransaction(async transaction => {
+      const stored = await transaction.get(locationRef);
+      if (!stored.exists) return 'Lokationen findes ikke længere. Genindlæs lokationsoversigten.';
+      const brandId = String(stored.data()?.brandId || '');
+      const labels = await usedBy(locationReferences(db, locationId, brandId), target => transaction.get(target as never));
+      if (labels.length) return `Lokationen kan ikke slettes, fordi den stadig bruges af: ${labels.join(', ')}. Deaktivér lokationen i stedet.`;
+      transaction.delete(locationRef);
+      transaction.create(db.collection('auditLogs').doc(), { action: 'location_deleted', brandId, locationId, actorId, createdAt: getAdminFieldValue().serverTimestamp() });
+      return null;
+    });
+    if (error) return { message: error, error: true };
+  } catch (e) {
+    console.error(e);
+    return { message: 'Lokationen kunne ikke slettes. Prøv igen.', error: true };
+  }
+  revalidatePath('/superadmin/locations');
+  revalidateTag('storefront');
+  return { message: 'Lokationen er slettet.', error: false };
 }
 
 export async function getActiveLocationBySlug(brandId: string, locationSlug: string): Promise<Location | null> {
-    const db = getAdminDb();
-    const q = db.collection('locations').where('brandId', '==', brandId).where('isActive', '==', true);
-    const querySnapshot = await q.get();
-    if (querySnapshot.empty) {
-        return null;
-    }
-    const lowerCaseSlug = locationSlug.toLowerCase();
-    const locationDoc = querySnapshot.docs.find(doc => doc.data().slug.toLowerCase() === lowerCaseSlug);
-
-    if (locationDoc) {
-        const data = locationDoc.data();
-        return publicLocationRecord(locationDoc.id, data);
-    }
-    return null;
+    const snapshot = await getAdminDb().collection('locations').where('brandId', '==', brandId).where('isActive', '==', true)
+        .where('slug', 'in', locationSlugCandidates(locationSlug)).limit(1).get();
+    const locationDoc = snapshot.docs[0];
+    return locationDoc ? publicLocationRecord(locationDoc.id, locationDoc.data()) : null;
 }
 
 export async function getAllLocations(brandId?: string): Promise<Location[]> {
@@ -236,22 +253,4 @@ export async function getTimeSlots(locationId: string, forDateStr?: string): Pro
     }
 
     return calculateTimeSlots(location, forDateStr);
-}
-
-/**
- * Fetch a single location by its brandId and slug.
- */
-export async function getLocationBySlug(brandId: string, slug: string) {
-  const db = getAdminDb();
-
-  const snap = await db
-    .collection('locations')
-    .where('brandId', '==', brandId)
-    .where('slug', '==', slug)
-    .limit(1)
-    .get();
-
-  if (snap.empty) return null;
-  const doc = snap.docs[0];
-  return publicLocationRecord(doc.id, doc.data());
 }

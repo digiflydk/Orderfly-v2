@@ -5,54 +5,16 @@
 import { revalidatePath } from 'next/cache';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { requireOrderflyAccess } from '@/lib/access/orderfly-session';
+import { AuthorityError } from '@/lib/access/authority';
 import { getScopedDocument, listScopedDocuments, mutateScopedDocument } from '@/lib/access/scoped-data';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { Discount } from '@/types';
-import { z, type ZodIssue } from 'zod';
+import { z } from 'zod';
+import { discountSchema } from '@/lib/discount-schema';
 import { redirect } from 'next/navigation';
 import { marketingConfigurationStatus } from '@/lib/marketing/config';
 import { savedPromotionTimestamp } from '@/lib/server/promotion-timestamp';
 import { discountRecord } from '@/lib/discount-record';
-
-const activeTimeSlotSchema = z.object({
-  start: z.string(),
-  end: z.string(),
-});
-
-const discountSchema = z.object({
-  id: z.string().optional(),
-  brandId: z.string().min(1, 'A brand must be selected.'),
-  locationIds: z.array(z.string()).min(1, 'At least one location must be selected.'),
-  applicationType: z.enum(['code', 'newsletter_signup', 'club_signup']).default('code'),
-  code: z.string().transform(v => v.trim().toUpperCase()),
-  description: z.string().optional(),
-  discountType: z.enum(['percentage', 'fixed_amount']),
-  discountValue: z.coerce.number({ invalid_type_error: 'Indtast et gyldigt tal.' }).finite('Indtast et endeligt tal.').positive('Rabatten skal være større end 0.'),
-  minOrderValue: z.coerce.number().min(0).optional(),
-  isActive: z.boolean().default(true),
-  orderTypes: z.array(z.enum(['pickup', 'delivery'])).min(1, 'At least one order type must be selected.'),
-  activeDays: z.array(z.string()).optional().default([]),
-  activeTimeSlots: z.array(activeTimeSlotSchema).optional().default([]),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
-  usageLimit: z.coerce.number().min(0, 'Usage limit must be 0 or more.'),
-  perCustomerLimit: z.coerce.number().min(0, 'Per customer limit must be 0 or more.'),
-  assignedToCustomerId: z.string().optional(),
-  firstTimeCustomerOnly: z.boolean().default(false),
-  allowStacking: z.boolean().default(false),
-}).superRefine((data, ctx) => {
-  if (data.discountType === 'percentage' && data.discountValue > 100) ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'Procentrabatten må højst være 100 %.' });
-  if (data.applicationType === 'code' && ['NEWSLETTER_SIGNUP', 'CLUB_SIGNUP'].includes(data.code)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['code'], message: 'Indtast en rabatkode. NEWSLETTER_SIGNUP og CLUB_SIGNUP er reserveret til tilmeldingskampagner.' });
-  }
-  if (data.applicationType === 'code' && data.code.length < 3) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['code'],
-      message: 'Code must be at least 3 characters.',
-    });
-  }
-});
 
 export type FormState = {
   message: string;
@@ -185,11 +147,36 @@ export async function getDiscountById(id: string): Promise<Discount | null> {
     return null;
 }
 
-export async function getDiscountCustomers(brandId: string): Promise<{id: string; name: string; email: string}[]> {
-  if (!brandId) return [];
+export type DiscountCustomerSearch = { available: boolean; customers: { id: string; name: string; email: string }[] };
+
+/**
+ * Customer names and e-mails need customer access in addition to discount access.
+ * Without it the picker is hidden; the search is an exact e-mail match and bounded.
+ * `selectedId` returns the customer already assigned to the edited code.
+ */
+export async function getDiscountCustomers(brandId: string, email = '', selectedId = ''): Promise<DiscountCustomerSearch> {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(brandId)) return { available: false, customers: [] };
   await requireOrderflyAccess(brandId, null, 'orderfly.discounts:view');
-  const snapshot = await getAdminDb().collection('customers').where('brandId', '==', brandId).get();
-  return snapshot.docs.map(d => ({ id: d.id, name: d.data().fullName || '', email: d.data().email || '' }));
+  try {
+    await requireOrderflyAccess(brandId, null, 'orderfly.customers:view');
+  } catch (error) {
+    if (error instanceof AuthorityError && error.status === 403) return { available: false, customers: [] };
+    throw error;
+  }
+  const db = getAdminDb(), base = db.collection('customers').where('brandId', '==', brandId);
+  const term = email.trim().toLowerCase();
+  const searchable = term.length <= 254 && z.string().email().safeParse(term).success;
+  const [byNormalized, byEmail, selected] = await Promise.all([
+    searchable ? base.where('normalizedEmail', '==', term).limit(10).get() : null,
+    searchable ? base.where('email', '==', term).limit(10).get() : null,
+    /^[A-Za-z0-9_-]{1,128}$/.test(selectedId) ? db.collection('customers').doc(selectedId).get() : null,
+  ]);
+  const rows = new Map<string, { id: string; name: string; email: string }>();
+  for (const doc of [...(selected?.exists ? [selected] : []), ...(byNormalized?.docs ?? []), ...(byEmail?.docs ?? [])]) {
+    const data = doc.data()!;
+    if (data.brandId === brandId) rows.set(doc.id, { id: doc.id, name: String(data.fullName || ''), email: String(data.email || '') });
+  }
+  return { available: true, customers: [...rows.values()] };
 }
 
 /** Redacted readiness only; this never contacts the provider or records consent. */

@@ -60,7 +60,7 @@ function SortableProductRow({ product, selected, dragDisabled, onSelectChange, o
                 </button>
             </TableCell>
             <TableCell className="w-12">
-                <Checkbox checked={selected} onCheckedChange={checked => onSelectChange(checked === true)} aria-label="Select product" />
+                <Checkbox checked={selected} onCheckedChange={checked => onSelectChange(checked === true)} aria-label={`Vælg ${product.productName}`} />
             </TableCell>
             <TableCell>
                 {product.imageUrl
@@ -74,14 +74,14 @@ function SortableProductRow({ product, selected, dragDisabled, onSelectChange, o
             <TableCell>{product.sortOrder}</TableCell>
             <TableCell>
                 <Badge variant={product.isActive ? 'default' : 'secondary'}>
-                {product.isActive ? 'Active' : 'Inactive'}
+                {product.isActive ? 'Aktiv' : 'Inaktiv'}
                 </Badge>
             </TableCell>
             <TableCell className="text-right">
                 <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Open menu</span>
+                    <span className="sr-only">Åbn menu</span>
                     <MoreHorizontal className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
@@ -89,16 +89,16 @@ function SortableProductRow({ product, selected, dragDisabled, onSelectChange, o
                     <DropdownMenuItem asChild>
                         <Link href={`/superadmin/products/edit/${product.id}`}>
                             <Edit className="mr-2 h-4 w-4" />
-                            Edit
+                            Redigér
                         </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={onDuplicate}>
                         <Copy className="mr-2 h-4 w-4" />
-                        Duplicate
+                        Kopiér
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={onDelete} className="text-destructive">
                         <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
+                        Slet
                     </DropdownMenuItem>
                 </DropdownMenuContent>
                 </DropdownMenu>
@@ -114,6 +114,8 @@ export function ProductsClientPage({ initialProducts, brands, locations, categor
   const [orderedProducts, setOrderedProducts] = useState(initialProducts);
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [isDuplicationDialogOpen, setIsDuplicationDialogOpen] = useState(false);
+  // The products being copied: the bulk selection, or one row without touching that selection.
+  const [duplicateIds, setDuplicateIds] = useState<string[]>([]);
   const [productToDelete, setProductToDelete] = useState<ProductWithDetails | null>(null);
   const [deleting, startDelete] = useTransition();
 
@@ -134,7 +136,7 @@ export function ProductsClientPage({ initialProducts, brands, locations, categor
       if (result.error) {
         toast({ variant: 'destructive', title: 'Produktet blev ikke slettet', description: result.message });
       } else {
-        toast({ title: 'Success!', description: result.message });
+        toast({ title: 'Slettet', description: result.message });
         router.refresh();
       }
     });
@@ -145,22 +147,12 @@ export function ProductsClientPage({ initialProducts, brands, locations, categor
   }
 
   const handleOpenDuplicateDialog = (productId?: string) => {
-    if (productId) {
-      setSelectedProductIds([productId]);
-    }
-    if (selectedProductIds.length > 0 || productId) {
-      setIsDuplicationDialogOpen(true);
-    } else {
-        toast({
-            variant: "destructive",
-            title: "No Products Selected",
-            description: "Please select at least one product to duplicate.",
-        })
-    }
+    setDuplicateIds(productId ? [productId] : selectedProductIds);
+    setIsDuplicationDialogOpen(true);
   };
 
   const onDuplicationSuccess = () => {
-      setSelectedProductIds([]);
+      if (duplicateIds === selectedProductIds) setSelectedProductIds([]);
       router.refresh();
   }
 
@@ -169,20 +161,20 @@ export function ProductsClientPage({ initialProducts, brands, locations, categor
         <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                <h1 className="text-2xl font-bold tracking-tight">Product Management</h1>
+                <h1 className="text-2xl font-bold tracking-tight">Produkter</h1>
                 <p className="text-muted-foreground">
-                    Create, view, and manage all products across all brands. Drag and drop to reorder.
+                    Opret og administrér produkter på tværs af brands. Træk og slip for at ændre rækkefølgen.
                 </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button onClick={() => handleOpenDuplicateDialog()} disabled={selectedProductIds.length === 0} variant="outline">
                         <Copy className="mr-2 h-4 w-4" />
-                        Duplicate ({selectedProductIds.length})
+                        Kopiér ({selectedProductIds.length})
                     </Button>
                     <Button asChild>
                         <Link href="/superadmin/products/new">
                             <PlusCircle className="mr-2" />
-                            Add New Product
+                            Opret produkt
                         </Link>
                     </Button>
                 </div>
@@ -210,17 +202,17 @@ export function ProductsClientPage({ initialProducts, brands, locations, categor
                                 <Checkbox
                                     checked={selectedProductIds.length > 0 && selectedProductIds.length === list.filtered.length}
                                     onCheckedChange={checked => handleSelectAll(checked === true)}
-                                    aria-label="Select all"
+                                    aria-label="Vælg alle"
                                 />
                             </TableHead>
-                            <TableHead className="w-[80px]">Image</TableHead>
-                            <TableHead>Product Name</TableHead>
+                            <TableHead className="w-[80px]">Billede</TableHead>
+                            <TableHead>Produktnavn</TableHead>
                             <TableHead>Brand</TableHead>
-                            <TableHead>Category</TableHead>
-                            <TableHead>Price</TableHead>
-                            <TableHead>Sort</TableHead>
+                            <TableHead>Kategori</TableHead>
+                            <TableHead>Pris</TableHead>
+                            <TableHead>Rækkefølge</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
+                            <TableHead className="text-right">Handlinger</TableHead>
                         </TableRow>
                         </TableHeader>
                         <SortableContext items={list.pageRows.map(p => p.id)} strategy={verticalListSortingStrategy}>
@@ -260,7 +252,7 @@ export function ProductsClientPage({ initialProducts, brands, locations, categor
         <ProductDuplicationDialog
             isOpen={isDuplicationDialogOpen}
             setIsOpen={setIsDuplicationDialogOpen}
-            productIds={selectedProductIds}
+            productIds={duplicateIds}
             products={orderedProducts}
             brands={brands}
             locations={locations}

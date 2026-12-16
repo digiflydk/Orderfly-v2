@@ -1,6 +1,6 @@
 
 import { redirect, notFound } from "next/navigation";
-import { getBrandBySlug } from "@/app/superadmin/brands/actions";
+import { getBrandBySlug } from "@/lib/data/brand-location";
 import { cookies } from "next/headers";
 import { storefrontHref } from "@/lib/server/storefront-path";
 

@@ -7,13 +7,15 @@ import { flattenMenu } from '@/lib/menu-display';
 import EmptyState from "@/components/ui/empty-state";
 import { getBrandAndLocation } from "@/lib/data/brand-location";
 import { getMenuForRender } from "@/lib/server/catalog";
+import { locationOpen } from '@/lib/catalog/read-model';
 import { logDiag } from "@/lib/log";
 import BrandPageClient from "./BrandPageClient";
 import { getStorefrontCombos } from '@/app/storefront-actions';
 import { getStorefrontDiscounts as getActiveStandardDiscounts } from '@/app/storefront-actions';
 import type { AsyncPageProps } from "@/types/next-async-props";
 import { resolveParams } from "@/lib/next/resolve-props";
-import { createMenuPayload, menuCombo } from '@/lib/server/menu-payload';
+import { createMenuPayload, menuCombo, offMenuReferences } from '@/lib/server/menu-payload';
+import { storefrontRows } from '@/lib/storefront-cache';
 
 type BrandLocationParams = {
   brandSlug: string;
@@ -25,7 +27,7 @@ export async function generateMetadata({params, searchParams}: AsyncPageProps<Br
   const h = await headers();
   if (!storefrontInstallHostAllowed(brandSlug,h.get('x-forwarded-host') ?? h.get('host'))) return {robots:{index:false,follow:false}};
   const {brand,location,ok} = await getBrandAndLocation(brandSlug,locationSlug);
-  if (!ok || !brand || !location || brand.status === 'suspended' || location.isActive === false) return {robots:{index:false,follow:false}};
+  if (!ok || !brand || !location || brand.status === 'suspended' || !locationOpen(location)) return {robots:{index:false,follow:false}};
   const requested = (await searchParams)?.[PRODUCT_LINK_PARAM];
   if (typeof requested === 'string' && requested) {
     try {
@@ -51,15 +53,16 @@ export default async function Page({
 
   // The layout already turns these away (cached lookup); the page never renders a menu without them.
   const { brand, location, brandMatchesLocation } = await getBrandAndLocation(brandSlug, locationSlug);
-  if (!brand || !location || !brandMatchesLocation || location.isActive === false) notFound();
+  if (!brand || !location || !brandMatchesLocation || !locationOpen(location)) notFound();
 
   try {
-    const [menu, activeCombos, activeStandardDiscounts] = await Promise.all([
+    const [menu, activeCombos, options, activeStandardDiscounts] = await Promise.all([
       getMenuForRender({
         brandId: brand.id,
         locationId: location.id,
       }),
       getStorefrontCombos(brand.id, location.id),
+      storefrontRows('toppings', '', location.id),
       getActiveStandardDiscounts({
         brandId: brand.id,
         locationId: location.id,
@@ -75,7 +78,7 @@ export default async function Page({
         initialDeliveryType={initialDeliveryType}
         brand={brand}
         location={location}
-        menu={createMenuPayload(menu)}
+        menu={createMenuPayload(menu, offMenuReferences(activeCombos, options))}
         activeCombos={activeCombos.map(menuCombo)}
         activeStandardDiscounts={activeStandardDiscounts}
       />

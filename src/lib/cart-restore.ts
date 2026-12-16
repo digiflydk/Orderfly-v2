@@ -1,14 +1,14 @@
 import { comboSelectionAdjustments } from './combo-pricing';
 import { resolveComboProductModifiers } from './combo-modifiers';
 import { resolveToppingOptions, cartTopping, toppingSelectionError } from './topping-options';
-import { money, sumMoney } from './money';
+import { money, ore, sumMoney } from './money';
 import type { CartItem, Category, ComboMenu, Product, StandardDiscount, Topping, ToppingGroup, Upsell } from '@/types';
 import type { CartChoice } from './cart-snapshot';
-import { minimumCheckoutPrices } from './checkout-price-validation';
+import { checkoutLinePrices, minimumCheckoutPrices } from './checkout-price-validation';
 import { comboEligible } from './combo-eligibility';
 import { isSyntheticProduct } from './synthetic-product';
 import { orderableOnline } from '@/lib/online-product';
-import { inMenuCategory, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
+import { inMenuCategory, menuCategoryIds, optionGroupInScope, productAvailableAt } from '@/lib/catalog/read-model';
 
 export type RestoreCatalog = {
   products: Product[]; combos: ComboMenu[]; toppings: Topping[]; groups: ToppingGroup[]; discounts: StandardDiscount[]; upsells: Upsell[];
@@ -38,7 +38,7 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
       : new Set(choice.toppings).size === choice.toppings.length;
     if (quantities !== undefined && (!Array.isArray(quantities) || !identities || quantities.length !== identities.length || quantities.some(n => !Number.isSafeInteger(n) || n < 1))) valid = false;
     if (product) {
-      const groups = catalog.groups.filter(g => product.toppingGroupIds?.includes(g.id) && g.locationIds.includes(scope.locationId));
+      const groups = catalog.groups.filter(g => optionGroupInScope(g, product, scope.locationId));
       const allowed = resolveToppingOptions(product, groups, catalog.toppings, catalog.products, scope);
       const selected: Record<string, number> = Object.create(null);
       for (const [index, name] of choice.toppings.entries()) {
@@ -97,10 +97,23 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
   const lines = items.map(item => ({ id: item.id, categoryId: item.categoryId, tags: item.tags || [], isCombo: item.itemType === 'combo', price: item.basePrice }));
   const minimal = items.map(item => ({ upsellId: item.upsellId, name: item.productName, quantity: item.quantity, unitPrice: item.basePrice, totalPrice: item.basePrice * item.quantity }));
   const standard = minimumCheckoutPrices(minimal, lines, catalog.discounts, [], scope);
-  const offered = minimumCheckoutPrices(minimal.map((item, i) => ({ ...item, unitPrice: standard[i], totalPrice: standard[i] * item.quantity })), lines, catalog.discounts, catalog.upsells, scope);
-  items.forEach((item, i) => {
-    item.price = choices.find(c => c.cartItemId === item.cartItemId)?.offered ? offered[i] : standard[i];
-    item.itemTotal = sumMoney([item.price, ...item.toppings.map(topping => topping.price)]);
+  // An offered line asks for the upsell price (unit 0); it gets it for at most the units the offer has left.
+  const priced = checkoutLinePrices(minimal.map((item, i) => ({ ...item, totalPrice: standard[i] * item.quantity,
+    unitPrice: choices.find(c => c.cartItemId === items[i].cartItemId)?.offered ? 0 : standard[i] })), lines, catalog.discounts, catalog.upsells, scope);
+  const ids = new Set(items.map(item => item.cartItemId));
+  const priceAt = (item: CartItem, quantity: number, price: number): CartItem =>
+    ({ ...item, quantity, price, itemTotal: sumMoney([price, ...item.toppings.map(topping => topping.price)]) });
+  const pricedItems = items.flatMap((item, i) => {
+    const claimed = priced[i].claimed, units = claimed ? Math.min(item.quantity, claimed.units) : 0;
+    if (!units) return [priceAt(item, item.quantity, standard[i])];
+    const offerPrice = ore(claimed!.unit) / 100;
+    if (units === item.quantity) return [priceAt(item, units, offerPrice)];
+    // PO decision 2026-12-16: units beyond the offer's cap move to their own line at the normal price.
+    let n = 1;
+    while (ids.has(`${item.cartItemId}-${n}`)) n++;
+    ids.add(`${item.cartItemId}-${n}`);
+    const { upsellId: _offer, ...normal } = item;
+    return [priceAt(item, units, offerPrice), priceAt({ ...normal, cartItemId: `${item.cartItemId}-${n}` }, item.quantity - units, standard[i])];
   });
-  return { items, removed };
+  return { items: pricedItems, removed };
 }

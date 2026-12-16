@@ -121,10 +121,10 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
   useEffect(() => {
     if (!state) return;
     if (state.ok) {
-      toast({ title: 'Success!', description: `Product ${isEditing ? 'updated' : 'created'} successfully.` });
+      toast({ title: 'Gemt', description: `Produktet er ${isEditing ? 'opdateret' : 'oprettet'}.` });
       router.push('/superadmin/products');
     } else {
-      toast({ variant: 'destructive', title: 'Error', description: state.error.detail || state.error.message });
+      toast({ variant: 'destructive', title: 'Fejl', description: state.error.detail || state.error.message });
     }
   }, [state, toast, router, isEditing]);
 
@@ -198,6 +198,9 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
   const fieldErrors = Object.entries(form.formState.errors)
     .map(([field, error]) => (typeof error?.message === 'string' && error.message) || `${field}: ugyldig værdi.`);
   const allergenIds = form.watch('allergenIds');
+  // A deactivated allergen can no longer be chosen, but stays on the products that already have it.
+  const selectableAllergens = allergens.filter(allergen => allergen.isActive || knownAllergenIds.includes(allergen.id))
+    .map(allergen => ({ id: allergen.id, label: allergen.isActive ? allergen.allergenName : `${allergen.allergenName} (deaktiveret)` }));
 
   return (
     <div className="space-y-6">
@@ -205,17 +208,17 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
         <form ref={formElement} onSubmit={submitProduct} className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">{isEditing ? 'Edit Product' : 'Create New Product'}</h1>
+              <h1 className="text-2xl font-bold tracking-tight">{isEditing ? 'Redigér produkt' : 'Opret produkt'}</h1>
               <p className="text-muted-foreground">
-                {isEditing ? `Editing details for ${product?.productName ?? 'product'}.` : 'Fill in the details for the new product.'}
+                {isEditing ? `Du redigerer ${product?.productName ?? 'produktet'}.` : 'Udfyld oplysningerne om det nye produkt.'}
               </p>
             </div>
             <div className="flex gap-2">
               <Button type="button" variant="outline" asChild>
-                <Link href="/superadmin/products">Cancel</Link>
+                <Link href="/superadmin/products">Annuller</Link>
               </Button>
               <Button type="submit" disabled={pending || state?.ok === true}>
-                {pending || state?.ok === true ? <Loader2 className="animate-spin" /> : isEditing ? 'Save Changes' : 'Create Product'}
+                {pending || state?.ok === true ? <Loader2 className="animate-spin" /> : isEditing ? 'Gem ændringer' : 'Opret produkt'}
               </Button>
             </div>
           </div>
@@ -230,7 +233,7 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
               {state.error.detail || state.error.message}
               {selectedImageName && (
                 <div className="mt-3 space-y-2 text-foreground">
-                  <p className="text-sm">Images are optional. You can save without uploading the selected file.</p>
+                  <p className="text-sm">Billedet er valgfrit. Du kan gemme uden at uploade den valgte fil.</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -241,7 +244,7 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
                       element?.requestSubmit();
                     }}
                   >
-                    {isEditing ? 'Save without replacing image' : 'Create without image'}
+                    {isEditing ? 'Gem uden at skifte billede' : 'Opret uden billede'}
                   </Button>
                 </div>
               )}
@@ -264,8 +267,8 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
               <TranslationCard />
               <Card>
                 <CardHeader>
-                  <CardTitle>Availability &amp; Associations</CardTitle>
-                  <CardDescription>Control where and how this product appears.</CardDescription>
+                  <CardTitle>Tilgængelighed og tilknytninger</CardTitle>
+                  <CardDescription>Hvor og hvordan produktet vises.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <FormField
@@ -303,8 +306,8 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
                     name="locationIds"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Available at Locations</FormLabel>
-                        <FormDescription>If no locations are selected, the product will be available at all brand locations.</FormDescription>
+                        <FormLabel>Sælges på lokationer</FormLabel>
+                        <FormDescription>Vælges ingen lokation, sælges produktet på alle brandets aktive lokationer.</FormDescription>
                         <IdCheckboxList
                           name="locationIds"
                           idPrefix="loc"
@@ -321,7 +324,7 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
                     name="allergenIds"
                     render={() => (
                       <FormItem>
-                        <FormLabel>Allergens</FormLabel>
+                        <FormLabel>Allergener</FormLabel>
                         {removedAllergens > 0 && (
                           <FormDescription role="status">
                             {removedAllergens} allergen(er) findes ikke længere og er fjernet fra produktet. Gem for at rydde op.
@@ -330,7 +333,7 @@ export function ProductFormPage({ product, brands, locations, categories, toppin
                         <IdCheckboxList
                           name="allergenIds"
                           idPrefix="alg"
-                          items={allergens.map(allergen => ({ id: allergen.id, label: allergen.allergenName }))}
+                          items={selectableAllergens}
                           value={allergenIds}
                           onChange={value => form.setValue('allergenIds', value, { shouldDirty: true, shouldValidate: true })}
                         />

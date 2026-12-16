@@ -10,22 +10,23 @@ export interface MenuPayload {
   optionIds: string[];
   overrideValues: ToppingOverride[];
   fallbackUsed?: boolean;
+  /** Not menu items: hidden-category combo components and linked option products, so combos and options still find them. */
+  offMenuProducts: MenuProductPayload[];
 }
 
 export function readMenuPayload(menu: MenuPayload) {
+  const read = ({ toppingOverrides, ...product }: MenuProductPayload): ProductForMenu => ({
+    ...product,
+    ...(toppingOverrides === undefined ? {} : {
+      toppingOverrides: Object.fromEntries(toppingOverrides.map(([option, value]) => [
+        menu.optionIds[option], menu.overrideValues[value],
+      ])),
+    }),
+  });
   return {
     categories: menu.categories,
     fallbackUsed: menu.fallbackUsed,
-    productsByCategory: Object.fromEntries(Object.entries(menu.productsByCategory).map(([category, products]) => [
-      category,
-      products.map(({ toppingOverrides, ...product }): ProductForMenu => ({
-        ...product,
-        ...(toppingOverrides === undefined ? {} : {
-          toppingOverrides: Object.fromEntries(toppingOverrides.map(([option, value]) => [
-            menu.optionIds[option], menu.overrideValues[value],
-          ])),
-        }),
-      })),
-    ])),
+    productsByCategory: Object.fromEntries(Object.entries(menu.productsByCategory).map(([category, products]) => [category, products.map(read)])),
+    offMenuProducts: (menu.offMenuProducts ?? []).map(read),
   };
 }

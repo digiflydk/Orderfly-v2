@@ -11,22 +11,23 @@ function fixture(seed,allowed=true) {
  const records = new Map(seed || [['brands/b',{...brand}],['brands/c',{...brand,id:'c',name:'CPH QA',slug:'cph-qa',companyRegNo:'87654321'}],['locations/l',structuredClone(location)]]);
  const writes=[],invalidations=[];
  const snap=key=>({ref:{path:key},id:key.split('/').pop(),exists:records.has(key),data:()=>structuredClone(records.get(key))});
- const ref=key=>({key,id:key.split('/').pop(),get:async()=>snap(key),set:async(data)=>{records.set(key,{...records.get(key),...structuredClone(data)});writes.push(key);},update:async(data)=>{if(!records.has(key))throw Error('not found');records.set(key,{...records.get(key),...structuredClone(data)});writes.push(key);}});
+ const ref=key=>({key,id:key.split('/').pop(),get:async()=>snap(key),set:async(data)=>{records.set(key,{...records.get(key),...structuredClone(data)});writes.push(key);},update:async(data)=>{if(!records.has(key))throw Error('not found');records.set(key,{...records.get(key),...structuredClone(data)});writes.push(key);},delete:async()=>{records.delete(key);writes.push(key);}});
+ const matches=(stored,[field,op,value])=>op==='array-contains'?Array.isArray(stored[field])&&stored[field].includes(value):op==='in'?value.includes(stored[field]):stored[field]===value;
  function collection(name,filters=[],orderedBy,cap=Infinity) {
-  return {doc:(id='new')=>ref(name+'/'+id),where:(field,op,value)=>collection(name,[...filters,[field,value]],orderedBy,cap),
+  return {doc:(id='new')=>ref(name+'/'+id),where:(field,op,value)=>collection(name,[...filters,[field,op,value]],orderedBy,cap),
    orderBy:field=>collection(name,filters,field,cap),limit:n=>collection(name,filters,orderedBy,n),get:async()=>{
-    const docs=[...records.keys()].filter(key=>key.startsWith(name+'/')&&key.split('/').length===2)
-     .filter(key=>filters.every(([field,value])=>records.get(key)[field]===value))
+    const docs=[...records.keys()].filter(key=>key.startsWith(name+'/')&&!key.slice(name.length+1).includes('/'))
+     .filter(key=>filters.every(filter=>matches(records.get(key),filter)))
      .filter(key=>!orderedBy||records.get(key)[orderedBy]!==undefined).slice(0,cap).map(snap);
     return {docs,size:docs.length,empty:docs.length===0};
    }};
  }
  const batch=()=>{const ops=[];return {update:(r,data)=>ops.push(()=>r.update(data)),create:(r,data)=>ops.push(()=>r.set(data)),commit:async()=>{for(const op of ops)await op();}};};
- const db={collection,doc:key=>ref(key),batch,runTransaction:async fn=>{
-  const pending=[];const result=await fn({get:ref=>ref.get(),set:(ref,data)=>pending.push([ref,data]),create:(ref,data)=>pending.push([ref,data])});
-  for(const [ref,data] of pending)await ref.set(data);return result;
+ const db={collection,doc:key=>ref(key),batch,getAll:async(...refs)=>Promise.all(refs.map(r=>r.get())),runTransaction:async fn=>{
+  const pending=[];const result=await fn({get:ref=>ref.get(),set:(ref,data)=>pending.push(()=>ref.set(data)),create:(ref,data)=>pending.push(()=>ref.set(data)),delete:ref=>pending.push(()=>ref.delete())});
+  for(const write of pending)await write();return result;
  }};
- const mocks={'server-only':{},'@/lib/access/native-catalog':{selectorCatalog:async()=>({superuser:true,brands:[],locations:[]})},'@/lib/access/orderfly-session':{requirePlatformSuperuser:async()=>({superuser:true}),orderflySession:async()=>({actorId:'actor-1',superuser:true})},'@/lib/firebase-admin':{getAdminDb:()=>db,getAdminFieldValue:()=>({serverTimestamp:()=>'now'})},
+ const mocks={'server-only':{},'@/lib/access/native-catalog':{selectorCatalog:async()=>({superuser:true,brands:[],locations:[]})},'@/lib/access/orderfly-session':{requirePlatformSuperuser:async()=>({actorId:'actor-1',superuser:true}),orderflySession:async()=>({actorId:'actor-1',superuser:true})},'@/lib/firebase-admin':{getAdminDb:()=>db,getAdminFieldValue:()=>({serverTimestamp:()=>'now'})},
   '@/lib/auth/permissions':{hasPermission:()=>allowed},'next/cache':{revalidatePath:(...args)=>invalidations.push(args),revalidateTag:()=>{}},
   'next/navigation':{redirect:path=>{const error=Error('redirect');error.digest='NEXT_REDIRECT;replace;'+path+';307;';throw error;}}};
  return {records,writes,invalidations,users:loadTs('src/app/superadmin/users/actions.ts',mocks),plans:loadTs('src/app/superadmin/subscriptions/actions.ts',mocks),roles:loadTs('src/app/superadmin/roles/actions.ts',mocks),brands:loadTs('src/app/superadmin/brands/actions.ts',mocks),locations:loadTs('src/app/superadmin/locations/actions.ts',mocks)};

@@ -13,7 +13,7 @@ import type {
 } from '@/types';
 import { useCart } from '@/context/cart-context';
 import { useStorefrontV2 } from '@/context/storefront-v2-context';
-import { comboEligible, comboProductsAvailable } from '@/lib/combo-eligibility';
+import { availableCombo, comboEligible } from '@/lib/combo-eligibility';
 import { searchMenu, type DisplayProduct } from '@/lib/menu-display';
 import { DesktopCart } from '@/components/cart/desktop-cart';
 import { CategoryNav } from '@/components/layout/category-nav';
@@ -42,6 +42,8 @@ interface MenuClientProps {
   location: Location;
   initialCategories: Category[];
   initialProducts: DisplayProduct[]; // All products passed from server
+  /** Hidden-category combo components and linked option products: data for combos and options, never listed. */
+  initialOffMenuProducts?: ProductForMenu[];
   initialActiveCombos: ComboMenu[];
   initialActiveStandardDiscounts: StandardDiscount[];
 }
@@ -53,6 +55,7 @@ export function MenuClient({
   location,
   initialCategories,
   initialProducts,
+  initialOffMenuProducts = [],
   initialActiveCombos,
   initialActiveStandardDiscounts,
 }: MenuClientProps) {
@@ -80,12 +83,18 @@ export function MenuClient({
   const [now, setNow] = useState(() => new Date(initialNow ?? Date.now()));
   const activeStandardDiscounts = cartReady ? standardDiscounts : deliveryType === initialDeliveryType || !deliveryType ? initialActiveStandardDiscounts : [];
   const mode = deliveryType || initialDeliveryType;
-  const activeCombos = useMemo(() => initialActiveCombos.filter(combo =>
-    (!combo.storefrontVersions?.length || combo.storefrontVersions.includes(isV2 ? 'v2' : 'v1')) &&
-    // A restaurant-only component is unavailable online, so its combo is too (like an inactive one).
-    comboProductsAvailable(combo, initialProducts.filter(product => product.dineInOnly !== true)) &&
-    comboEligible(combo, {brandId: brand.id, locationId: location.id, deliveryType: mode, now})
-  ), [initialActiveCombos, initialProducts, brand.id, location.id, mode, now, isV2]);
+  // What combos and options may refer to; only initialProducts are listed.
+  const catalogProducts = useMemo(() => [...initialProducts, ...initialOffMenuProducts], [initialProducts, initialOffMenuProducts]);
+  const activeCombos = useMemo(() => {
+    // A restaurant-only component is unavailable online (like an inactive one); its option is left out.
+    const orderable = catalogProducts.filter(product => product.dineInOnly !== true);
+    return initialActiveCombos.flatMap(combo => {
+      if ((combo.storefrontVersions?.length && !combo.storefrontVersions.includes(isV2 ? 'v2' : 'v1')) ||
+        !comboEligible(combo, {brandId: brand.id, locationId: location.id, deliveryType: mode, now})) return [];
+      const offered = availableCombo(combo, orderable);
+      return offered ? [offered] : [];
+    });
+  }, [initialActiveCombos, catalogProducts, brand.id, location.id, mode, now, isV2]);
   const visibleProducts = useMemo(() => searchMenu(initialProducts, search), [initialProducts, search]);
   const visibleCombos = useMemo(() => searchMenu(activeCombos, search), [activeCombos, search]);
   const productsByCategory = useMemo(() => {
@@ -168,7 +177,7 @@ export function MenuClient({
 
   return (
     <ProductLinkProvider products={initialProducts}>
-    <StorefrontCatalog products={initialProducts} combos={activeCombos}>
+    <StorefrontCatalog products={catalogProducts} combos={activeCombos}>
       {toolbarSlots && createPortal(<TimeSelector timeSlots={timeSlots} compact modeOnly={isV2} />, toolbarSlots.controls)}
       {toolbarSlots && createPortal(<MobileFloatingCart floating={false} compact />, toolbarSlots.cart)}
       <div data-commerce-root className="bg-[var(--storefront-menu-background,#FFF8F0)]">
@@ -204,7 +213,7 @@ export function MenuClient({
                   brand={brand}
                   location={location}
                   combos={visibleCombos}
-                  comboProducts={initialProducts}
+                  comboProducts={catalogProducts}
                   categoryRef={(el) => (categoryRefs.current['combos'] = el)}
                 />
               )}

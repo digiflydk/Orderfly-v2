@@ -8,6 +8,7 @@ function fixture() {
     ['brands/other', { name: 'Other' }],
     ['locations/amager', { brandId: 'esmeralda' }],
     ['locations/foreign', { brandId: 'other' }],
+    ['products/pizza', { brandId: 'esmeralda' }],
     ['discounts/uP2DDd0J0zao4GSi5zmp', { brandId: 'esmeralda', locationIds: ['retired'], code: 'SUMMER20' }],
     ['discounts/raSE3kQxIEUSPPmM8RI2', { brandId: 'esmeralda', locationIds: ['retired'], code: 'NEWSLETTER_SIGNUP' }],
     ['standard_discounts/Fk5pCg8dvTeA8jBC2jzQ', { brandId: 'esmeralda', locationIds: ['retired'], discountName: 'Pizza Pizza' }],
@@ -94,7 +95,7 @@ test('actual upsell editor maps view/edit to catalogue authority and repairs ret
  assert.equal((await actions.getUpsellById(id)).upsellName,row.upsellName);
  const {upsellFormData}=loadTs('src/lib/upsell-form-data.ts');
  await assert.rejects(actions.createOrUpdateUpsell(null,upsellFormData({...row,locationIds:['amager']},id)),/REDIRECT/);
- assert.equal((await actions.getUpsellById(id)).views,21);
+ assert.equal((await actions.getUpsellById(id)).conversions,4);
  assert.deepEqual(f.records.get('upsells/'+id).locationIds,['amager']);
  f.setCompanyGrant(false);
  await assert.rejects(actions.getUpsellById(id),/forbidden/);

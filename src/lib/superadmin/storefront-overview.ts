@@ -15,9 +15,10 @@ export async function getStorefrontOverview(): Promise<StorefrontOverview[]> {
     const locations = grant.locationIds === null
       ? (await db.collection('locations').where('brandId', '==', grant.brandId).get()).docs
       : await Promise.all(grant.locationIds.map(id => db.collection('locations').doc(id).get()));
+    // "Brandindstillinger" opens the brand's appearance form, which needs website editing.
     let canEditBrand = false;
     try {
-      await requireOrderflyAccess(grant.brandId, null, 'orderfly.catalog:edit');
+      await requireOrderflyAccess(grant.brandId, null, 'orderfly.website:edit');
       canEditBrand = true;
     } catch (error) {
       if ((error as {status?: number}).status !== 403) throw error;
