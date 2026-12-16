@@ -597,9 +597,15 @@ async function resolveAuthoritativeCheckoutPricing(input: {
       // Keep foreign/missing sources out; shared helper rejects selected unavailable links.
       if(productAvailableAt(product,{brandId,locationId})) catalogProducts.set(product.id,product);
     }
+    const toppings = toppingRows.docs.map(row => ({ ...row.data(), id: row.id })) as Topping[];
+    // A chosen option linked to a sold-out product (also inside a combo component) is refused like the product itself.
+    const chosenOptionIds = new Set(cartItems.flatMap(item => [...(item.toppingIds ?? []),
+      ...(item.comboSelections ?? []).flatMap(group => group.products.flatMap(product => product.modifiers?.map(modifier => modifier.id) ?? []))]));
+    const soldOutOption = toppings.find(topping => chosenOptionIds.has(topping.id) && topping.productId && soldOutProductIds.includes(topping.productId));
+    if (soldOutOption) throw new Error(`${linkedProducts.find(row => row.id === soldOutOption.productId)?.data()?.productName ?? soldOutOption.toppingName} er udsolgt i dag.`);
     const validated = validateCheckoutItems(cartItems, {
       products: [...catalogProducts.values()], combos: resolvedLines.flatMap(line => line.combo ? [line.combo] : []),
-      toppings: toppingRows.docs.map(row => ({ ...row.data(), id: row.id })) as Topping[],
+      toppings,
       groups: groupRows.docs.map(row => ({ ...row.data(), id: row.id })) as import('@/types').ToppingGroup[],
       categories: (await categoriesRead).docs.map(row => ({ ...row.data(), id: row.id })) as Category[],
       discounts: [], upsells: [], soldOutProductIds,

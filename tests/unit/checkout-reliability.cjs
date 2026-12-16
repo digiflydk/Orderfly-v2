@@ -75,9 +75,11 @@ for(const stripeError of [{type:'StripeInvalidRequestError',statusCode:400},{typ
  const linked=[['products/burger',{brandId:'b',locationIds:['l'],categoryId:'pizza',price:90,isActive:true,productName:'Burger',toppingGroupIds:['g']}],
   ['topping_groups/g',{groupName:'Drikke',locationIds:['l'],minSelection:0,maxSelection:1}],['toppings/cola',{groupId:'g',toppingName:'Cola',price:0,isActive:true,locationIds:['l'],productId:'p'}]];
  const linkedItem={id:'burger',name:'Burger',quantity:1,unitPrice:90,totalPrice:190,toppings:['Pizza'],toppingIds:['cola'],toppingQuantities:[1]};
+ const burgerMenu=['comboMenus/burger-menu',{...menu[1],productGroups:[{id:'bg',groupName:'Burger',productIds:['burger'],minSelection:1,maxSelection:1}]}];
+ const comboLinkedItem={...comboItem,id:'burger-menu',totalPrice:200,comboSelections:[{groupId:'bg',groupName:'Burger',products:[{id:'burger',name:'Burger',modifiers:[{id:'cola',quantity:1}]}]}]};
  const orders=writes=>writes.filter(w=>w.ref.collection==='orders').length;
  test('a sold-out product, combo component or linked option is rejected with no order written',async()=>{
-  for(const [items,seed,message] of [[undefined,[],/^Pizza er udsolgt i dag\.$/],[[comboItem],[menu],/^Pizza er udsolgt i dag\.$/],[[linkedItem],linked,/ikke længere|no longer available/i]]){
+  for(const [items,seed,message] of [[undefined,[],/^Pizza er udsolgt i dag\.$/],[[comboItem],[menu],/^Pizza er udsolgt i dag\.$/],[[linkedItem],linked,/^Pizza er udsolgt i dag\.$/],[[comboLinkedItem],[...linked,burgerMenu],/^Pizza er udsolgt i dag\.$/]]){
    const ok=await checkout({items,seed});assert.equal(ok.result.success,true,ok.result.error);
    const {result,writes}=await checkout({items,seed:[...seed,marking('l')]});
    assert.equal(result.success,false);assert.match(result.error,message);assert.equal(orders(writes),0);
