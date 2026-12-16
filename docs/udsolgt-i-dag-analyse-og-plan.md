@@ -1,8 +1,8 @@
 # "Udsolgt i dag" pr. lokation – analyse og plan
 
-Status: til godkendelse hos PO (2026-12-16). PO har på forhånd godkendt de foreslåede principper:
-personalet markerer i terminalen, markeringen nulstilles automatisk ved næste åbning, varen vises grå som
-"Udsolgt i dag", og en combo-menu vises så længe den kan udfyldes.
+Status: godkendt af PO 2026-12-16. Personalet markerer i terminalen for deres egen lokation, markeringen
+nulstilles automatisk ved næste åbning, varen vises grå som "Udsolgt i dag", en combo-menu vises så længe den kan
+udfyldes, og en udsolgt vare er også spærret for forudbestilling (se "Beslutning").
 
 ## Mål
 
@@ -34,14 +34,15 @@ forsvinder af sig selv, når restauranten åbner næste gang, og personalet kan 
 ## Løsning
 
 1. **Data**: nyt dokument pr. lokation, `locationSoldOut/{locationId}`:
-   `{ brandId, locationId, items: { [productId]: { until, markedAt, markedBy } }, revision }`.
+   `{ brandId, locationId, items: { [productId]: { until, markedAt, markedBy } }, revision, changedAt }`.
    `until` er tidspunktet for næste åbning, beregnet når varen markeres, så markeringen udløber af sig selv
    uden et natligt job. Udløbne poster ignoreres ved læsning og ryddes ved næste skrivning. Højst ét lille
    dokument pr. lokation, så datamængden er ubetydelig.
 2. **Næste åbning**: ny ren funktion `soldOutUntil(openingHours, now)` (dansk tid, sommertid, åbent over
-   midnat). Resultatet er starten på den første åbningsperiode efter den igangværende eller kommende
-   periode. Markeres en vare før åbning om morgenen, gælder den altså hele dagen. Har lokationen ingen
-   åbningstider, gælder markeringen til næste midnat.
+   midnat). Markeres en vare i en åbningsperiode, udløber den ved næste åbning efter perioden (en periode over
+   midnat hører til den dag, den startede). Markeres den før dagens åbning, gælder den hele dagen og udløber
+   ved næste dags åbning. Markeres den efter dagens lukketid eller på en lukkedag, udløber den ved næste
+   åbning. Har lokationen ingen åbningstider, gælder markeringen til næste midnat.
 3. **Terminal**: ny side "Udsolgt i dag" i terminalens menu med lokationens bestilbare produkter grupperet
    efter kategori, søgning og én knap pr. vare (Udsolgt / Tilgængelig igen). Den virker i `/terminal`, `/kds`
    og merchant, med samme adgangskontrol som indstillingerne: terminalens egen lokation eller rettigheden
@@ -58,11 +59,11 @@ forsvinder af sig selv, når restauranten åbner næste gang, og personalet kan 
    Selvstændige tilvalg uden kobling til et produkt (fx "bacon") kan ikke markeres som udsolgt i denne
    release.
 
-## Beslutning, der mangler
+## Beslutning (godkendt af PO 2026-12-16)
 
-- **Forudbestilling**: skal en udsolgt vare også spærres for bestillinger til i morgen? Forslag: ja, varen er
-  spærret, indtil markeringen nulstilles ved næste åbning. Det holder menuen enkel og ens for alle kunder.
-  Personalet kan fjerne markeringen, hvis det skal være anderledes.
+- **Forudbestilling**: en udsolgt vare er også spærret for bestillinger til senere (fx afhentning i morgen),
+  indtil markeringen nulstilles ved næste åbning. Det holder menuen enkel og ens for alle kunder. Personalet kan
+  fjerne markeringen, hvis det skal være anderledes.
 
 ## Test
 
