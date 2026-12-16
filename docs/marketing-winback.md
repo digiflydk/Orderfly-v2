@@ -1,0 +1,44 @@
+# Win-back mails and double stamps
+
+Owner decision 2026-12-16. A customer who has not bought for 3, 6 or 9 weeks gets one mail per stage from Omnisend. Club members who come back after the 3-week mail get double stamps. Orderfly decides who is due; Omnisend only sends the mail for each event.
+
+## Enabling
+
+`ORDERFLY_WINBACK_BRANDS` in `apphosting.yaml` lists the brand IDs (comma-separated). It is set to Esmeralda. An empty value turns off both the events and the double stamps. The brand also needs its Omnisend mapping in `ORDERFLY_OMNISEND_BRANDS`; without it nothing is scanned or sent.
+
+## Last purchase
+
+`lastPurchaseAt` (`src/lib/marketing/winback-rules.ts`) is the latest of:
+
+- `customers.lastOrderDate`: paid Orderfly orders (settlement);
+- `customers.externalPurchaseStats.dully.lastPurchaseAt`: Dully orders from the daily import ([customer-dully-purchases.md](customer-dully-purchases.md)); the owner approved this marketing use on 2026-12-16;
+- `loyaltyMembers.lastPurchaseAt`: the latest Club purchase stamp (counter or Orderfly order). A member stamped before the field existed falls back to `lastActivityAt`.
+
+A customer with no purchase is never mailed.
+
+## Stages and events
+
+| Stage | Weeks without a purchase | Mail (Club member / not a member) |
+|---|---|---|
+| 1 | 3 | double stamp + free tiramisu / free tiramisu |
+| 2 | 6 | 15 % / 15 % |
+| 3 | 9 | 25 % / 25 % |
+
+A stage is due only in its first week (for example day 21–27), so a missed run is caught up, while customers who were inactive long before the launch are not mailed. The rewards and discount codes are in the Omnisend mails; codes are redeemed in the Dully basket.
+
+The worker (`src/lib/marketing/winback-worker.ts`) runs in the authenticated heartbeat `/api/internal/feedback/send`:
+
+1. **Daily scan.** Once per Copenhagen day per brand (`marketingWinbackRuns/{brandId}_{day}`, retaken after a 10-minute lease) it reads the brand's `marketingContacts`, keeps contacts that are `synced`, not unsubscribed and still the customer's primary address, and queues one job per customer, stage and purchase cycle in `marketingWinbackOutbox` (deterministic ID, so a rerun queues nothing new).
+2. **Dispatch.** Every heartbeat sends pending jobs as the custom Omnisend event `win-back` with `properties: { stage, weeks, member }` and a UUID `eventID` derived from the job. Before sending it rechecks the subscription and that no purchase happened since the job was queued (otherwise `suppressed`). A failure before sending retries up to 5 times; any error after the send started marks the job `uncertain` and is never resent, because Omnisend does not deduplicate automation events.
+
+In Omnisend, the automations trigger on `win-back` and filter on `stage` and `member`. They are created and enabled in Omnisend after the owner has approved the test mails.
+
+## Double stamps
+
+When win-back is enabled, a purchase stamp (counter, `grantStamp`, or paid Orderfly order, `prepareOrderStamps`) made 21–41 days after the previous purchase gives twice the program's stamps. That is after the 3-week mail and before the 6-week mail. The stamp event carries `winback: true`; the counter receipt shows "Velkommen tilbage – dobbelt stempel" and the member's history "Stempel – velkommen tilbage". The doubled stamps count towards the day's stamp total. Every purchase stamp sets `loyaltyMembers.lastPurchaseAt`.
+
+## Verification
+
+`tests/unit/marketing-winback.cjs` covers the stage windows, the last-purchase sources, the daily scan (subscribed, unsubscribed, pending, foreign brand, never bought, too old), idempotent reruns, suppression after a new purchase, retry before sending and no resend after an uncertain send. `loyalty-stamp-card-counter.cjs` and `settlement-preparation.cjs` cover double stamps at 21–41 days, the Dully purchase as previous purchase and the disabled switch.
+
+Live: after deployment, the heartbeat response shows `winback` counts, and Omnisend shows the `win-back` events on contacts (event metadata and a segment on the event) before any automation is enabled.

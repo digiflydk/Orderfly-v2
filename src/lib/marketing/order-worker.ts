@@ -107,7 +107,7 @@ export async function runMarketingOrderWorker(db: Firestore, now = Date.now(), m
         await defer(db, snap.ref, job.lease, Date.now()); counts.deferred++; counts.processed++; continue;
       }
       dispatchStarted = true;
-      await provider.paidOrder(dispatch.payload);
+      await provider.sendEvent(dispatch.payload);
       providerAccepted = true;
       await finish(db, snap.ref, job.lease, 'accepted', Date.now()); counts.accepted++;
     } catch (error) {

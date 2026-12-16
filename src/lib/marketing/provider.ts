@@ -94,7 +94,7 @@ export class Omnisend {
             throw new MarketingError('provider_consent_unconfirmed');
         return 'synced';
     }
-    async paidOrder(event: unknown): Promise<void> {
+    async sendEvent(event: unknown): Promise<void> {
         await this.api('events', event, false);
     }
 }

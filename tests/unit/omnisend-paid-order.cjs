@@ -34,14 +34,14 @@ test('#119 paid-order payload uses the immutable invoice and Omnisend currency v
 test('#119 provider sends the native event endpoint with the configured API version',async()=>{
  let sent;
  const provider=new Omnisend(config,async(url,init)=>{sent={url,init};return Response.json({eventID:'event-1'});});
- await provider.paidOrder({eventName:'paid for order'});
+ await provider.sendEvent({eventName:'paid for order'});
  assert.equal(sent.url,'https://api.omnisend.com/api/events');assert.equal(sent.init.method,'POST');assert.equal(sent.init.headers['Omnisend-Version'],'2026-03-15');
  assert.equal(JSON.parse(sent.init.body).eventName,'paid for order');
 });
 
 test('#119 eligible verified order is accepted exactly once by competing workers',async()=>{
  const db=fixture();let calls=0,payload;
- const provider=()=>({verifyBrand:async()=>{},paidOrder:async value=>{calls++;payload=value;}});
+ const provider=()=>({verifyBrand:async()=>{},sendEvent:async value=>{calls++;payload=value;}});
  await Promise.all([runMarketingOrderWorker(db,2,provider),runMarketingOrderWorker(db,2,provider)]);
  assert.equal(calls,1);assert.equal(payload.contact.email,'buyer@example.test');assert.equal(db.rows.get('marketingOrderOutbox/job').state,'accepted');
  assert.equal(await retryMarketingOrderJob(db,'b','job'),false);
@@ -50,23 +50,23 @@ test('#119 eligible verified order is accepted exactly once by competing workers
 test('#119 revoked consent and canceled orders are suppressed before provider dispatch',async()=>{
  for(const options of [{consent:false},{status:'Canceled'}]){
   const db=fixture(options);let calls=0;
-  await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{calls++;},paidOrder:async()=>{calls++;}}));
+  await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{calls++;},sendEvent:async()=>{calls++;}}));
   assert.equal(calls,0);assert.equal(db.rows.get('marketingOrderOutbox/job').state,'suppressed');
  }
 });
 
 test('#119 pending contact defers without dispatch and a known 429 can retry',async()=>{
  const pending=fixture({contact:'pending'});let calls=0;
- const result=await runMarketingOrderWorker(pending,2,()=>({verifyBrand:async()=>{calls++;},paidOrder:async()=>{calls++;}}));
+ const result=await runMarketingOrderWorker(pending,2,()=>({verifyBrand:async()=>{calls++;},sendEvent:async()=>{calls++;}}));
  assert.equal(calls,0);assert.equal(result.deferred,1);assert.equal(pending.rows.get('marketingOrderOutbox/job').state,'pending');
  const db=fixture();
- await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},paidOrder:async()=>{throw new MarketingError('provider_http_429',true,false);}}));
+ await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},sendEvent:async()=>{throw new MarketingError('provider_http_429',true,false);}}));
  const job=db.rows.get('marketingOrderOutbox/job');assert.equal(job.state,'failed');assert.ok(job.nextAttemptAt>2);assert.equal(await retryMarketingOrderJob(db,'other','job'),false);assert.equal(await retryMarketingOrderJob(db,'b','job'),true);
 });
 
 test('#119 uncertain post-dispatch outcome is never retried blindly',async()=>{
  const db=fixture();
- await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},paidOrder:async()=>{throw new MarketingError('provider_unavailable',true,true);}}));
+ await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},sendEvent:async()=>{throw new MarketingError('provider_unavailable',true,true);}}));
  assert.equal(db.rows.get('marketingOrderOutbox/job').state,'uncertain');assert.equal(await retryMarketingOrderJob(db,'b','job'),false);
  const crashed=fixture();crashed.rows.get('marketingOrderOutbox/job').state='dispatching';crashed.rows.get('marketingOrderOutbox/job').nextAttemptAt=1;
  await runMarketingOrderWorker(crashed,2,()=>{throw Error('must not dispatch');});assert.equal(crashed.rows.get('marketingOrderOutbox/job').state,'uncertain');
@@ -89,12 +89,12 @@ test('#119 actual consent store is found by paid-order worker',async()=>{
  const db=fixture();db.rows.delete('marketingContacts/'+contactKey('b','buyer@example.test'));
  await recordNewsletterConsent(db,{brandId:'b',brandName:'Fixture',locationId:'l',customerId:'c',email:'BUYER@example.test'});
  const contact=db.rows.get('marketingContacts/'+contactKey('b','buyer@example.test'));contact.state='synced';
- let calls=0;await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},paidOrder:async()=>{calls++;}}));
+ let calls=0;await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},sendEvent:async()=>{calls++;}}));
  assert.equal(calls,1);assert.equal(db.rows.get('marketingOrderOutbox/job').state,'accepted');
 });
 
 test('#119 failed contact sync can recover before its order is dispatched',async()=>{
- const db=fixture({contact:'failed'});let calls=0;const provider=()=>({verifyBrand:async()=>{},paidOrder:async()=>{calls++;}});
+ const db=fixture({contact:'failed'});let calls=0;const provider=()=>({verifyBrand:async()=>{},sendEvent:async()=>{calls++;}});
  const first=await runMarketingOrderWorker(db,2,provider);assert.equal(first.deferred,1);assert.equal(calls,0);
  db.rows.get('marketingContacts/'+contactKey('b','buyer@example.test')).state='synced';
  db.rows.get('marketingOrderOutbox/job').nextAttemptAt=1;
@@ -103,7 +103,7 @@ test('#119 failed contact sync can recover before its order is dispatched',async
 
 test('#119 consent revocation and cancellation during provider verification stop dispatch',async()=>{
  for (const mutate of [db=>db.rows.get('customers/c').marketingConsent=false,db=>db.rows.get('orders/o').status='Canceled',db=>db.rows.get('marketingContacts/'+contactKey('b','buyer@example.test')).state='suppressed']) {
-  const db=fixture();let calls=0;await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>mutate(db),paidOrder:async()=>{calls++;}}));
+  const db=fixture();let calls=0;await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>mutate(db),sendEvent:async()=>{calls++;}}));
   assert.equal(calls,0);assert.equal(db.rows.get('marketingOrderOutbox/job').state,'suppressed');
  }
 });
@@ -134,7 +134,7 @@ test('#119 acknowledged provider send survives completion failure without permit
   if(data.state==='accepted'&&failOnce){failOnce=false;throw Error('transient database failure');}
   tx.update(ref,data);
  }}));
- await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},paidOrder:async()=>{calls++;}}));
+ await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},sendEvent:async()=>{calls++;}}));
  assert.equal(calls,1);assert.equal(db.rows.get('marketingOrderOutbox/job').state,'uncertain');
  assert.equal(await retryMarketingOrderJob(db,'b','job'),false);
  await runMarketingOrderWorker(db,Date.now()+1000000,()=>{throw Error('must not replay');});
@@ -142,7 +142,7 @@ test('#119 acknowledged provider send survives completion failure without permit
 });
 
 test('#119 unknown post-dispatch failures cannot become retryable jobs',async()=>{
- const db=fixture();await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},paidOrder:async()=>{throw Error('unknown transport failure');}}));
+ const db=fixture();await runMarketingOrderWorker(db,2,()=>({verifyBrand:async()=>{},sendEvent:async()=>{throw Error('unknown transport failure');}}));
  assert.equal(db.rows.get('marketingOrderOutbox/job').state,'uncertain');
  assert.equal(await retryMarketingOrderJob(db,'b','job'),false);
 });

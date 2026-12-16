@@ -15,7 +15,7 @@ Dully purchases are never written to `orders`. They do not change `totalOrders`,
 
 ## Marketing
 
-`marketingSubscriber: true` (from Dully's marketing-subscriber list) is stored only as evidence in `integrationSources.dully.marketingSubscriber`. The flag does not set `marketingConsent`, creates no event in the consent ledger and starts no sends or Omnisend sync. Any future use for marketing needs separate approval and must go through the existing consent flow.
+`marketingSubscriber: true` (from Dully's marketing-subscriber list) is stored only as evidence in `integrationSources.dully.marketingSubscriber`. The flag does not set `marketingConsent`, creates no event in the consent ledger and starts no sends or Omnisend sync. Any future use for marketing needs separate approval and must go through the existing consent flow. The owner approved one such use on 2026-12-16: the latest Dully purchase decides when a customer who is already subscribed in Omnisend gets a win-back mail ([marketing-winback.md](marketing-winback.md)). It sends no purchase details to Omnisend and subscribes no one.
 
 ## Deletion
 

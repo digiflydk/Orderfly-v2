@@ -27,6 +27,8 @@ Ugyldig/udenlandsk medlemskobling giver ingen stempler, men blokerer ikke en ell
 gyldig betaling. Databasefejl ruller hele transaktionen tilbage og kan genforsøges.
 Et gentaget webhook giver aldrig ekstra stempler eller belønninger.
 
+Med win-back slået til giver et køb 21–41 dage efter det forrige dobbelt stempel, og hændelsen markeres `winback: true` (se [marketing-winback.md](../marketing-winback.md)). Hvert købsstempel sætter `lastPurchaseAt` på medlemmet.
+
 Ingen efterregistrering af allerede betalte ordrer. Et medlem skal findes, når
 betalingen registreres. En senere refundering/annullering tilbagefører ikke automatisk
 stempler i denne ændring; personalets eksisterende korrektion med begrundelse bruges.

@@ -316,7 +316,7 @@ export async function memberView(db: Firestore, brand: ProgramBrand, session: Me
       .filter(r => r.brandId === brand.brandId && r.expiresAt > now).sort((a, b) => a.expiresAt - b.expiresAt)
       .map(r => ({ id: r.id, description: r.description, expiresAt: r.expiresAt })),
     history: events.docs.map(doc => doc.data() as LoyaltyEvent).filter(e => e.brandId === brand.brandId && HISTORY_TYPES.has(e.type))
-      .map(e => ({ type: e.type, quantity: e.quantity, channel: e.channel, createdAt: e.createdAt })),
+      .map(e => ({ type: e.type, quantity: e.quantity, channel: e.channel, createdAt: e.createdAt, ...(e.winback ? { winback: true } : {}) })),
     campaigns: await memberCampaignBenefits(db, member, customerSnap.data(), program.settings.active, now),
     newsletter: { subscribed: member.consent.status === 'given', consentVersion: texts.consentVersion },
   };
