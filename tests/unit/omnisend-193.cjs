@@ -114,8 +114,9 @@ test('#193 a Club member keeps the membership when a later checkout consent reac
   const db=memoryDb();
   db.rows.set('customers/synthetic-customer',{brandId:brand.brandId,normalizedEmail:consent.email,marketingConsent:false});
   const id=await recordNewsletterConsent(db,consent);
-  const key=db.rows.get('marketingOutbox/'+id).contactKey;
-  db.rows.set('marketingContacts/'+key,{...db.rows.get('marketingContacts/'+key),clubMember:true});
+  // The customer is an active Club member (the identity is removed when the membership is deleted).
+  const identity=require('node:crypto').createHash('sha256').update(JSON.stringify(['loyalty-member',brand.brandId,consent.email])).digest('hex');
+  db.rows.set('loyaltyMemberIdentities/'+identity,{brandId:brand.brandId,memberId:'member'});
   const posts=[];
   const result=await runMarketingWorker(db,Date.now()+1,config=>new Omnisend(config,async(url,init)=>{
    if(init.method==='POST')posts.push(JSON.parse(init.body));

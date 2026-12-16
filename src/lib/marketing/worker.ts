@@ -7,6 +7,7 @@ import { MarketingError, Omnisend } from './provider';
 import { runOmnisendContactImportWorker } from './import-worker';
 import { contactKey } from './store';
 import { stageProviderConsentWithdrawal } from '@/lib/loyalty/stamp-card/consent';
+import { COLLECTIONS, memberIdentityKey } from '@/lib/loyalty/stamp-card/model';
 const NEVER = Number.MAX_SAFE_INTEGER, LEASE = 120000;
 async function lease(db: Firestore, ref: DocumentReference, now: number) {
     const token = randomUUID();
@@ -96,7 +97,10 @@ export async function runMarketingWorker(db: Firestore, now = Date.now(), makePr
             }
             const provider = makeProvider(config);
             await provider.verifyBrand();
-            const outcome = await provider.sync(event, contact.data()?.clubMember === true || event.source === 'loyalty');
+            // Club membership is read when the job runs, so a later checkout consent of a member keeps it
+            // and a deleted membership (its identity is removed) no longer counts.
+            const clubMember = (await db.collection(COLLECTIONS.identities).doc(memberIdentityKey(job.brandId, event.email)).get()).exists;
+            const outcome = await provider.sync(event, clubMember);
             // Existing subscribers confirm the checkout consent without a new POST.
             const state = outcome === 'already_subscribed' ? 'synced' : outcome;
             await complete(db, snap.ref, job.lease, state, Date.now());

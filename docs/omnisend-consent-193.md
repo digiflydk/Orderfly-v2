@@ -31,29 +31,28 @@ contact. Already subscribed means confirmed sync, with no second POST.
 The shared provider reports an already subscribed contact distinctly: checkout
 records the contact as confirmed, while Games records its established
 `accepted` (no provider change) outcome.
-Club membership (release 1.17.1): a Club (`loyalty`) consent sets
-`clubMember: true` on the brand's marketing contact (`marketingContacts`), and
-the flag stays when a later checkout consent becomes the contact's latest
-event. The worker syncs every event of a flagged contact with the Omnisend
-property `orderfly_club_member: true`. When the contact is already a newsletter
-subscriber, the provider sends one contact update with only that property; the
-subscription status and the original consent properties
-(`orderfly_consent_source`, `orderfly_consent_id`, version, location) are left
-unchanged. The Omnisend Club segment therefore matches
-`orderfly_consent_source = loyalty` or `orderfly_club_member = true`.
-The migration `esmeralda-club-omnisend-backfill-2026-12-16` flags every
-Esmeralda contact that has a Club consent and re-queues the contact's latest
-synced subscription once (not an opt-out or a suppressed contact; a pending job
-is left to the worker, which reads the flag when it takes the job), so members
-who were already subscribers get the property. If the worker holds the
-contact's latest job while the migration applies, the run stops and is re-run
-after the job is done, so no membership update is lost. Its items
-hold only hashed contact keys; after a run the flagged contacts are not planned
-again. It refuses to plan until `https://orderfly.dk/api/health` reports at
-least release 1.17.1, because an older worker would mark a re-queued job synced
-without writing the property; if the automatic run after the merge fails for
-that reason, re-run the failed Firestore migration workflow once the release
-serves.
+Club membership (release 1.17.1): when the worker runs a consent job, it reads
+whether the e-mail belongs to an active Club member of the brand (the
+`loyaltyMemberIdentities` document, which is removed when a membership is
+deleted). A member's job sends the Omnisend property `orderfly_club_member:
+true`, whatever the source of the event, so a later checkout consent keeps the
+mark. When the contact is already a newsletter subscriber, the provider sends
+one contact update with only that property; the subscription status and the
+original consent properties (`orderfly_consent_source`, `orderfly_consent_id`,
+version, location) are left unchanged. The Omnisend Club segment therefore
+matches `orderfly_consent_source = loyalty` or `orderfly_club_member = true`.
+Deleting a membership does not remove an existing Omnisend mark, as the
+retained loyalty consent source was not removed before either.
+The migration `esmeralda-club-omnisend-backfill-2026-12-16` re-queues once the
+latest synced subscription of every active Esmeralda member's marketing
+contact (not an opt-out, a suppressed contact, a pending job or a job the
+worker holds), so members who were already subscribers get the property. Its
+items hold only member ids and hashed contact keys; the contact and job carry a
+`backfill` mark, so a rerun plans nothing. It refuses to plan until
+`https://orderfly.dk/api/health` reports at least release 1.17.1, because an
+older worker would mark a re-queued job synced without sending the property; if
+the automatic run after the merge fails for that reason, re-run the failed
+Firestore migration workflow once the release serves.
 Opt-outs remain protected by the event timestamp. The paid-order event release
 switch is separate and remains disabled.
 

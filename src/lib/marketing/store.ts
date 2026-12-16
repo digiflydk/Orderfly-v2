@@ -80,9 +80,8 @@ export async function stageExplicitConsent(tx: Transaction, db: Firestore, input
         tx.create(eventRef, event);
         tx.create(jobRef, { eventId: id, contactKey: key, brandId: input.brandId, customerId: input.customerId, state: 'pending', attempts: 0,
             nextAttemptAt: input.capturedAt, createdAt: input.capturedAt, updatedAt: input.capturedAt });
-        // Club membership belongs to the contact, so a later checkout consent keeps it.
         tx.set(stateRef, { brandId: input.brandId, customerId: input.customerId, latestEventId: id, updatedAt: input.capturedAt,
-            state: 'pending', nextReconcileAt: Number.MAX_SAFE_INTEGER, clubMember: true }, { merge: true });
+            state: 'pending', nextReconcileAt: Number.MAX_SAFE_INTEGER }, { merge: true });
         if (input.primaryEmail) tx.update(db.collection('customers').doc(input.customerId), { marketingConsent: input.action === 'subscribe' });
     } };
 }

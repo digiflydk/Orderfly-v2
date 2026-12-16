@@ -57,8 +57,8 @@ export function emailChannel(contact: ProviderContact | null, email: string) {
     return emailIdentifier(contact, email)?.channels?.email;
 }
 const providerSource = { checkout: 'orderfly-checkout', game: 'orderfly-game', loyalty: 'orderfly-loyalty' } as const;
-// `clubMember` is the contact's Club membership (Orderfly's marketing contact), which
-// outlives the event that started it: a later checkout consent keeps the flag.
+// `clubMember`: the contact is an active Club member when the job runs (the worker
+// reads it), so a member's later checkout consent keeps the Omnisend Club mark.
 export function consentPayload(event: ConsentEvent, clubMember = event.source === 'loyalty') {
     const at = new Date(event.capturedAt).toISOString();
     if (event.action === 'unsubscribe')
