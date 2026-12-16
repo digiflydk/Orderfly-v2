@@ -28,6 +28,7 @@ function fixture(){
   '@/app/superadmin/products/actions':products,'./actions':products,
   '@/lib/upsell-serialization':loadTs('src/lib/upsell-serialization.ts'),
   '@/lib/runtime':{isAdminReady:()=>true},'@/components/ui/empty-state':()=>null,
+  '@/components/superadmin/catalog-list/filter':loadTs('src/components/superadmin/catalog-list/filter.ts'),
   'next/navigation':{notFound:()=>{throw Error('NOT_FOUND');}},
  };
  function loadPage(kind,client){

@@ -1,5 +1,7 @@
 # Kodegennemgang: Catalog (produkter, kategorier, tilvalg, allergener) – 2026-12-16
 
+**Status:** fase 1–4 er løst i release 1.15.0 (#970). Esmeralda-specialtilfældet i `combo-builder-dialog` og de nye funktioner (tidsvinduer, udsolgt, levering/afhentning pr. produkt) er bevidst ikke med.
+
 Dette er en read-only gennemgang, der skal danne grundlag for videreudvikling. Ingen kode er ændret.
 Linjenumre henviser til `main` @ `d3c903d` (release 1.14.0).
 

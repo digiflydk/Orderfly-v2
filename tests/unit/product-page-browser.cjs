@@ -56,12 +56,12 @@ for(const width of [390,1280])test(`product overview opens and filters ordinary,
  assert.match(await page.locator('tbody tr').filter({hasText:'QA Missing price'}).innerText(),/Pris mangler/);
  const pizza=page.locator('tbody tr').filter({has:page.getByText('QA Pizza',{exact:true})});
  await expect(pizza.getByText('84,00 kr.',{exact:true})).toBeVisible();
- await page.getByPlaceholder(/Search by product name/).fill('Fries');
+ await page.getByPlaceholder('Søg efter produktnavn').fill('Fries');
  assert.equal(await page.getByText('QA Pizza',{exact:true}).count(),0);assert.equal(await page.getByText('QA Fries',{exact:true}).count(),1);
- await page.getByRole('button',{name:'Clear',exact:true}).click();
- await page.getByRole('combobox').click();await page.getByRole('option',{name:'CPH QA',exact:true}).click();
- await page.getByText('No products found.').waitFor();
- await page.getByRole('button',{name:'Clear',exact:true}).click();await page.getByText('QA Pizza',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Nulstil filtre',exact:true}).click();
+ await page.getByRole('combobox',{name:'Brand',exact:true}).selectOption({label:'CPH QA'});
+ await page.getByText('Ingen produkter. Prøv at ændre dine filtre.').waitFor();
+ await page.getByRole('button',{name:'Nulstil filtre',exact:true}).click();await page.getByText('QA Pizza',{exact:true}).waitFor();
 });
 
 test('canonical edit and new-product links open the actual forms with category and option data',async t=>{
@@ -81,7 +81,9 @@ test('canonical edit and new-product links open the actual forms with category a
 test('duplication gets locations with initial page data without an extra server action',async t=>{
  const page=await setup(t);const row=page.locator('tbody tr').filter({has:page.getByText('QA Pizza',{exact:true})});
  await row.getByRole('button',{name:'Open menu',exact:true}).click();await page.getByRole('menuitem',{name:'Duplicate',exact:true}).click();
- const dialog=page.getByRole('dialog');await dialog.waitFor();await dialog.getByRole('combobox').click();await page.getByRole('option',{name:'Esmeralda QA',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.waitFor();
+ // Copies stay in the source brand, so the dialog offers that brand's locations straight away.
+ assert.equal(await dialog.getByRole('combobox').count(),0);
  await dialog.getByLabel('QA Amager',{exact:true}).waitFor();
- await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+ await dialog.getByRole('button',{name:'Annuller',exact:true}).click();
 });

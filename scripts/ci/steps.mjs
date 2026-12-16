@@ -359,7 +359,7 @@ export const STEPS = [
  {
   "name": "Catalog admin, integrity and read model regression (#970)",
   "source": "local-ci",
-  "run": "node --test tests/unit/catalog-*.cjs tests/unit/product-save.cjs tests/unit/product-page-rsc.cjs tests/unit/location-catalog-access.cjs tests/unit/tilvalg-catalog-719.cjs tests/unit/tilvalg-cart-choices.cjs tests/unit/topping-condition-validation.cjs tests/unit/topping-conditions.cjs tests/unit/topping-options.cjs tests/unit/menu-payload.cjs tests/unit/combo-modifiers.cjs",
+  "run": "node --test tests/unit/catalog-*.cjs tests/unit/product-save.cjs tests/unit/product-page-rsc.cjs tests/unit/product-page-browser.cjs tests/unit/product-topping-editor-browser.cjs tests/unit/tilvalg-admin-browser.cjs tests/unit/menu-products.cjs tests/unit/public-option-contract.cjs tests/unit/location-catalog-access.cjs tests/unit/tilvalg-catalog-719.cjs tests/unit/tilvalg-cart-choices.cjs tests/unit/topping-condition-validation.cjs tests/unit/topping-conditions.cjs tests/unit/topping-options.cjs tests/unit/menu-payload.cjs tests/unit/combo-modifiers.cjs",
   "needs": [],
   "domains": ["storefront", "checkout"]
  },
