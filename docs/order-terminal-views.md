@@ -24,7 +24,7 @@ Rows sort by the absolute fulfillment instant, with an ID tie-breaker and unknow
 ## Local verification
 
 - `node --test tests/unit/terminal-views.cjs`: date boundary/DST, invalid input, midnight eligibility, sorting and history validation.
-- `CART_CHROMIUM_PATH=<local Chromium> node --test tests/unit/terminal-views-browser.cjs`: actual components plus compiled application CSS, real Chromium, synthetic parent callbacks at iPad portrait/landscape widths. Covers filters/reversed dates, details, explicit reprint, pagination/empty scan, stale errors, loading, read-only omission and no automatic side effects.
+- `CART_CHROMIUM_PATH=<local Chromium> node --test tests/unit/terminal-views-browser.cjs`: actual components plus compiled application CSS, real Chromium, synthetic parent callbacks at iPad portrait/landscape widths. Covers filters/reversed dates, details, explicit reprint, preorders grouped per scheduled day (earliest first), pagination/empty scan, stale errors, loading (history announces both its loading state and that its total is still being calculated), read-only omission and no automatic side effects. It runs in the `npm run ci` step "Terminal, KDS and reprint regression" (#975).
 - `npm run typecheck` for the integrated application.
 
 These local tests do not establish actual merchant login, production read behavior, physical iPad Safari/audio/sleep behavior or paper output. Coordinator owns independent review, current-head CI/release gates and live acceptance before issue closure. No GitHub Actions or production writes are used by these tests.

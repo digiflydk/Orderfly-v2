@@ -118,14 +118,14 @@ export function ComboBuilderDialog({ combo, isOpen, setIsOpen, brandProducts, in
     const groups = catalog.groups.filter(g => product.toppingGroupIds?.includes(g.id));
     const options = resolveToppingOptions(product, groups, catalog.toppings, brandProducts, scope);
     const originalChoices = modifiers[key] ?? Object.entries(reconcileToppingQuantities(product, groups, options, {})).map(([id,quantity]) => ({id,quantity}));
-    const suppressExtraDrinks = isV2 && combo.brandId === 'oeypKaMyYcQjIwaa1PtV'
-      && combo.id === 'esmeralda-v2-pizzamenu-20261030'
-      && groups.some(g => g.id === 'D7lnGx57JS0BnSFqSzHn' && Number(g.minSelection) === 0);
-    const choices = suppressExtraDrinks ? originalChoices.filter(choice => !options.some(option => option.id === choice.id && option.groupId === 'D7lnGx57JS0BnSFqSzHn')) : originalChoices;
-    const removedExtraDrink = choices.length !== originalChoices.length;
+    // Optional groups the menu already covers (e.g. extra drinks when a drink is included) are not
+    // offered and their earlier choices are dropped; required groups always stay.
+    const excluded = new Set(groups.filter(g => combo.excludedToppingGroupIds?.includes(g.id) && Number(g.minSelection) === 0).map(g => g.id));
+    const choices = originalChoices.filter(choice => !options.some(option => option.id === choice.id && excluded.has(option.groupId)));
+    const removedExcluded = choices.length !== originalChoices.length;
     const quantities = Object.fromEntries(choices.map(m => [m.id,m.quantity]));
     const resolved = resolveComboProductModifiers(product, choices, catalog, scope);
-    return [{key, product, groups, options, choices, quantities, resolved, removedExtraDrink}];
+    return [{key, product, groups, options, choices, quantities, resolved, removedExcluded, excluded}];
   }));
   const modifierToppings = configurations.flatMap(c => (c.resolved || []).map(t => ({...t, name: `${c.product.productName}: ${t.name}`})));
   const modifierTotal = sumMoney(modifierToppings.map(t => t.price));
@@ -374,21 +374,12 @@ export function ComboBuilderDialog({ combo, isOpen, setIsOpen, brandProducts, in
                         </section>
                     );
                     })}
-                    {isV2 && configurations.some(c => c.removedExtraDrink) && <p className="text-sm text-muted-foreground" role="status">Sodavand vælges som en del af menuen.</p>}
+                    {configurations.some(c => c.removedExcluded) && <p className="text-sm text-muted-foreground" role="status">Sodavand vælges som en del af menuen.</p>}
                     {!optionsReady && <p role="status">{optionError ? 'Tilvalg kunne ikke indlæses.' : 'Indlæser tilvalg…'}</p>}
                     {optionError && <Button onClick={() => setRetry(n => n + 1)}>Prøv igen</Button>}
                     {configurations.filter(c => c.groups.length > 0 && (!isV2 || isOverview || c.key.startsWith(`${currentGroup?.id}/`) || c.product.id === retainedProduct?.id)).map(config => {
                       const active = activeToppingGroupIds(config.product, config.groups, config.options, Object.keys(config.quantities));
-                      // The approved Esmeralda pizza menu already includes a drink. This catalog
-                      // group contains larger extra drinks, not dish customizations. Scope this
-                      // presentation policy to that menu; never guess by translated group labels.
-                      const visibleGroups = config.groups.filter(group => {
-                        if (!active.has(group.id)) return false;
-                        const excludedDrinkUpsell = isV2 && combo.brandId === 'oeypKaMyYcQjIwaa1PtV'
-                          && combo.id === 'esmeralda-v2-pizzamenu-20261030' && group.id === 'D7lnGx57JS0BnSFqSzHn';
-                        // Keep required rules reachable; included drinks replace optional drink upsells.
-                        return !excludedDrinkUpsell || Number(group.minSelection) > 0;
-                      });
+                      const visibleGroups = config.groups.filter(group => active.has(group.id) && !config.excluded.has(group.id));
                       const selectedToppings = Object.fromEntries(config.choices.flatMap(m => {
                         const option = config.options.find(o => o.id === m.id);
                         return option && m.quantity <= option.maxQuantity ? [[m.id, cartTopping(option,m.quantity)]] : [];

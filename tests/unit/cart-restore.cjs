@@ -51,8 +51,10 @@ test('current item offers apply; expired offers and browser-provided prices do n
 test('upsell is restored only while its offer and another product trigger remain valid', () => {
   const catalog = f.catalog(); catalog.products.push({ ...f.product, id: 'drink', productName: 'Drink', price: 20, toppingGroupIds: [] });
   catalog.upsells = [{ ...f.discount, offerType: 'product', offerProductIds: ['drink'], discountType: 'percentage', discountValue: 50, triggerConditions: [{ type: 'product_in_cart', referenceId: 'pizza' }] }];
-  const drink = { ...f.choice, id: 'drink', cartItemId: 'drink-line', offered: true };
+  const drink = { ...f.choice, id: 'drink', cartItemId: 'drink-line', upsellId: 'd', offered: true };
   assert.equal(restore([f.choice, drink], catalog).items[1].price, 10);
+  // Only an accepted upsell line (with an upsellId) gets the upsell price (#975).
+  assert.equal(restore([f.choice, { ...drink, upsellId: undefined }], catalog).items[1].price, 20);
   assert.equal(restore([drink], catalog).items[0].price, 20);
   catalog.upsells[0].isActive = false;
   assert.equal(restore([f.choice, drink], catalog).items[1].price, 20);
