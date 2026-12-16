@@ -5,9 +5,12 @@ import { getAdminDb, getAdminFieldValue } from '@/lib/firebase-admin';
 import { AuthorityError } from '@/lib/access/authority';
 import { locationEditor } from './location-editor';
 import { kdsSettingsSchema, parseKdsSettings } from './kds-settings';
+import type { CommandErrors } from './location-command';
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const schema = z.object({ brandId: id, locationId: id, settings: kdsSettingsSchema, expectedRevision: z.number().int().nonnegative(), requestId: z.string().uuid() }).strict();
 export class KdsSettingsError extends Error { constructor(public status: number) { super('kds_settings_conflict'); } }
+export const kdsSettingsErrors: CommandErrors = { code: 'kds_settings', unavailable: 'Indstillingerne kunne ikke gemmes. Prøv igen med samme handling.',
+  rejected: error => error instanceof KdsSettingsError ? { status: error.status, error: 'kds_settings_invalid', message: 'Indstillingerne er ændret eller ugyldige. Opdater og prøv igen.' } : null };
 export async function saveKdsSettings(input: unknown, source: 'kds' | 'terminal') {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new KdsSettingsError(400);
