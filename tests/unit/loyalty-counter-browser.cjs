@@ -84,6 +84,13 @@ async function open({ width = 1180, height = 820, props, api = {}, init } = {}) 
     if (reply === 'abort') return route.abort();
     await route.fulfill({ status: reply[0], contentType: 'application/json', body: JSON.stringify(reply[1]) });
   });
+  await page.route('**/api/merchant/gift-cards/*', async route => {
+    const name = 'gift:' + route.request().url().split('/').pop(), body = JSON.parse(route.request().postData());
+    calls.push([name, body]);
+    const reply = await (replies[name] || (() => [500, {}]))(body, calls);
+    if (reply === 'abort') return route.abort();
+    await route.fulfill({ status: reply[0], contentType: 'application/json', body: JSON.stringify(reply[1]) });
+  });
   await page.route('**/api/admin/session', async route => {
     calls.push(['session:' + route.request().method(), route.request().postData() ? JSON.parse(route.request().postData()) : null]);
     const reply = (await api.session?.(route.request())) ?? [200, { ok: true }];
@@ -174,12 +181,12 @@ test('expired or foreign QR codes and unknown e-mails show clear messages', asyn
   const { page, calls, close } = await open({ api: { lookup: body => body.qrToken ? [410, { error: 'qr_invalid' }] : [404, { error: 'member_not_found' }] } });
   try {
     await scan(page, 'https://esmeraldapizza.dk/club');
-    await page.getByText('Det er ikke en stempelkort-kode.').waitFor();
+    await page.getByText('Det er ikke en stempelkort- eller gavekortkode.').waitFor();
     assert.equal(calls.length, 0);
     await page.evaluate(v => { window.__qr = v; }, TOKEN);
     await page.getByRole('alert').filter({ hasText: 'QR-koden er udløbet. Bed kunden opdatere siden.' }).waitFor();
-    await page.getByRole('button', { name: 'Søg kunde på e-mail' }).click();
-    await page.getByLabel('Kundens e-mail').fill('ukendt@example.com');
+    await page.getByRole('button', { name: 'Søg e-mail eller gavekortkode' }).click();
+    await page.getByLabel('Kundens e-mail eller gavekortkode (GK-…)').fill('ukendt@example.com');
     await page.getByRole('button', { name: 'Søg' }).click();
     await page.getByRole('alert').filter({ hasText: 'Kunden findes ikke.' }).waitFor();
   } finally { await close(); }
@@ -188,8 +195,8 @@ test('expired or foreign QR codes and unknown e-mails show clear messages', asyn
 test('e-mail search shows the masked e-mail and stamps are sent as via search', async () => {
   const { page, calls, close } = await open({ api: { lookup: () => [200, lookup({ via: 'search' })] } });
   try {
-    await page.getByRole('button', { name: 'Søg kunde på e-mail' }).click();
-    await page.getByLabel('Kundens e-mail').fill('anna@example.com');
+    await page.getByRole('button', { name: 'Søg e-mail eller gavekortkode' }).click();
+    await page.getByLabel('Kundens e-mail eller gavekortkode (GK-…)').fill('anna@example.com');
     await page.getByRole('button', { name: 'Søg' }).click();
     await page.getByText('a***@example.com').waitFor();
     assert.deepEqual(calls[0], ['lookup', { brandId: 'b', locationId: 'l1', email: 'anna@example.com' }]);
@@ -266,7 +273,7 @@ test('a brand with the program switched off allows no counter actions; the scope
     await page.getByLabel('Brand').selectOption('off');
     await page.getByRole('alert').filter({ hasText: 'Lukket Club er slået fra.' }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Scan QR-kode' }).isDisabled(), true);
-    assert.equal(await page.getByRole('button', { name: 'Søg kunde på e-mail' }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Søg e-mail eller gavekortkode' }).isDisabled(), true);
     await page.getByLabel('Brand').selectOption('b');
     await page.getByLabel('Afdeling').selectOption('l2');
     await page.reload();
@@ -367,4 +374,45 @@ test('an amount alone cannot submit a purchase without an order number', async()
     await page.getByLabel('Ordrenummer (obligatorisk)').fill('   ');assert.equal(await confirm.isDisabled(),true);
     assert.equal(calls.filter(([name])=>name==='stamp').length,0);
   }finally{await close();}
+});
+
+const GIFT = { id: 'f'.repeat(64), code: 'GK-AB23-CD45', name: 'Vinder Et', title: '3 retter til 2 personer', description: 'Forret: tomatsuppe\nHovedret: pizza eller pasta',
+  terms: 'Kun ved bordbooking', validUntil: '2027-01-31', test: false, expired: false, redeemedAt: null, redeemable: true };
+
+for (const [width, height] of [[1180, 820], [390, 844]]) test(`a scanned gift card is shown and redeemed once at ${width}x${height}`, async () => {
+  let attempt = 0;
+  const { page, calls, close } = await open({ width, height, api: { 'gift:lookup': () => [200, GIFT],
+    'gift:redeem': () => (++attempt === 1 ? 'abort' : [200, { ...GIFT, redeemable: false, redeemedAt: NOW }]) } });
+  try {
+    await scan(page, 'gavekort:' + 'e'.repeat(64));
+    await page.getByTestId('gift-card-name').waitFor();
+    assert.deepEqual(calls[0], ['gift:lookup', { brandId: 'b', locationId: 'l1', giftToken: 'e'.repeat(64) }]);
+    await page.getByText('Hovedret: pizza eller pasta').waitFor();
+    await page.getByRole('button', { name: 'Indløs gavekort' }).click();
+    await page.getByRole('button', { name: 'Bekræft indløsning' }).dblclick();
+    await page.getByRole('alert').filter({ hasText: 'Ingen forbindelse. Prøv igen.' }).waitFor();
+    await page.getByRole('button', { name: 'Prøv igen' }).click();
+    await page.getByText('Gavekort indløst').waitFor();
+    const redeems = calls.filter(([name]) => name === 'gift:redeem').map(([, body]) => body);
+    assert.equal(redeems.length, 2); assert.deepEqual(redeems[0], redeems[1]); assert.equal(redeems[0].giftCardId, GIFT.id); assert.match(redeems[0].idempotencyKey, /^[a-f0-9]{64}$/);
+    assert.equal(await noOverflow(page), true);
+  } finally { await close(); }
+});
+
+test('a typed gift card code is looked up; used, expired and test cards offer no redemption', async () => {
+  let reply = { ...GIFT, redeemable: false, redeemedAt: NOW };
+  const { page, calls, close } = await open({ api: { 'gift:lookup': () => [200, reply] } });
+  try {
+    for (const [card, message] of [[{ ...GIFT, redeemable: false, redeemedAt: NOW }, /Gavekortet blev indløst/], [{ ...GIFT, redeemable: false, expired: true }, /Gavekortet er udløbet/],
+      [{ ...GIFT, redeemable: false, test: true }, /testgavekort/]]) {
+      reply = card;
+      await page.getByRole('button', { name: 'Søg e-mail eller gavekortkode' }).click();
+      await page.getByLabel('Kundens e-mail eller gavekortkode (GK-…)').fill(' gk-ab23-cd45 ');
+      await page.getByRole('button', { name: 'Søg' }).click();
+      await page.getByRole('alert').filter({ hasText: message }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Indløs gavekort' }).count(), 0);
+      await page.getByRole('button', { name: 'Tilbage' }).click();
+    }
+    assert.deepEqual(calls[0], ['gift:lookup', { brandId: 'b', locationId: 'l1', giftCode: 'GK-AB23-CD45' }]);
+  } finally { await close(); }
 });

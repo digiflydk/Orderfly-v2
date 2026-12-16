@@ -150,6 +150,7 @@ export function SuperAdminSidebarClient({
         { href: '/superadmin/loyalty/stamp-card', label: 'Stempelkort', icon: Stamp },
         { href: '/superadmin/loyalty/club', label: 'Club & nyhedsbrev', icon: Mail },
         { href: '/superadmin/loyalty/discount-card', label: 'Rabatkort', icon: Percent },
+        { href: '/superadmin/loyalty/gift-cards', label: 'Gavekort', icon: Gift },
         { href: '/superadmin/loyalty/score', label: 'Kundescore', icon: Trophy },
         { href: '/merchant/stamp-card', label: 'Kassevisning', icon: ScanLine },
         { href: merchantPortal ? '/merchant/delivery' : '/superadmin/delivery', label: 'Levering', icon: MapPin },
