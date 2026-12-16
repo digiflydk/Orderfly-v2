@@ -118,6 +118,7 @@ test('newsletter offer checks actual customer and keeps canceled retry eligible'
   const imports = [...fs.readFileSync('src/app/checkout/actions.ts','utf8').matchAll(/from ['"]([^'"]+)['"]/g)].map(m=>m[1]);
   const mocks = Object.fromEntries(imports.map(name=>[name,{}]));
   mocks['@/lib/marketing/config'] = {marketingConfig:()=>({brandId:'b'})};
+  mocks['@/lib/promotion-schedule'] = require('../helpers/load-ts.cjs').loadTs('src/lib/promotion-schedule.ts');
   mocks['@/lib/promotion-rules'] = load('src/lib/promotion-rules.ts');
   mocks['@/lib/customer-identity'] = require('../helpers/load-ts.cjs').loadTs('src/lib/customer-identity.ts');
   mocks['@/lib/checkout-customer-identity'] = {findCheckoutCustomer:async()=>({ref:{id:'c'},exists:()=>true,data:()=>customer})};
