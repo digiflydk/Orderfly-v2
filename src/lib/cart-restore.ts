@@ -98,8 +98,17 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
   const minimal = items.map(item => ({ upsellId: item.upsellId, name: item.productName, quantity: item.quantity, unitPrice: item.basePrice, totalPrice: item.basePrice * item.quantity }));
   const standard = minimumCheckoutPrices(minimal, lines, catalog.discounts, [], scope);
   // An offered line asks for the upsell price (unit 0); it gets it for at most the units the offer has left.
-  const priced = checkoutLinePrices(minimal.map((item, i) => ({ ...item, totalPrice: standard[i] * item.quantity,
-    unitPrice: choices.find(c => c.cartItemId === items[i].cartItemId)?.offered ? 0 : standard[i] })), lines, catalog.discounts, catalog.upsells, scope);
+  // A line priced by a fallback campaign is relabelled; follow-up offers that depend on the parent campaign are then
+  // priced again with the new labels, so checkout (which sees only the labels) accepts the returned basket.
+  const asks = minimal.map((item, i) => ({ ...item, totalPrice: standard[i] * item.quantity,
+    unitPrice: choices.find(c => c.cartItemId === items[i].cartItemId)?.offered ? 0 : standard[i] }));
+  let priced = checkoutLinePrices(asks, lines, catalog.discounts, catalog.upsells, scope);
+  for (let pass = 0; pass < 3; pass++) {
+    const labels = asks.map((item, i) => priced[i].claimed?.upsellId ?? item.upsellId);
+    if (labels.every((label, i) => label === asks[i].upsellId)) break;
+    labels.forEach((label, i) => { asks[i].upsellId = label; });
+    priced = checkoutLinePrices(asks, lines, catalog.discounts, catalog.upsells, scope);
+  }
   const priceAt = (item: CartItem, quantity: number, price: number): CartItem =>
     ({ ...item, quantity, price, itemTotal: sumMoney([price, ...item.toppings.map(topping => topping.price)]) });
   const units = items.map((item, i) => Math.min(item.quantity, priced[i].claimed?.units ?? 0));

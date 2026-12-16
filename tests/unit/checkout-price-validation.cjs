@@ -178,6 +178,27 @@ test('a restored line priced by a fallback campaign is credited to that campaign
  const rows=new Set();
  assert.deepEqual(checkout(items,rows).sort(),['u','v']);assert.deepEqual([...rows],[1,2]);
 });
+test('a follow-up offer is priced again when its parent line is relabelled to a fallback campaign (Codex review on #976)',()=>{
+ // u (10%) on soda, a 20% standard soda discount beats it, so the soda is priced by fallback v (50%) and relabelled v.
+ // The dip offer d follows u; with no accepted u line left it must lose its discount in restore, as at checkout.
+ const standardSoda={...offer,id:'std',discountType:'product',referenceIds:['soda'],discountMethod:'percentage',discountValue:20};
+ const u={...capUpsell,id:'u',discountValue:10},v={...capUpsell,id:'v',discountValue:50};
+ const d={...capUpsell,id:'d',afterUpsellId:'u',offerProductIds:['dip'],discountValue:50};
+ const {f,sodaChoice}=restoreFixture([u,v,d],[standardSoda]);
+ const dip={id:'dip',brandId:'b',locationIds:['l'],isActive:true,productName:'Dip',price:10,categoryId:'drink'};
+ const soda={id:'soda',brandId:'b',locationIds:['l'],isActive:true,productName:'Soda',price:25,categoryId:'drink'};
+ const c={...f.catalog(),products:[structuredClone(f.product),soda,dip],discounts:[standardSoda],upsells:[u,v,d].map(x=>({...x,triggerConditions:[{type:'product_in_cart',referenceId:'pizza'}]}))};
+ const restore=choices=>f.restoreCartItems(choices,c,f.scope).items;
+ const {checkoutItems}=loadTs('src/lib/checkout-items.ts');
+ const lineOf=i=>i.id==='pizza'?{id:'pizza',categoryId:'pizza',tags:[],price:75,isCombo:false}:{id:i.id,categoryId:'drink',tags:[],price:i.id==='dip'?10:25,isCombo:false};
+ const checkout=items=>pricing.validateCheckoutPrices(checkoutItems(items),items.map(lineOf),[standardSoda],c.upsells,f.scope);
+ const items=restore([{...f.choice,quantity:1},sodaChoice('soda',1,'u'),{id:'dip',cartItemId:'dip',upsellId:'d',itemType:'product',quantity:1,toppings:[],offered:true}]);
+ const byId=Object.fromEntries(items.map(i=>[i.cartItemId,i]));
+ assert.equal(byId.soda.upsellId,'v');assert.equal(byId.soda.price,12.5);
+ assert.equal(byId.dip.price,10,'the dip loses the follow-up discount once no u line is accepted');
+ checkout(items);
+ assert.deepEqual(restore(f.cartChoices(items)).map(i=>[i.cartItemId,i.price,i.upsellId]),items.map(i=>[i.cartItemId,i.price,i.upsellId]),'a second restore is stable');
+});
 test('schedules: time slots past midnight belong to the day they start; dates fail closed',()=>{
  const {scheduledNow}=loadTs('src/lib/promotion-schedule.ts');
  const at=iso=>new Date(iso); // Copenhagen is UTC+1 in December.
