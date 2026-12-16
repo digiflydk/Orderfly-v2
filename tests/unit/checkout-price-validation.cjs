@@ -31,9 +31,11 @@ test('accepts genuine product/category discounts and base prices, rejects expire
 });
 test('accepts triggered upsell price but rejects untriggered, self-triggered or excessive reduction',()=>{
  const upsell={...offer,discountType:'percentage',discountValue:10,offerType:'product',offerProductIds:['soda'],offerCategoryIds:[],triggerConditions:[{type:'product_in_cart',referenceId:'p'}]};
- const soda={id:'soda',name:'Soda',quantity:1,unitPrice:22.5,totalPrice:22.5};
+ const soda={id:'soda',name:'Soda',quantity:1,unitPrice:22.5,totalPrice:22.5,upsellId:'d'};
  const sodaCatalog={id:'soda',categoryId:'drink',tags:[],price:25,isCombo:false};
  pricing.validateCheckoutPrices([item,soda],[...catalog,sodaCatalog],[],[upsell],scope);
+ // Without an upsellId the line never accepted the offer, so the upsell price is not available to it (#975).
+ assert.throws(()=>pricing.validateCheckoutPrices([item,{...soda,upsellId:undefined}],[...catalog,sodaCatalog],[],[upsell],scope),/Basket prices/);
  assert.throws(()=>pricing.validateCheckoutPrices([soda],[sodaCatalog],[],[upsell],scope));
  assert.throws(()=>pricing.validateCheckoutPrices([item,{...soda,unitPrice:1,totalPrice:1}],[...catalog,sodaCatalog],[],[upsell],scope));
  assert.throws(()=>pricing.validateCheckoutPrices([soda],[sodaCatalog],[],[{...upsell,triggerConditions:[{type:'product_in_cart',referenceId:'soda'}]}],scope));
@@ -113,6 +115,89 @@ test('cart restore keeps the offer price for the capped units and moves the exce
  // More pizzas raise the allowance: the offer line grows back only through the customer's own choice.
  const more=f.restoreCartItems([{...f.choice,quantity:3},{...choices[1]}],c,f.scope).items;
  assert.deepEqual(more.map(i=>[i.quantity,i.price]),[[3,75],[3,12.5]]);
+});
+// #975: excess units join an existing normal-price line; only upsell lines claim upsell units; the pricing campaign is credited.
+function restoreFixture(upsells,discounts=[]){
+ const f=require('../helpers/cart-fixture.cjs');
+ const soda={id:'soda',brandId:'b',locationIds:['l'],isActive:true,productName:'Soda',price:25,categoryId:'drink'};
+ const c={...f.catalog(),products:[structuredClone(f.product),soda],discounts,upsells:upsells.map(u=>({...u,triggerConditions:[{type:'product_in_cart',referenceId:'pizza'}]}))};
+ const restore=choices=>f.restoreCartItems(choices,c,f.scope).items;
+ const {checkoutItems}=loadTs('src/lib/checkout-items.ts');
+ const checkout=(items,rows)=>pricing.validateCheckoutPrices(checkoutItems(items),items.map(i=>i.id==='pizza'?{id:'pizza',categoryId:'pizza',tags:[],price:75,isCombo:false}:sodaLine),discounts,c.upsells,f.scope,rows);
+ const sodaChoice=(cartItemId,quantity,upsellId,offered=!!upsellId)=>({id:'soda',cartItemId,...(upsellId?{upsellId}:{}),itemType:'product',quantity,toppings:[],offered});
+ return {f,restore,checkout,sodaChoice,view:items=>items.map(i=>[i.cartItemId,i.quantity,i.price,i.upsellId])};
+}
+test('excess upsell units join the existing normal-price line for the same product and options, and restores stay stable (#975)',()=>{
+ const {f,restore,checkout,sodaChoice,view}=restoreFixture([capUpsell]);
+ // A later quantity change on the offer line adds to the earlier split line instead of a new "-2" line.
+ const items=restore([{...f.choice,quantity:1},sodaChoice('soda-line',3,'u'),sodaChoice('soda-line-1',2)]);
+ assert.deepEqual(view(items),[['line',1,75,undefined],['soda-line',1,12.5,'u'],['soda-line-1',4,25,undefined]]);
+ // A normal-price line before the offer line is used too.
+ assert.deepEqual(view(restore([{...f.choice,quantity:1},sodaChoice('plain',1),sodaChoice('soda-line',2,'u')])),
+  [['line',1,75,undefined],['plain',2,25,undefined],['soda-line',1,12.5,'u']]);
+ // Two offer lines over their caps share one new normal-price line.
+ const two=restoreFixture([capUpsell,{...capUpsell,id:'v',discountValue:10}]);
+ assert.deepEqual(two.view(two.restore([{...f.choice,quantity:1},sodaChoice('a',2,'u'),sodaChoice('b',2,'v')])),
+  [['line',1,75,undefined],['a',1,12.5,'u'],['a-1',2,25,undefined],['b',1,22.5,'v']]);
+ let again=items;
+ for(let i=0;i<3;i++){again=restore(f.cartChoices(again));assert.deepEqual(view(again),view(items));}
+ const rows=new Set();
+ assert.deepEqual(checkout(again,rows),['u']);assert.deepEqual([...rows],[1]);
+});
+test('excess units never join a line with other options (#975)',()=>{
+ const f=require('../helpers/cart-fixture.cjs');
+ const c={...f.catalog(),products:[structuredClone(f.product),{id:'soda',brandId:'b',locationIds:['l'],isActive:true,productName:'Soda',price:25,categoryId:'drink'}],
+  upsells:[{...capUpsell,offerProductIds:['pizza'],triggerConditions:[{type:'product_in_cart',referenceId:'soda'}]}]};
+ const items=f.restoreCartItems([{id:'soda',cartItemId:'soda',itemType:'product',quantity:1,toppings:[],offered:false},
+  {...f.choice,cartItemId:'cheese',toppings:['Cheese'],quantity:1},{...f.choice,upsellId:'u',offered:true,quantity:3}],c,f.scope).items;
+ assert.deepEqual(items.map(i=>[i.cartItemId,i.quantity,i.price,i.toppings.length]),[['soda',1,25,0],['cheese',1,75,1],['line',1,37.5,0],['line-1',2,75,0]]);
+});
+test('a line with only a standard discount does not take an upsell allowance (#975)',()=>{
+ const standard={...offer,id:'std',referenceIds:['soda'],discountValue:20};
+ const {f,restore,checkout,sodaChoice,view}=restoreFixture([capUpsell],[standard]);
+ // The standard-discount line comes first and is below its list price, yet only the upsell line draws on the offer.
+ const sodaItem={id:'soda',cartItemId:'std-line',itemType:'product',productName:'Soda',quantity:1,basePrice:25,price:20,itemTotal:20,toppings:[],brandId:'b',categoryId:'drink'};
+ const choices=[{...f.choice,quantity:1},...f.cartChoices([sodaItem]),sodaChoice('soda-line',1,'u')];
+ const items=restore(choices);
+ assert.deepEqual(view(items),[['line',1,75,undefined],['std-line',1,20,undefined],['soda-line',1,12.5,'u']]);
+ const rows=new Set();
+ assert.deepEqual(checkout(items,rows),['u']);assert.deepEqual([...rows],[2]);
+ // At checkout a line without an upsellId cannot take the upsell price either.
+ assert.throws(()=>checkout([items[0],{...items[1],price:12.5,itemTotal:12.5},items[2]]),/Basket prices|højst/);
+});
+test('a restored line priced by a fallback campaign is credited to that campaign (#975)',()=>{
+ const fallback={...capUpsell,id:'v',discountValue:10};
+ const {f,restore,checkout,sodaChoice,view}=restoreFixture([capUpsell,fallback]);
+ // One pizza: campaign u covers one soda; the second u line is priced by campaign v and now names it.
+ const items=restore([{...f.choice,quantity:1},sodaChoice('first',1,'u'),sodaChoice('second',1,'u')]);
+ assert.deepEqual(view(items),[['line',1,75,undefined],['first',1,12.5,'u'],['second',1,22.5,'v']]);
+ assert.deepEqual(view(restore(f.cartChoices(items))),view(items));
+ // The browser adopts the new campaign on its next refresh, though the price is unchanged.
+ const {cartPriceSignature}=loadTs('src/lib/cart-utils.ts');
+ assert.notEqual(cartPriceSignature(items),cartPriceSignature(items.map(i=>i.cartItemId==='second'?{...i,upsellId:'u'}:i)));
+ const rows=new Set();
+ assert.deepEqual(checkout(items,rows).sort(),['u','v']);assert.deepEqual([...rows],[1,2]);
+});
+test('a follow-up offer is priced again when its parent line is relabelled to a fallback campaign (Codex review on #976)',()=>{
+ // u (10%) on soda, a 20% standard soda discount beats it, so the soda is priced by fallback v (50%) and relabelled v.
+ // The dip offer d follows u; with no accepted u line left it must lose its discount in restore, as at checkout.
+ const standardSoda={...offer,id:'std',discountType:'product',referenceIds:['soda'],discountMethod:'percentage',discountValue:20};
+ const u={...capUpsell,id:'u',discountValue:10},v={...capUpsell,id:'v',discountValue:50};
+ const d={...capUpsell,id:'d',afterUpsellId:'u',offerProductIds:['dip'],discountValue:50};
+ const {f,sodaChoice}=restoreFixture([u,v,d],[standardSoda]);
+ const dip={id:'dip',brandId:'b',locationIds:['l'],isActive:true,productName:'Dip',price:10,categoryId:'drink'};
+ const soda={id:'soda',brandId:'b',locationIds:['l'],isActive:true,productName:'Soda',price:25,categoryId:'drink'};
+ const c={...f.catalog(),products:[structuredClone(f.product),soda,dip],discounts:[standardSoda],upsells:[u,v,d].map(x=>({...x,triggerConditions:[{type:'product_in_cart',referenceId:'pizza'}]}))};
+ const restore=choices=>f.restoreCartItems(choices,c,f.scope).items;
+ const {checkoutItems}=loadTs('src/lib/checkout-items.ts');
+ const lineOf=i=>i.id==='pizza'?{id:'pizza',categoryId:'pizza',tags:[],price:75,isCombo:false}:{id:i.id,categoryId:'drink',tags:[],price:i.id==='dip'?10:25,isCombo:false};
+ const checkout=items=>pricing.validateCheckoutPrices(checkoutItems(items),items.map(lineOf),[standardSoda],c.upsells,f.scope);
+ const items=restore([{...f.choice,quantity:1},sodaChoice('soda',1,'u'),{id:'dip',cartItemId:'dip',upsellId:'d',itemType:'product',quantity:1,toppings:[],offered:true}]);
+ const byId=Object.fromEntries(items.map(i=>[i.cartItemId,i]));
+ assert.equal(byId.soda.upsellId,'v');assert.equal(byId.soda.price,12.5);
+ assert.equal(byId.dip.price,10,'the dip loses the follow-up discount once no u line is accepted');
+ checkout(items);
+ assert.deepEqual(restore(f.cartChoices(items)).map(i=>[i.cartItemId,i.price,i.upsellId]),items.map(i=>[i.cartItemId,i.price,i.upsellId]),'a second restore is stable');
 });
 test('schedules: time slots past midnight belong to the day they start; dates fail closed',()=>{
  const {scheduledNow}=loadTs('src/lib/promotion-schedule.ts');

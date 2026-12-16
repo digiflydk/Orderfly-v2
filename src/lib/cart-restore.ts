@@ -98,22 +98,41 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
   const minimal = items.map(item => ({ upsellId: item.upsellId, name: item.productName, quantity: item.quantity, unitPrice: item.basePrice, totalPrice: item.basePrice * item.quantity }));
   const standard = minimumCheckoutPrices(minimal, lines, catalog.discounts, [], scope);
   // An offered line asks for the upsell price (unit 0); it gets it for at most the units the offer has left.
-  const priced = checkoutLinePrices(minimal.map((item, i) => ({ ...item, totalPrice: standard[i] * item.quantity,
-    unitPrice: choices.find(c => c.cartItemId === items[i].cartItemId)?.offered ? 0 : standard[i] })), lines, catalog.discounts, catalog.upsells, scope);
-  const ids = new Set(items.map(item => item.cartItemId));
+  // A line priced by a fallback campaign is relabelled; follow-up offers that depend on the parent campaign are then
+  // priced again with the new labels, so checkout (which sees only the labels) accepts the returned basket.
+  const asks = minimal.map((item, i) => ({ ...item, totalPrice: standard[i] * item.quantity,
+    unitPrice: choices.find(c => c.cartItemId === items[i].cartItemId)?.offered ? 0 : standard[i] }));
+  let priced = checkoutLinePrices(asks, lines, catalog.discounts, catalog.upsells, scope);
+  for (let pass = 0; pass < 3; pass++) {
+    const labels = asks.map((item, i) => priced[i].claimed?.upsellId ?? item.upsellId);
+    if (labels.every((label, i) => label === asks[i].upsellId)) break;
+    labels.forEach((label, i) => { asks[i].upsellId = label; });
+    priced = checkoutLinePrices(asks, lines, catalog.discounts, catalog.upsells, scope);
+  }
   const priceAt = (item: CartItem, quantity: number, price: number): CartItem =>
     ({ ...item, quantity, price, itemTotal: sumMoney([price, ...item.toppings.map(topping => topping.price)]) });
-  const pricedItems = items.flatMap((item, i) => {
-    const claimed = priced[i].claimed, units = claimed ? Math.min(item.quantity, claimed.units) : 0;
-    if (!units) return [priceAt(item, item.quantity, standard[i])];
-    const offerPrice = ore(claimed!.unit) / 100;
-    if (units === item.quantity) return [priceAt(item, units, offerPrice)];
-    // PO decision 2026-12-16: units beyond the offer's cap move to their own line at the normal price.
+  const units = items.map((item, i) => Math.min(item.quantity, priced[i].claimed?.units ?? 0));
+  // PO decision 2026-12-16: units beyond the offer's cap are charged at the normal price. They join a normal-price
+  // line for the same product and options when the basket has one (#975), else a new line right after the offer.
+  const same = (item: CartItem) => JSON.stringify([item.id, item.itemType, item.toppings.map(t => [t.id ?? t.name, t.quantity ?? 1]).sort(), item.comboSelections]);
+  const normal = items.map((item, i) => units[i] || item.upsellId ? undefined : priceAt(item, item.quantity, standard[i]));
+  const ids = new Set(items.map(item => item.cartItemId));
+  const added: (CartItem | undefined)[] = [];
+  items.forEach((item, i) => {
+    const extra = item.quantity - units[i];
+    if (!units[i] || !extra) return;
+    const target = [...normal, ...added].find(line => line && same(line) === same(item) && line.quantity + extra <= 100);
+    if (target) { Object.assign(target, priceAt(target, target.quantity + extra, standard[i])); return; }
     let n = 1;
     while (ids.has(`${item.cartItemId}-${n}`)) n++;
     ids.add(`${item.cartItemId}-${n}`);
-    const { upsellId: _offer, ...normal } = item;
-    return [priceAt(item, units, offerPrice), priceAt({ ...normal, cartItemId: `${item.cartItemId}-${n}` }, item.quantity - units, standard[i])];
+    const { upsellId: _offer, ...rest } = item;
+    added[i] = priceAt({ ...rest, cartItemId: `${item.cartItemId}-${n}` }, extra, standard[i]);
   });
+  // The offer line names the campaign that priced it, so checkout and the upsell report credit that campaign.
+  const pricedItems = items.flatMap((item, i) => [
+    normal[i] ?? (units[i] ? priceAt({ ...item, upsellId: priced[i].claimed!.upsellId }, units[i], ore(priced[i].claimed!.unit) / 100) : priceAt(item, item.quantity, standard[i])),
+    ...(added[i] ? [added[i]!] : []),
+  ]);
   return { items: pricedItems, removed };
 }

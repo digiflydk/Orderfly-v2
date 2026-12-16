@@ -616,6 +616,8 @@ export type ComboMenu = {
   dineInOnly?: boolean;
   isTestData?: boolean;
   upgradeProductIds?: string[];
+  /** Optional topping groups not offered inside this menu because it already covers them (e.g. extra drinks when a drink is included). Required groups stay. */
+  excludedToppingGroupIds?: string[];
   id: string;
   brandId: string;
   locationIds: string[];
