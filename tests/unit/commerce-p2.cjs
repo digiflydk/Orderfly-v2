@@ -63,10 +63,12 @@ test('combo menu and restored cart share Copenhagen schedule and fulfillment eli
  assert.equal(comboEligible(dineIn,{brandId:'b',locationId:'l',now}),false);
  assert.equal(restoreCartItems([choice],{...catalog,combos:[dineIn]},{...scope,deliveryType:'delivery',now}).removed,1);
 });
-test('rendered combos require every configured product to be available in the scoped menu',()=>{
- const combo={productGroups:[{productIds:['p','side']}]};
+test('rendered combos stay available while every group can still be completed by available products (PO decision #972)',()=>{
+ const combo={productGroups:[{productIds:['p','side'],minSelection:1,maxSelection:1}]};
  assert.equal(comboProductsAvailable(combo,[{id:'p'},{id:'side'}]),true);
- assert.equal(comboProductsAvailable(combo,[{id:'p'}]),false);
+ assert.equal(comboProductsAvailable(combo,[{id:'p'}]),true);
+ assert.equal(comboProductsAvailable({productGroups:[{productIds:['p','side'],minSelection:2,maxSelection:2}]},[{id:'p'}]),false);
+ assert.equal(comboProductsAvailable(combo,[{id:'other'}]),false);
  assert.equal(comboProductsAvailable({productGroups:[]},[{id:'p'}]),false);
 });
 test('virtual category preserves products without altering native promotion scope; search matches name and description',()=>{

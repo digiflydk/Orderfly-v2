@@ -23,7 +23,10 @@ export function checkoutLinePrices(items: MinimalCartItem[], catalog: CatalogPri
   const standardPrices = catalog.map(line => discounts.filter(d => active(d) && !line.isCombo &&
     ((d.discountType === 'product' && d.referenceIds.includes(line.id)) || (d.discountType === 'category' && !!line.categoryId && d.referenceIds.includes(line.categoryId))))
     .reduce((price,d) => Math.min(price,discountedUnit(line.price,d.discountMethod,d.discountValue)),line.price));
-  const live = upsells.filter(active), used = new Map<string, number>();
+  // Legacy campaign rows may lack a list; read them as empty so one old row cannot break every checkout.
+  const list = <T,>(value: T[] | undefined) => Array.isArray(value) ? value : [];
+  const live = upsells.filter(active).map(upsell => ({ ...upsell, offerProductIds: list(upsell.offerProductIds),
+    offerCategoryIds: list(upsell.offerCategoryIds), triggerConditions: list(upsell.triggerConditions) })), used = new Map<string, number>();
 
   return items.map((item, index) => {
     const line = catalog[index];

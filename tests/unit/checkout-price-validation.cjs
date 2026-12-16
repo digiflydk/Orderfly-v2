@@ -142,4 +142,7 @@ test('a line is priced by the upsell whose units it claims, and legacy upsells w
  const legacy={...a};delete legacy.locationIds;delete legacy.orderTypes;
  pricing.validateCheckoutPrices([pizza,soda(undefined,25)],[...catalog,sodaCatalog],[],[legacy],scope);
  assert.throws(()=>pricing.validateCheckoutPrices([pizza,soda('A',12.5)],[...catalog,sodaCatalog],[],[legacy],scope));
+ const partial={...a};delete partial.offerCategoryIds;delete partial.triggerConditions;
+ pricing.validateCheckoutPrices([pizza,soda(undefined,25)],[...catalog,sodaCatalog],[],[partial],scope);
+ assert.throws(()=>pricing.validateCheckoutPrices([pizza,soda('A',12.5)],[...catalog,sodaCatalog],[],[partial],scope));
 });
