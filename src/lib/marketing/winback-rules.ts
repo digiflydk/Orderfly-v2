@@ -18,15 +18,15 @@ export const winbackEnabled = (brandId: string) => winbackBrands().includes(bran
 
 type PurchaseSources = {
   customer?: { lastOrderDate?: unknown; externalPurchaseStats?: { dully?: { lastPurchaseAt?: unknown } } } | null;
-  member?: { lastPurchaseAt?: number; lastActivityAt?: number } | null;
+  member?: { lastPurchaseAt?: number } | null;
 };
 /** Latest purchase across Orderfly orders, imported Dully orders and Club purchase stamps. */
 export function lastPurchaseAt({ customer, member }: PurchaseSources): number | null {
   const times = [
     asDate(customer?.lastOrderDate)?.getTime(),
     asDate(customer?.externalPurchaseStats?.dully?.lastPurchaseAt)?.getTime(),
-    // Members stamped before the field existed fall back to their latest Club activity.
-    member ? member.lastPurchaseAt ?? member.lastActivityAt : undefined,
+    // Only purchase stamps count: a welcome or profile bonus is not a purchase.
+    member?.lastPurchaseAt,
   ].filter((t): t is number => typeof t === 'number' && Number.isFinite(t));
   return times.length ? Math.max(...times) : null;
 }

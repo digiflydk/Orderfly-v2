@@ -84,7 +84,7 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
   const counts = { accepted: 0, suppressed: 0, failed: 0, uncertain: 0, noCode: 0 };
   const config = marketingConfig(brandId);
   if (!config) return counts;
-  const jobs = (await db.collection(OUTBOX).where('state', '==', 'pending').limit(50).get()).docs.filter(doc => doc.data().brandId === brandId);
+  const jobs = (await db.collection(OUTBOX).where('brandId', '==', brandId).where('state', '==', 'pending').limit(50).get()).docs;
   if (!jobs.length) return counts;
   const provider = makeProvider(config);
   // A provider failure changes no job: they stay pending and expire after the stage window.

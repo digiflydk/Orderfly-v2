@@ -12,7 +12,7 @@ Owner decision 2026-12-16. A customer who has not bought for 3, 6 or 9 weeks get
 
 - `customers.lastOrderDate`: paid Orderfly orders (settlement);
 - `customers.externalPurchaseStats.dully.lastPurchaseAt`: Dully orders from the daily import ([customer-dully-purchases.md](customer-dully-purchases.md)); the owner approved this marketing use on 2026-12-16;
-- `loyaltyMembers.lastPurchaseAt`: the latest Club purchase stamp (counter or Orderfly order). A member stamped before the field existed falls back to `lastActivityAt`.
+- `loyaltyMembers.lastPurchaseAt`: the latest Club purchase stamp (counter or Orderfly order). Welcome and profile bonuses, redemptions and corrections are not purchases and never count; counter purchases made before release 1.18.0 are not recorded, so those members are covered by their Orderfly and Dully orders until their next purchase stamp.
 
 A customer with no purchase is never mailed.
 

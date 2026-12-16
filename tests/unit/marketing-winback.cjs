@@ -33,7 +33,7 @@ test('the latest purchase is taken across Orderfly orders, Dully imports and Clu
  const timestamp=ms=>({toDate:()=>new Date(ms)});
  assert.equal(rules.lastPurchaseAt({customer:{lastOrderDate:timestamp(ago(30)),externalPurchaseStats:{dully:{lastPurchaseAt:new Date(ago(10)).toISOString()}}},member:{lastPurchaseAt:ago(40)}}),ago(10));
  assert.equal(rules.lastPurchaseAt({customer:{},member:{lastPurchaseAt:ago(5),lastActivityAt:ago(1)}}),ago(5));
- assert.equal(rules.lastPurchaseAt({customer:{},member:{lastActivityAt:ago(8)}}),ago(8));
+ assert.equal(rules.lastPurchaseAt({customer:{},member:{lastActivityAt:ago(8)}}),null); // a welcome bonus is not a purchase
  assert.equal(rules.lastPurchaseAt({customer:{},member:null}),null);
  assert.deepEqual(rules.winbackBrands(),['b']);
 });

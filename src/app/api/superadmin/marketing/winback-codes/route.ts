@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     let data, rows;
     try {
         data = JSON.parse(body);
-        if (!data || typeof data !== 'object' || !id.test(data.brandId || '') || typeof data.csv !== 'string')
+        if (!data || typeof data !== 'object' || typeof data.brandId !== 'string' || !id.test(data.brandId) || typeof data.csv !== 'string')
             return invalid();
         rows = parseCodes(data.csv);
     }
