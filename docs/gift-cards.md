@@ -8,13 +8,14 @@ Superadmin issues a gift card by hand to a named recipient, for example a compet
 - Fields: recipient name and e-mail, title (what the card covers), description and terms (one line per point), last valid day (`YYYY-MM-DD`, valid through that whole Copenhagen day; not in the past) and an optional https booking link.
 - A link can prefill the form: `?brand=<id>&title=…&description=…&terms=…&validUntil=…&bookingUrl=…&name=…&email=…`. Nothing is created or sent until the form is submitted.
 - **Udsted og send gavekort** creates a live card. **Send testmail** creates a test card: the subject gets `[TEST] `, and the card can be scanned but never redeemed.
+- Each filled-in form carries a random request key (new when a field changes or a card was created). A repeated request with the same key returns the same card and only resends its mail if it was not accepted (`giftCardRequests`), so an unknown result never creates a second card.
 - The list shows code, recipient, validity, mail status and redemption. **Send igen** retries a mail that failed or whose result is unknown.
 
 ## Data and secrets
 
 - A random 32-byte token is the QR secret. The card document id is `sha256(["gift-card", token])`; the token itself is kept (`pendingToken`) only until the mail is accepted by the notification platform, then removed. A retry reuses the same token and idempotency key, so the platform never delivers two different codes.
 - A short code `GK-XXXX-XXXX` (alphabet without I, O, 0, 1) is the fallback when the QR code cannot be scanned; `giftCardCodes` keeps it unique per brand.
-- Collections: `giftCards`, `giftCardCodes` (see [firestore-schema.md](firestore-schema.md)). Two winners per campaign, so growth is negligible.
+- Collections: `giftCards`, `giftCardCodes`, `giftCardRequests` (see [firestore-schema.md](firestore-schema.md)). Two winners per campaign, so growth is negligible.
 
 ## E-mail
 

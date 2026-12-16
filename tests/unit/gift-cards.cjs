@@ -35,14 +35,15 @@ function setup(){
 }
 const input={brandId:'brand',name:'Vinder Et',email:'Vinder@Example.com',title:'3 retter til 2 personer',
   description:'Forret: tomatsuppe eller bruschetta\r\nHovedret: pizza eller pasta\nDessert: tiramisu',terms:'Fra kl. 15\nKun ved bordbooking',
-  validUntil:'2027-01-31',bookingUrl:'https://esmeraldapizza.dk/bordbooking',test:false};
+  validUntil:'2027-01-31',bookingUrl:'https://esmeraldapizza.dk/bordbooking',test:false,requestKey:'a'.repeat(64)};
 function client(fail){const sent=[];return {sent,send:async m=>{sent.push(m);if(fail)throw fail;}};}
 const rows=c=>[...db.rows].filter(([p])=>p.startsWith(c+'/')).map(([p,v])=>({id:p.split('/')[1],...v}));
 const rejects=(p,code)=>assert.rejects(p,e=>e.code===code);
 const scope={brandId:'brand',locationId:'l1'},key=n=>String(n).padStart(64,'0');
 
+let seq=0;const fresh=()=>(++seq).toString(16).padStart(64,'0');
 async function issue(over={},mail=client()){
-  const result=await gift.issueGiftCard(db,actor('owner'),{...input,...over},NOW,mail);
+  const result=await gift.issueGiftCard(db,actor('owner'),{...input,requestKey:fresh(),...over},NOW,mail);
   const token=new URL(mail.sent.at(-1).variables.qr_url).pathname.split('/').pop();
   return {...result,mail,token,card:db.rows.get('giftCards/'+result.giftCardId)};
 }
@@ -131,4 +132,17 @@ test('the QR image route encodes exactly the gift card payload and rejects other
   const {data,info}=await sharp(Buffer.from(await ok.arrayBuffer())).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.equal(jsQR(new Uint8ClampedArray(data),info.width,info.height).data,'gavekort:'+token);
   for(const bad of ['AB'.repeat(32),'ab'.repeat(31),'../x'])assert.equal((await GET(new Request('https://orderfly.dk/x'),{params:Promise.resolve({token:bad})})).status,404);
+});
+
+test('repeating an issue request returns the same card and never mails a second code',async()=>{
+  setup();
+  const lost=client(new platform.NotificationPlatformError('provider_result_unknown',true));
+  const a=await gift.issueGiftCard(db,actor('owner'),input,NOW,lost);
+  const retry=client(),b=await gift.issueGiftCard(db,actor('owner'),input,NOW,retry);
+  assert.equal(b.giftCardId,a.giftCardId);assert.equal(b.mailState,'accepted');assert.equal(retry.sent[0].idempotencyKey,lost.sent[0].idempotencyKey);
+  const again=client(),c=await gift.issueGiftCard(db,actor('owner'),input,NOW,again);
+  assert.equal(c.giftCardId,a.giftCardId);assert.equal(c.mailState,'accepted');assert.equal(again.sent.length,0);
+  assert.equal(rows('giftCards').length,1);
+  // A test send with the same form key is a separate card.
+  await gift.issueGiftCard(db,actor('owner'),{...input,test:true},NOW,client());assert.equal(rows('giftCards').length,2);
 });

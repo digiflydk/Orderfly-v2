@@ -15,7 +15,7 @@ import { GIFT_CODE } from './gift-card-qr';
 // winner). The e-mail carries a QR code with a secret token; only its hash is
 // stored. Staff scan it in the counter view (or type the short code) and redeem
 // it once. Test cards are mailed with a [TEST] subject and are never redeemable.
-export const GIFT_CARDS = { cards: 'giftCards', codes: 'giftCardCodes' } as const;
+export const GIFT_CARDS = { cards: 'giftCards', codes: 'giftCardCodes', requests: 'giftCardRequests' } as const;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const QR_ORIGIN = 'https://orderfly.dk';
 
@@ -28,6 +28,8 @@ export const issueSchema = z.object({
   validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   bookingUrl: z.union([z.literal(''), z.string().trim().max(500).url().refine(v => /^https:\/\/[^\s"'<>\\]+$/.test(v))]),
   test: z.boolean(),
+  // One key per filled-in form: a retry after an unknown result returns the same card instead of a second one.
+  requestKey: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 export const giftLookupSchema = z.union([
   z.object({ brandId: id, locationId: id, giftToken: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
@@ -53,12 +55,16 @@ export async function issueGiftCard(db: Firestore, actor: AdminActor, raw: z.inp
   await requireIssuer(db, actor, input.brandId);
   if (input.validUntil < copenhagenDay(now)) throw new LoyaltyError('invalid_input', 400);
   if (!loyaltyMailConfig(input.brandId)) throw new LoyaltyError('mail_configuration_required', 503);
+  const requestRef = db.collection(GIFT_CARDS.requests).doc(hashKey('gift-card-request', input.brandId, input.test ? 'test' : 'live', input.requestKey));
   const token = randomBytes(32).toString('hex'), giftCardId = cardId(token);
   // A short code that is already taken is replaced by a new one (32^8 codes, so this is rare).
   for (let attempt = 0; ; attempt++) {
     const code = newCode(), codeRef = db.collection(GIFT_CARDS.codes).doc(codeId(input.brandId, code));
     const created = await db.runTransaction(async tx => {
-      if ((await tx.get(codeRef)).exists) return false;
+      const [taken, request] = await Promise.all([tx.get(codeRef), tx.get(requestRef)]);
+      if (request.exists) return String(request.data()?.giftCardId);
+      if (taken.exists) return false;
+      tx.create(requestRef, { brandId: input.brandId, giftCardId, createdAt: now });
       tx.create(codeRef, { brandId: input.brandId, giftCardId });
       tx.create(db.collection(GIFT_CARDS.cards).doc(giftCardId), {
         brandId: input.brandId, code, name: input.name, email: input.email, title: input.title, description: input.description, terms: input.terms,
@@ -68,12 +74,17 @@ export async function issueGiftCard(db: Firestore, actor: AdminActor, raw: z.inp
         createdAt: now, createdBy: principalKey(actor.identity), createdByName: actor.name,
         redeemedAt: null, redeemedBy: null, redeemedByName: null, redeemedLocationId: null,
       });
-      return true;
+      return giftCardId;
     });
-    if (created) break;
+    if (created) return { giftCardId: created, mailState: await retryMail(created) };
     if (attempt >= 4) throw new LoyaltyError('unavailable', 503);
   }
-  return { giftCardId, mailState: await sendGiftCardMail(db, actor, input.brandId, giftCardId, now, client) };
+
+  // A repeated request sends the existing card's mail only if it was not accepted yet.
+  async function retryMail(id: string) {
+    const card = (await db.collection(GIFT_CARDS.cards).doc(id).get()).data();
+    return card?.pendingToken ? sendGiftCardMail(db, actor, input.brandId, id, now, client) : String(card?.mailState);
+  }
 }
 
 // Sends (or retries) the card's mail. The platform deduplicates on the idempotency key,

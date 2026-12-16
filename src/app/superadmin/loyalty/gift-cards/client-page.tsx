@@ -18,12 +18,13 @@ const errors: Record<string, string> = {
 };
 const mailLabels: Record<string, string> = { accepted: 'Sendt', pending: 'Afventer', failed: 'Fejlede', uncertain: 'Ukendt resultat' };
 const day = (value: string) => new Intl.DateTimeFormat('da-DK', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T12:00:00Z'));
+const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
 const time = (value: number) => new Intl.DateTimeFormat('da-DK', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Copenhagen' }).format(new Date(value));
 
 export function GiftCardAdmin({ brandId, brandName, draft, initial }: { brandId: string; brandName: string; draft: GiftCardDraft; initial: Row[] }) {
-  const [rows, setRows] = useState(initial), [form, setForm] = useState(draft);
+  const [rows, setRows] = useState(initial), [form, setForm] = useState(draft), [requestKey, setRequestKey] = useState(newKey);
   const [pending, start] = useTransition(), [error, setError] = useState(''), [message, setMessage] = useState('');
-  const field = (key: keyof GiftCardDraft) => ({ id: `gift-${key}`, value: form[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }) });
+  const field = (key: keyof GiftCardDraft) => ({ id: `gift-${key}`, value: form[key], onChange: (e: { target: { value: string } }) => { setForm({ ...form, [key]: e.target.value }); setRequestKey(newKey()); } });
   function run(fn: () => Promise<{ ok: true; mailState: string; rows: Row[] } | { ok: false; error: string }>, success: (mailState: string) => string) {
     setError(''); setMessage('');
     start(async () => {
@@ -35,7 +36,13 @@ export function GiftCardAdmin({ brandId, brandName, draft, initial }: { brandId:
       } catch { setError('Handlingen kunne ikke gennemføres. Genindlæs siden og prøv igen.'); }
     });
   }
-  const issue = (test: boolean) => run(() => issueGiftCardAction({ brandId, ...form, test }),
+  // The key stays the same until the form changes or a card was created, so a retry after an
+  // unknown result never creates a second card. The server keeps test and live requests apart.
+  const issue = (test: boolean) => run(async () => {
+    const result = await issueGiftCardAction({ brandId, ...form, test, requestKey });
+    if (result.ok) setRequestKey(newKey());
+    return result;
+  },
     () => test ? `Testmail sendt til ${form.email}. Testgavekortet kan scannes, men ikke indløses.` : `Gavekortet er sendt til ${form.email}.`);
   return <div className="space-y-6" aria-busy={pending}>
     {error && <p role="alert" className="rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>}
