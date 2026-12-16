@@ -35,6 +35,11 @@ export const toppingOverridesSchema = z.record(catalogIdentifier, z.object({
   isAvailable: z.boolean().optional(),
 }).strict()).refine(value => Object.keys(value).length <= 500, 'For mange tilvalgsindstillinger.');
 
+/** Single choice: one type (selectionMode) or one item in total (maxSelection 1), as in the storefront. */
+export function singleChoiceDefaultError(group: {selectionMode?:string;maxSelection?:number}, options: {isDefault?:boolean;isActive?:boolean}[]): string | null {
+  const single = group.selectionMode === 'single' || group.maxSelection === 1;
+  return single && options.filter(option => option.isDefault === true && option.isActive !== false).length > 1 ? 'En gruppe med ét valg kan højst have ét standardvalg.' : null;
+}
 type Group = {id:string;kind?:string;selectionMode?:string;minSelection?:number;maxSelection?:number};
 type Option = {productId?:string;id:string;groupId:string;locationIds?:string[];price?:number;isDefault?:boolean;maxQuantity?:number};
 export function validateToppingOverrides(value: unknown, attached: string[], groups: Group[], options: Option[], locations: string[]): string | null {

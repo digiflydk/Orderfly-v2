@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookCopy, LayoutDashboard, Settings, ShoppingBag, ListChecks, Shield } from 'lucide-react';
+import { LayoutDashboard, Settings, ShoppingBag, ListChecks, Shield } from 'lucide-react';
 
 import {
   SidebarContent,
@@ -19,7 +19,6 @@ import { ReleaseVersion } from '@/components/common/release-version';
 
 const menuItems = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/admin/menu', label: 'Menu', icon: BookCopy },
   { href: '/admin/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/admin/settings', label: 'Settings', icon: Settings },
   { href: '/admin/backlog', label: 'Backlog', icon: ListChecks },

@@ -61,6 +61,30 @@ export async function listLocationCatalog(collection:string,brandId?:string){
   }
   return [...result.values()];
 }
+const productUseLimit=500;
+// Bounded reads are deliberately fail-closed rather than silently ignoring usage.
+export async function boundedProducts(tx:FirebaseFirestore.Transaction,query:FirebaseFirestore.Query){
+  const rows=await tx.get(query.limit(productUseLimit+1));
+  if(rows.size>productUseLimit)throw new Error('Rækken bruges på for mange produkter til denne handling.');
+  return rows.docs.map(row=>row.data());
+}
+/**
+ * Products matching `query` that belong to the brands owning `locationIds`.
+ * With `soldOnly`, only products sold at one of those locations count; an empty
+ * product locationIds means every location of the product's brand.
+ */
+export async function catalogProductUse(tx:FirebaseFirestore.Transaction,query:FirebaseFirestore.Query,locationIds:string[],soldOnly=true){
+  if(!locationIds.length)return [];
+  const db=getAdminDb(),brandOf=new Map<string,string>();
+  for(const locationId of locationIds){const location=await tx.get(db.collection('locations').doc(locationId));if(location.exists)brandOf.set(locationId,location.data()!.brandId);}
+  const brands=new Set(brandOf.values());
+  return (await boundedProducts(tx,query)).filter(product=>{
+    const own:string[]=Array.isArray(product.locationIds)?product.locationIds:[];
+    if(!soldOnly||!own.length)return brands.has(product.brandId);
+    return own.some(locationId=>brandOf.get(locationId)===product.brandId);
+  });
+}
+export const removedLocations=(before:Record<string,any>|null,after:Record<string,any>):string[]=>(before?.locationIds||[]).filter((locationId:string)=>!after.locationIds.includes(locationId));
 export async function reorderLocationCatalog(collection:string,ordered:Array<{id:string;sortOrder:number}>){
   if(!Array.isArray(ordered)||ordered.length>100||new Set(ordered.map(row=>row.id)).size!==ordered.length)throw new AuthorityError('invalid_payload',400);
   for(const row of ordered){id(row.id);if(!Number.isSafeInteger(row.sortOrder))throw new AuthorityError('invalid_payload',400);}

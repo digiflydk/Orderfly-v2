@@ -22,7 +22,7 @@ function fixture({allowed=true}={}) {
       mutateScopedDocument:async(collection,id,permission,scope,update)=>{
         assert.equal(collection,'comboMenus');assert.equal(scope,'locations');assert.ok(['orderfly.catalog:create','orderfly.catalog:edit','orderfly.catalog:delete'].includes(permission));
         if(!allowed)throw Error('forbidden');
-        const data=await update(saved.get(id)||null,{get:async()=>({exists:true,data:()=>({brandId:'b'})})});
+        const data=await update(saved.get(id)||null,{get:async()=>({exists:true,data:()=>({brandId:'b',isActive:true})})});
         if(data){strict(data);saved.set(id,data);}else saved.delete(id);
       },
       getScopedDocument:async(collection,id,permission,scope)=>{assert.equal(permission,'orderfly.catalog:view');assert.equal(scope,'locations');if(!allowed)throw Error('forbidden');return saved.has(id)?{id,data:()=>saved.get(id)}:null;},

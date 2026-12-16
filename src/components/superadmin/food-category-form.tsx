@@ -2,7 +2,6 @@
 
 'use client';
 
-import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useEffect, useTransition } from 'react';
@@ -26,16 +25,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type { FoodCategory } from '@/types';
-import { createOrUpdateFoodCategory, type FormState } from '@/app/superadmin/food-categories/actions';
+import { createOrUpdateFoodCategory } from '@/app/superadmin/food-categories/actions';
+import { foodCategorySchema, type FoodCategoryValues } from '@/lib/superadmin/food-category-schema';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
-
-const foodCategorySchema = z.object({
-  name: z.string().min(2, { message: 'Category name must be at least 2 characters.' }),
-  description: z.string().optional(),
-});
-
-type FoodCategoryFormValues = z.infer<typeof foodCategorySchema>;
 
 interface FoodCategoryFormProps {
   isOpen: boolean;
@@ -47,7 +40,7 @@ export function FoodCategoryForm({ isOpen, setIsOpen, category }: FoodCategoryFo
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
-  const form = useForm<FoodCategoryFormValues>({
+  const form = useForm<FoodCategoryValues>({
     resolver: zodResolver(foodCategorySchema),
     defaultValues: {
       name: '',
