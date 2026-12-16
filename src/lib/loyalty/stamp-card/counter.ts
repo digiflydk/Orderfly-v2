@@ -6,7 +6,7 @@ import { authorizeTransaction } from '@/lib/access/scoped-data';
 import { authorize, policySchema } from '@/lib/access/policy';
 import { principalKey, type VerifiedIdentity } from '@/lib/access/authority';
 import { consumeLimit, RateLimited } from './limits';
-import { doubleStampDue, lastPurchaseAt, winbackEnabled } from '@/lib/marketing/winback-rules';
+import { lastPurchaseAt, purchaseStamps, winbackEnabled } from '@/lib/marketing/winback-rules';
 import { applyStamps, canRedeem, cardExpiresAt, COUNTER_CHANNELS, evaluatePurchase, removeStamps, rewardExpiresAt, stampLocation } from './rules';
 import {
   cardIsExpired, COLLECTIONS, copenhagenDay, hashKey, maskEmail, memberIdentityKey, newCard, readProgram,
@@ -237,8 +237,10 @@ export async function grantStamp(db: Firestore, actor: CounterActor, input: z.in
     const decision = evaluatePurchase(program.settings, { channel: { source: 'counter', channel: input.channel },
       amountOre: input.amountOre, discountUsed: input.discountUsed, stampsToday });
     if (!decision.qualifies) throw new LoyaltyError(decision.reason, 422);
-    const doubled = winback && doubleStampDue(lastPurchaseAt({ customer: customer?.brandId === input.brandId ? customer : null, member }), now);
-    const count = doubled ? decision.stamps * 2 : decision.stamps;
+    const max = program.settings.maxStampsPerDay;
+    const count = winback ? purchaseStamps(decision.stamps, lastPurchaseAt({ customer: customer?.brandId === input.brandId ? customer : null, member }),
+      now, max === null ? null : max - stampsToday) : decision.stamps;
+    const doubled = count > decision.stamps;
     const outcome = addStampsToCard({ tx, db }, { companyId, brandId: input.brandId, memberId: input.memberId, member, program, entry,
       count, locationId: input.locationId, now, eventId, hash, idempotencyKey: input.idempotencyKey,
       base: { source: input.via === 'qr' ? 'counter_qr' : 'counter_search', channel: input.channel, amountOre: input.amountOre, orderNumber: input.orderNumber, customerId: member.customerId, purchaseLinksPresent: true,

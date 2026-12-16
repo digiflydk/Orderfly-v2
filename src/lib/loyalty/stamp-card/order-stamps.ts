@@ -4,7 +4,7 @@ import { policySchema } from '@/lib/access/policy';
 import { addStampsToCard } from './counter';
 import { COLLECTIONS, cardIsExpired, copenhagenDay, hashKey, newCard, readProgram, type CardDoc, type MemberDoc } from './model';
 import { applyStamps, evaluatePurchase, stampLocation } from './rules';
-import { doubleStampDue, lastPurchaseAt, winbackEnabled } from '@/lib/marketing/winback-rules';
+import { lastPurchaseAt, purchaseStamps, winbackEnabled } from '@/lib/marketing/winback-rules';
 
 type SettlingOrder = {
   brandId: string; locationId: string; customerDetails?: { id?: string }; customerId?: string;
@@ -49,8 +49,10 @@ export async function prepareOrderStamps(db: Firestore, tx: Transaction, orderId
   const decision = evaluatePurchase(program.settings, { channel: { source: 'order', channel }, amountOre,
     discountUsed: !!order.appliedDiscountId || Number(order.paymentDetails?.discountTotal || 0) > 0, stampsToday });
   if (!decision.qualifies) return empty();
-  const doubled = winbackEnabled(order.brandId) && doubleStampDue(lastPurchaseAt({ customer: c, member }), now);
-  const count = doubled ? decision.stamps * 2 : decision.stamps;
+  const max = program.settings.maxStampsPerDay;
+  const count = winbackEnabled(order.brandId)
+    ? purchaseStamps(decision.stamps, lastPurchaseAt({ customer: c, member }), now, max === null ? null : max - stampsToday) : decision.stamps;
+  const doubled = count > decision.stamps;
   const card = member.currentCardId ? (await tx.get(db.collection(COLLECTIONS.cards).doc(member.currentCardId))).data() as CardDoc | undefined : undefined;
   if (card && (card.memberId !== memberId || card.brandId !== order.brandId || card.companyId !== member.companyId)) return empty();
   const entry = card && member.currentCardId ? { id: member.currentCardId, card } : null;

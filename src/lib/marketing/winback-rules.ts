@@ -7,7 +7,7 @@ const DAY = 86_400_000;
 export const WINBACK_STAGES = [{ stage: 1, weeks: 3 }, { stage: 2, weeks: 6 }, { stage: 3, weeks: 9 }] as const;
 // A stage is sent within its first week only, so a run that was missed is
 // caught up, while customers inactive long before launch are never mailed.
-const WINDOW = 7 * DAY;
+export const WINBACK_WINDOW = 7 * DAY;
 const DOUBLE_FROM = 21 * DAY, DOUBLE_UNTIL = 42 * DAY;
 
 /** Brands with win-back enabled, from the reviewed App Hosting configuration. */
@@ -35,9 +35,14 @@ export function lastPurchaseAt({ customer, member }: PurchaseSources): number | 
 export function winbackStage(last: number | null, now: number) {
   if (last === null) return null;
   const gap = now - last;
-  return WINBACK_STAGES.find(s => gap >= s.weeks * 7 * DAY && gap < s.weeks * 7 * DAY + WINDOW) ?? null;
+  return WINBACK_STAGES.find(s => gap >= s.weeks * 7 * DAY && gap < s.weeks * 7 * DAY + WINBACK_WINDOW) ?? null;
 }
 
-/** Double stamps for a purchase made 21–41 days after the previous one. */
-export const doubleStampDue = (last: number | null, now: number) =>
-  last !== null && now - last >= DOUBLE_FROM && now - last < DOUBLE_UNTIL;
+/**
+ * Stamps for a qualifying purchase: doubled when it is made 21–41 days after the
+ * previous one, but never past the daily limit (`room` stamps left today, or null).
+ */
+export function purchaseStamps(stamps: number, last: number | null, now: number, room: number | null) {
+  const due = last !== null && now - last >= DOUBLE_FROM && now - last < DOUBLE_UNTIL;
+  return due ? Math.min(stamps * 2, room ?? Infinity) : stamps;
+}

@@ -21,8 +21,10 @@ test('stages are sent only in their first week after 3, 6 and 9 weeks without a 
 });
 
 test('double stamps apply from 21 up to 41 days after the previous purchase',()=>{
- assert.deepEqual([20,21,41,42].map(d=>rules.doubleStampDue(ago(d),NOW)),[false,true,true,false]);
- assert.equal(rules.doubleStampDue(null,NOW),false);
+ assert.deepEqual([20,21,41,42].map(d=>rules.purchaseStamps(1,ago(d),NOW,null)),[1,2,2,1]);
+ assert.equal(rules.purchaseStamps(1,null,NOW,null),1);
+ // The daily limit caps the bonus, never the stamp the purchase earns.
+ assert.deepEqual([2,1].map(room=>rules.purchaseStamps(1,ago(25),NOW,room)),[2,1]);assert.equal(rules.purchaseStamps(2,ago(25),NOW,3),3);
 });
 
 test('the latest purchase is taken across Orderfly orders, Dully imports and Club stamps',()=>{
@@ -71,15 +73,26 @@ test('a daily run queues and sends one win-back event per due, subscribed custom
  assert.equal(sent.length,2);
 });
 
-test('a purchase after queueing suppresses the mail; a failed send before dispatch retries',async()=>{
+test('a purchase after queueing suppresses the mail; a provider failure keeps jobs pending until the stage window ends',async()=>{
  const db=fixture(),sent=[];let fail=true;
  await runWinbackWorker(db,NOW,()=>({verifyBrand:async()=>{if(fail)throw new MarketingError('provider_http_503',true,false);},sendEvent:async e=>{sent.push(e);}}),Date.now()+60_000);
- assert.equal(sent.length,0);assert.ok(outbox(db).every(job=>job.state==='pending'&&job.attempts===1));
+ assert.equal(sent.length,0);assert.ok(outbox(db).every(job=>job.state==='pending'));
  db.rows.set('customers/due',{...db.rows.get('customers/due'),lastOrderDate:new Date(NOW-DAY)});
  fail=false;
  await runWinbackWorker(db,NOW,provider(sent),Date.now()+60_000);
  assert.deepEqual(sent.map(e=>e.contact.email),['member@example.test']);
  assert.equal(outbox(db).find(job=>job.customerId==='due').state,'suppressed');
+ const stale=fixture();await runWinbackWorker(stale,NOW,()=>({verifyBrand:async()=>{throw new MarketingError('provider_http_503',true,false);}}),Date.now()+60_000);
+ for(const [key,job] of stale.rows)if(key.startsWith('marketingWinbackOutbox/'))stale.rows.set(key,{...job,createdAt:NOW-8*DAY});
+ const late=[];await runWinbackWorker(stale,NOW,provider(late),Date.now()+60_000);
+ assert.equal(late.length,0);assert.ok(outbox(stale).every(job=>job.state==='suppressed'));
+});
+
+test('a dispatcher that lost the race to another never sends the job again',async()=>{
+ const db=fixture(),sent=[];
+ await runWinbackWorker(db,NOW,()=>({verifyBrand:async()=>{await runWinbackWorker(db,NOW,provider(sent),Date.now()+60_000);throw new MarketingError('provider_http_503',true,false);}}),Date.now()+60_000);
+ await runWinbackWorker(db,NOW,()=>({verifyBrand:async()=>{await runWinbackWorker(db,NOW,provider(sent),Date.now()+60_000);},sendEvent:async e=>{sent.push(e);}}),Date.now()+60_000);
+ assert.equal(sent.length,2);assert.ok(outbox(db).every(job=>job.state==='accepted'));
 });
 
 test('an error after the send started is never retried',async()=>{

@@ -1,20 +1,20 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
-import type { DocumentReference, Firestore } from 'firebase-admin/firestore';
+import type { Firestore } from 'firebase-admin/firestore';
 import { copenhagenDay } from '@/lib/loyalty/stamp-card/day';
 import { marketingConfig } from './config';
 import { normalizedEmail } from './order-event';
 import { MarketingError, Omnisend } from './provider';
 import { contactKey } from './store';
-import { lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
+import { WINBACK_WINDOW, lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
 
 // Daily win-back scan (docs/marketing-winback.md). Orderfly decides who is due;
 // Omnisend only turns each `win-back` event into the stage's mail.
 const RUNS = 'marketingWinbackRuns', OUTBOX = 'marketingWinbackOutbox';
-const RUN_LEASE = 10 * 60_000, MAX_ATTEMPTS = 5;
+const RUN_LEASE = 10 * 60_000;
 type Row = Record<string, any>;
 type Job = { brandId: string; customerId: string; stage: number; weeks: number; member: boolean; lastPurchaseAt: number;
-  state: 'pending' | 'dispatching' | 'accepted' | 'uncertain' | 'suppressed' | 'failed'; attempts: number; createdAt: number; updatedAt: number; lastError?: string | null };
+  state: 'pending' | 'dispatching' | 'accepted' | 'uncertain' | 'suppressed'; createdAt: number; updatedAt: number; lastError?: string | null };
 
 const hash = (...parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 // Omnisend requires a UUID event ID; derive a stable one from the job.
@@ -70,7 +70,7 @@ async function scan(db: Firestore, brandId: string, now: number) {
       const due = winbackStage(last, now);
       if (!due || last === null) continue;
       const job: Job = { brandId, customerId, stage: due.stage, weeks: due.weeks, member: !!member, lastPurchaseAt: last,
-        state: 'pending', attempts: 0, createdAt: now, updatedAt: now };
+        state: 'pending', createdAt: now, updatedAt: now };
       const ref = db.collection(OUTBOX).doc(hash('winback', brandId, customerId, due.stage, last));
       if (await db.runTransaction(async tx => (await tx.get(ref)).exists ? false : (tx.create(ref, job), true))) counts.queued++;
     }
@@ -79,52 +79,50 @@ async function scan(db: Firestore, brandId: string, now: number) {
   return counts;
 }
 
-async function finish(ref: DocumentReference, state: Job['state'], error: string | null, attempts?: number) {
-  await ref.update({ state, lastError: error, updatedAt: Date.now(), ...(attempts === undefined ? {} : { attempts }) });
-}
-
-async function dispatch(db: Firestore, brandId: string, makeProvider: typeof defaultProvider, deadline: number) {
+async function dispatch(db: Firestore, brandId: string, now: number, makeProvider: typeof defaultProvider, deadline: number) {
   const counts = { accepted: 0, suppressed: 0, failed: 0, uncertain: 0 };
   const config = marketingConfig(brandId);
   if (!config) return counts;
-  const jobs = await db.collection(OUTBOX).where('state', '==', 'pending').limit(50).get();
-  let provider: ReturnType<typeof defaultProvider> | null = null;
-  for (const snap of jobs.docs) {
+  const jobs = (await db.collection(OUTBOX).where('state', '==', 'pending').limit(50).get()).docs.filter(doc => doc.data().brandId === brandId);
+  if (!jobs.length) return counts;
+  const provider = makeProvider(config);
+  // A provider failure changes no job: they stay pending and expire after the stage window.
+  try { await provider.verifyBrand(); } catch { counts.failed = jobs.length; return counts; }
+  for (const snap of jobs) {
     if (Date.now() + 10_000 >= deadline) break;
-    const job = snap.data() as Job;
-    if (job.brandId !== brandId) continue;
-    let sent = false;
+    let claim: { email: string; member: boolean } | 'suppressed' | null;
     try {
-      // Recheck subscription and that no purchase has happened since the job was queued.
-      const customer = (await db.collection('customers').doc(job.customerId).get()).data();
-      const email = normalizedEmail(customer?.email);
-      const contact = email ? (await db.collection('marketingContacts').doc(contactKey(brandId, email)).get()).data() : undefined;
-      const member = (await db.collection('loyaltyMembers').where('customerId', '==', job.customerId).get()).docs
-        .map(doc => doc.data()).filter(m => m.brandId === brandId && m.status === 'active');
-      if (!email || !mailable(brandId, contactKey(brandId, email), contact, customer) || contact?.customerId !== job.customerId
-        || lastPurchaseAt({ customer, member: member.length === 1 ? member[0] : null }) !== job.lastPurchaseAt) {
-        await finish(snap.ref, 'suppressed', 'not_due'); counts.suppressed++; continue;
-      }
-      provider ??= makeProvider(config);
-      await provider.verifyBrand();
-      const claimed = await db.runTransaction(async tx => {
-        if ((await tx.get(snap.ref)).data()?.state !== 'pending') return false;
-        tx.update(snap.ref, { state: 'dispatching', updatedAt: Date.now() });
-        return true;
+      // Eligibility is rechecked atomically with the claim: still subscribed, still in
+      // the stage window and no purchase since the job was queued.
+      claim = await db.runTransaction(async tx => {
+        const job = (await tx.get(snap.ref)).data() as Job | undefined;
+        if (job?.state !== 'pending') return null;
+        const customer = (await tx.get(db.collection('customers').doc(job.customerId))).data();
+        const email = normalizedEmail(customer?.email), key = email ? contactKey(brandId, email) : '';
+        const contact = email ? (await tx.get(db.collection('marketingContacts').doc(key))).data() : undefined;
+        const members = (await tx.get(db.collection('loyaltyMembers').where('customerId', '==', job.customerId))).docs
+          .map(doc => doc.data()).filter(m => m.brandId === brandId && m.status === 'active');
+        const member = members.length === 1 ? members[0] : null;
+        const due = !!email && now - job.createdAt < WINBACK_WINDOW && mailable(brandId, key, contact, customer)
+          && contact?.customerId === job.customerId && lastPurchaseAt({ customer, member }) === job.lastPurchaseAt;
+        tx.update(snap.ref, due ? { state: 'dispatching', updatedAt: Date.now() } : { state: 'suppressed', lastError: 'not_due', updatedAt: Date.now() });
+        return due ? { email, member: !!member } : 'suppressed';
       });
-      if (!claimed) continue;
-      sent = true;
+    } catch {
+      counts.failed++; continue;
+    }
+    if (claim === 'suppressed') counts.suppressed++;
+    if (!claim || claim === 'suppressed') continue;
+    const job = snap.data() as Job;
+    try {
       await provider.sendEvent({ eventName: 'win-back', origin: 'api', eventID: uuid(snap.id), eventTime: new Date().toISOString(),
-        contact: { email }, properties: { stage: job.stage, weeks: job.weeks, member: member.length === 1 } });
-      await finish(snap.ref, 'accepted', null); counts.accepted++;
+        contact: { email: claim.email }, properties: { stage: job.stage, weeks: job.weeks, member: claim.member } });
+      await snap.ref.update({ state: 'accepted', lastError: null, updatedAt: Date.now() }); counts.accepted++;
     } catch (error) {
-      const code = error instanceof MarketingError ? error.code : 'winback_failed';
-      // Omnisend does not deduplicate automation events: never resend after a send started.
-      if (sent) { await finish(snap.ref, 'uncertain', code); counts.uncertain++; }
-      else {
-        const attempts = (job.attempts || 0) + 1;
-        await finish(snap.ref, attempts >= MAX_ATTEMPTS ? 'failed' : 'pending', code, attempts); counts.failed++;
-      }
+      // Only this claim owns the dispatching job. Omnisend does not deduplicate
+      // automation events, so a job whose send started is never sent again.
+      await snap.ref.update({ state: 'uncertain', lastError: error instanceof MarketingError ? error.code : 'winback_failed', updatedAt: Date.now() });
+      counts.uncertain++;
     }
   }
   return counts;
@@ -136,7 +134,7 @@ export async function runWinbackWorker(db: Firestore, now = Date.now(), makeProv
   const result: Record<string, unknown> = {};
   for (const brandId of winbackBrands()) {
     if (!marketingConfig(brandId)) { result[brandId] = { skipped: 'omnisend_not_configured' }; continue; }
-    result[brandId] = { ...(await scan(db, brandId, now)), ...(await dispatch(db, brandId, makeProvider, deadline)) };
+    result[brandId] = { ...(await scan(db, brandId, now)), ...(await dispatch(db, brandId, now, makeProvider, deadline)) };
   }
   return result;
 }
