@@ -6,7 +6,7 @@ export const BRAND_ID = 'oeypKaMyYcQjIwaa1PtV';
 export const MARK = 'club-omnisend-2026-12-16';
 // Only a worker from this release sends the membership; an older one would mark a re-queued job synced
 // without it, and the contact would then already count as done. So the migration waits for the release.
-export const RELEASE = '1.17.1';
+export const RELEASE = '1.17.2';
 export const live = {
   version: async () => { const res = await fetch('https://orderfly.dk/api/health', { signal: AbortSignal.timeout(10_000) });
     return res.ok ? (await res.json()).version : null; },

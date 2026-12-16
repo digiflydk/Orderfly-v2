@@ -31,7 +31,7 @@ contact. Already subscribed means confirmed sync, with no second POST.
 The shared provider reports an already subscribed contact distinctly: checkout
 records the contact as confirmed, while Games records its established
 `accepted` (no provider change) outcome.
-Club membership (release 1.17.1): when the worker runs a consent job, it reads
+Club membership (release 1.17.2): when the worker runs a consent job, it reads
 whether the e-mail belongs to an active Club member of the brand (the
 `loyaltyMemberIdentities` document, which is removed when a membership is
 deleted, and its active member). A discount-card holder counts only once they
@@ -51,7 +51,7 @@ contact (not an opt-out, a suppressed contact, a pending job or a job the
 worker holds), so members who were already subscribers get the property. Its
 items hold only member ids and hashed contact keys; the contact and job carry a
 `backfill` mark, so a rerun plans nothing. It plans only once
-`https://orderfly.dk/api/health` reports at least release 1.17.1, because an
+`https://orderfly.dk/api/health` reports at least release 1.17.2, because an
 older worker would mark a re-queued job synced without sending the property. It
 waits up to 20 minutes for the release to serve (the workflow allows 30); if the
 deployment takes longer, the run fails and the failed Firestore migration

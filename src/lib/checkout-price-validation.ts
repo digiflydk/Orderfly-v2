@@ -12,8 +12,9 @@ export type UpsellOffer = { upsellId: string; unit: number; units: number };
 
 /**
  * Per line: the standard minimum unit price, the upsell offers it is eligible for and the offer it draws on.
- * PO decision 2026-12-16: an upsell discounts at most as many units as trigger it. A line priced below its
- * standard price draws on those units in basket order (its own upsell first), so a later line gets only what is left.
+ * PO decision 2026-12-16: an upsell discounts at most as many units as trigger it. An upsell line (one with an
+ * upsellId) priced below its standard price draws on those units in basket order (its own upsell first, else the
+ * cheapest with units left), so a later line gets only what is left.
  * Catalog records and campaign rows are loaded by the server, never from the request.
  */
 export function checkoutLinePrices(items: MinimalCartItem[], catalog: CatalogPriceLine[], discounts: StandardDiscount[], upsells: Upsell[], scope: Scope) {
@@ -40,7 +41,8 @@ export function checkoutLinePrices(items: MinimalCartItem[], catalog: CatalogPri
       const units = unit < line.price ? Math.max(0, upsellUnitCap(upsell, line.id, items, catalog, standardPrices) - (used.get(upsell.id) ?? 0)) : Infinity;
       return [{ upsellId: upsell.id, unit, units }];
     });
-    const candidates = ore(item.unitPrice) < ore(standard) ? offers.filter(offer => offer.units > 0 && offer.unit < standard) : [];
+    // Only an accepted upsell line (one with an upsellId) may claim upsell units; a standard discount alone never does.
+    const candidates = item.upsellId && ore(item.unitPrice) < ore(standard) ? offers.filter(offer => offer.units > 0 && offer.unit < standard) : [];
     const claimed = candidates.find(offer => offer.upsellId === item.upsellId) ?? candidates.sort((a, b) => a.unit - b.unit)[0];
     if (claimed && Number.isFinite(claimed.units)) used.set(claimed.upsellId, (used.get(claimed.upsellId) ?? 0) + Math.min(item.quantity, claimed.units));
     return { standard, offers, claimed };

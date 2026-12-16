@@ -24,7 +24,7 @@ before(async()=>{
  const dips=['Chili','Hvidløg','Dressing','Pesto'].map((productName,i)=>({id:'dip-'+i,productName,brandId:product.brandId,locationIds:['l'],isActive:true,price:10}));
  const combo={id:'combo',brandId:'b',comboName:'Testmenu',pickupPrice:100,productGroups:[{id:'main',groupName:'Pizza',productIds:['pizza'],minSelection:1,maxSelection:1,productPriceAdjustments:location.search.includes('surcharge')?{pizza:15}:undefined}]};
  if(fixedCase)combo.productGroups[0].productIds.push('pepperoni');
- if(location.search.includes('duplicatemenu')){combo.id='esmeralda-v2-pizzamenu-20261030';if(!location.search.includes('otherbrand'))combo.brandId=product.brandId=alternative.brandId=includedDrink.brandId='oeypKaMyYcQjIwaa1PtV';} if(location.search.includes('duplicatemenu'))combo.productGroups.push({id:'included-drinks',groupName:'Inkluderet sodavand',productIds:['native-cola'],minSelection:1,maxSelection:1});
+ if(location.search.includes('duplicatemenu')){combo.id=location.search.includes('othermenu')?'other-menu':'esmeralda-v2-pizzamenu-20261030';if(!location.search.includes('nofield'))combo.excludedToppingGroupIds=['D7lnGx57JS0BnSFqSzHn'];if(!location.search.includes('othermenu'))combo.brandId=product.brandId=alternative.brandId=includedDrink.brandId='oeypKaMyYcQjIwaa1PtV';} if(location.search.includes('duplicatemenu'))combo.productGroups.push({id:'included-drinks',groupName:'Inkluderet sodavand',productIds:['native-cola'],minSelection:1,maxSelection:1});
  if(location.search.includes('twopizzas'))combo.productGroups.push({id:'second',groupName:'Pizza 2',productIds:['pizza'],minSelection:1,maxSelection:1,productPriceAdjustments:{pizza:15}});
  if(location.search.includes('optional'))combo.productGroups.push({id:'optional',groupName:'Ekstra pizza',productIds:['pizza'],minSelection:0,maxSelection:1,productPriceAdjustments:{pizza:15}});
  if(location.search.includes('dipflow')){combo.productGroups.push({id:'included-drinks',groupName:'Vælg sodavand',productIds:['native-cola','native-water'],minSelection:1,maxSelection:1},{id:'dip',groupName:'Vælg dip',productIds:dips.map(p=>p.id),minSelection:0,maxSelection:1});product.toppingGroupIds=[];}
@@ -186,7 +186,7 @@ test('standalone menu retains both pizza choices and can select Pepperoni',async
  const saved=await page.evaluate(()=>window.saved);assert.ok(saved.comboSelections[0].products[0].modifiers.some(m=>m.id==='water'));
  });
 
-test('Esmeralda menu removes optional drink upsells while preserving required choices and other brands',async t=>{
+test('combo excludedToppingGroupIds removes optional drink upsells while preserving required choices',async t=>{
  const page=await browser.newPage();t.after(()=>page.close());await page.goto(origin+'/?v2&fixedcase&duplicatemenu');
  await page.getByRole('button',{name:'Tilpas',exact:true}).click();
  assert.equal(await page.getByText('Drikke til maden',{exact:true}).count(),0);
@@ -216,7 +216,12 @@ test('Esmeralda menu removes optional drink upsells while preserving required ch
  await page.getByRole('radio',{name:'Extra cola',exact:true}).check();
  await overview(page); await page.getByRole('button',{name:/Tilføj til kurv|Læg i pose/}).click();
  assert.ok((await page.evaluate(()=>window.saved)).comboSelections[0].products[0].modifiers.some(m=>m.id==='extra-cola'));
- await page.goto(origin+'/?v2&fixedcase&duplicatemenu&otherbrand');
+ // The data field alone drives the policy: another brand's menu with the field hides the group, a menu without it shows it.
+ await page.goto(origin+'/?v2&fixedcase&duplicatemenu&othermenu');
+ await page.getByRole('button',{name:'Tilpas',exact:true}).click();
+ await page.getByRole('region',{name:'Inkluderet sodavand',exact:true}).waitFor();
+ assert.equal(await page.getByText('Drikke til maden',{exact:true}).count(),0);
+ await page.goto(origin+'/?v2&fixedcase&duplicatemenu&nofield');
  await page.getByRole('button',{name:'Tilpas',exact:true}).click();
  await page.getByText('Drikke til maden',{exact:true}).waitFor();
 });
