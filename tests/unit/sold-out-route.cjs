@@ -7,7 +7,9 @@ class SoldOutError extends Error { constructor(status) { super('sold_out_conflic
 const origin='https://brand.example';
 const menu={fallbackUsed:false,categories:[{id:'pizza',categoryName:'Pizza'},{id:'drinks',categoryName:'Drikke'}],productsByCategory:{
  pizza:[{id:'p1',productName:'Margherita',categoryId:'pizza'},{id:'combo-part',productName:'Dip',categoryId:'hidden',comboOnly:true},{id:'dine',productName:'Bordret',categoryId:'pizza',dineInOnly:true}],
- drinks:[{id:'d1',productName:'Cola',categoryId:'drinks'}]}};
+ drinks:[{id:'d1',productName:'Cola',categoryId:'drinks'}]},
+ // Sold online but in a category hidden here (combo component / linked option); a duplicate and a restaurant-only dish are not listed twice/at all.
+ offMenuProducts:[{id:'side',productName:'Pommes',categoryId:'hidden'},{id:'d1',productName:'Cola',categoryId:'drinks'},{id:'dine2',productName:'Bordvin',categoryId:'hidden',dineInOnly:true}]};
 function fixture(options={}) {
  const calls=[];
  const mocks={'server-only':{},'@/lib/access/authority':{AuthorityError},'@/lib/url':{getOrigin:async()=>origin},
@@ -46,9 +48,9 @@ test('GET authorizes the scope read-only first, then returns online products in 
  const f=fixture(),response=await f.soldOutRoutes('kds').GET(new Request('https://brand.example/api/kds/orders/sold-out?brandId=b&locationId=l'));
  assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
  assert.deepEqual(await response.json(),{success:true,revision:4,items:{p1:{until:1,markedAt:0,markedBy:'t'}},products:[
-  {id:'p1',name:'Margherita',categoryName:'Pizza'},{id:'d1',name:'Cola',categoryName:'Drikke'},{id:'combo-part',name:'Dip',categoryName:'Øvrige varer'}]});
+  {id:'p1',name:'Margherita',categoryName:'Pizza'},{id:'d1',name:'Cola',categoryName:'Drikke'},{id:'combo-part',name:'Dip',categoryName:'Øvrige varer'},{id:'side',name:'Pommes',categoryName:'Øvrige varer'}]});
  assert.deepEqual(f.calls.slice(0,3),[['editor','kds',{brandId:'b',locationId:'l'}],['transaction',{readOnly:true}],['authorize','TX']]);
- const fallback=fixture({menu:{fallbackUsed:true,categories:[{id:'__virtual_menu__',categoryName:'Menu'}],productsByCategory:{__virtual_menu__:[{id:'p1',productName:'Margherita',categoryId:'pizza'}]}}});
+ const fallback=fixture({menu:{fallbackUsed:true,categories:[{id:'__virtual_menu__',categoryName:'Menu'}],productsByCategory:{__virtual_menu__:[{id:'p1',productName:'Margherita',categoryId:'pizza'}]},offMenuProducts:[]}});
  assert.deepEqual((await (await fallback.soldOutRoutes('terminal').GET(new Request('https://x/?brandId=b&locationId=l'))).json()).products,[{id:'p1',name:'Margherita',categoryName:'Menu'}]);
 });
 test('GET rejects bad scopes and denied staff without reading the menu or markings',async()=>{

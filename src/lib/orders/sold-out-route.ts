@@ -28,11 +28,14 @@ export async function soldOutPage(source: LocationEditSource, input: unknown) {
   const [menu, state] = await Promise.all([getMenuForRender(scope), readSoldOutState(scope.brandId, scope.locationId)]);
   const names = new Map(menu.categories.map(category => [category.id, category.categoryName]));
   const rank = (categoryId: string) => { const index = menu.categories.findIndex(category => category.id === categoryId); return index < 0 ? menu.categories.length : index; };
-  // A combo component outside the shown categories is listed last; without categories everything is "Menu".
-  const products: SoldOutProduct[] = Object.values(menu.productsByCategory).flat().filter(product => product.dineInOnly !== true)
+  // Products outside the shown categories (combo components, linked options) are listed last under "Øvrige varer";
+  // with the virtual menu the shown products are all "Menu".
+  const shown = Object.values(menu.productsByCategory).flat(), shownIds = new Set(shown.map(product => product.id));
+  const products: SoldOutProduct[] = [...shown, ...menu.offMenuProducts.filter(product => !shownIds.has(product.id))]
+    .filter(product => product.dineInOnly !== true)
     .sort((a, b) => rank(a.categoryId) - rank(b.categoryId))
     .map(product => ({ id: product.id, name: product.productName || product.id,
-      categoryName: names.get(product.categoryId) ?? (menu.fallbackUsed ? menu.categories[0].categoryName : 'Øvrige varer') }));
+      categoryName: names.get(product.categoryId) ?? (menu.fallbackUsed && shownIds.has(product.id) ? menu.categories[0].categoryName : 'Øvrige varer') }));
   return { success: true as const, products, ...state };
 }
 
