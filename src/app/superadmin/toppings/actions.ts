@@ -8,7 +8,7 @@ import { AuthorityError } from '@/lib/access/authority';
 import { authorizeLocationCatalog, boundedProducts, catalogProductUse, getLocationCatalogDocument, listLocationCatalog, mutateLocationCatalog, removedLocations } from '@/lib/access/location-catalog';
 
 import type { Product, Topping, ToppingGroup } from '@/types';
-import { catalogIdentifier, singleChoiceDefaultError, toppingGroupSchema, toppingSchema } from '@/lib/superadmin/topping-catalog-schema';
+import { catalogIdentifier, isSingleChoice, singleChoiceDefaultError, toppingGroupSchema, toppingSchema } from '@/lib/superadmin/topping-catalog-schema';
 import { getProducts } from '@/app/superadmin/products/actions';
 import { isSyntheticProduct } from '@/lib/synthetic-product';
 import { revalidateTag } from 'next/cache';
@@ -69,7 +69,8 @@ export async function createOrUpdateToppingGroup(
         if(children.size>100)throw new AuthorityError('too_many_records',409);
         if(children.docs.some(child=>!Array.isArray(child.data().locationIds)||!child.data().locationIds.every((location:string)=>groupData.locationIds.includes(location))))throw new AuthorityError('group_has_toppings_outside_scope',409);
         for (const child of children.docs) removalValid(effectiveGroup, child.data());
-        const defaultError = singleChoiceDefaultError(effectiveGroup, children.docs.map(child => child.data()));
+        // Checked when a group becomes single choice; other group edits never trip over older data.
+        const defaultError = !isSingleChoice(before) && singleChoiceDefaultError(effectiveGroup, children.docs.map(child => child.data()));
         if (defaultError) throw new Error(defaultError);
         await refuseRemovedLocations(tx, groupId, removedLocations(before, effectiveGroup), () => true, 'Tilvalgsgruppen');
         const uses = await groupProducts(tx, groupId);
@@ -160,7 +161,7 @@ export async function createOrUpdateTopping(
       removalValid(group.data()!, next);
       await validateLinkedProduct(tx, next);
       const siblings = await tx.get(getAdminDb().collection('toppings').where('groupId', '==', toppingData.groupId).limit(101));
-      const defaultError = singleChoiceDefaultError(group.data()!, [...siblings.docs.filter(row => row.id !== toppingId).map(row => row.data()), next]);
+      const defaultError = singleChoiceDefaultError(group.data()!, [...siblings.docs.filter(row => row.id !== toppingId).map(row => row.data()), next], next);
       if (defaultError) throw new Error(defaultError);
       if (before) await refuseRemovedLocations(tx, before.groupId, removedLocations(before, next), product => Object.hasOwn(product.toppingOverrides ?? {}, toppingId) || Object.values(product.toppingGroupConditions ?? {}).some(ids => Array.isArray(ids) && ids.includes(toppingId)), 'Tilvalget');
       if (before && before.groupId !== toppingData.groupId && (await groupProducts(tx, before.groupId)).length) throw new Error('Tilvalget bruges på produkter og kan ikke flyttes til en anden gruppe.');

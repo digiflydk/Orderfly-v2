@@ -9,3 +9,7 @@ Group and option deletion is conservative: any attached product blocks deletion,
 The admin usage API returns scoped product names and identifiers for product edit links. Native product candidates are active, nonsynthetic, and have no nested option groups. Linked product saves validate current brand, location and eligibility rather than trusting client names/prices. Menu projections carry eligibility and override fields. Checkout and cart restoration load referenced native products from attached groups, capped at 500 IDs, for shared authoritative validation.
 
 Validation: `node --test tests/unit/tilvalg-catalog-719.cjs tests/unit/product-save.cjs tests/unit/menu-products.cjs tests/unit/location-catalog-access.cjs` covers malformed counts/prices, explicit zero, scopes and current permissions, safe deletion, copying, linked products and override persistence/order. Typecheck uses the accompanying core type changes. All validation is local; no GitHub Actions or production writes are part of this change.
+
+## Standardvalg i grupper med ét valg (#970)
+
+En gruppe med ét valg (`selectionMode` single eller `maxSelection` 1) må have højst ét aktivt standardvalg pr. lokation, fordi webshoppen vælger tilvalg pr. lokation. Reglen tjekkes, når et tilvalg gemmes som standardvalg, og når en gruppe gøres til ét valg; andre ændringer afvises ikke på grund af ældre data.

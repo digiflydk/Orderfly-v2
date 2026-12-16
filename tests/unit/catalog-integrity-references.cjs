@@ -89,14 +89,21 @@ test('an option cannot drop a location where a product override or condition use
 });
 
 test('a single-choice group has at most one active default option',async()=>{
- const single='En gruppe med ét valg kan højst have ét standardvalg.';
- assert.equal(schemas.singleChoiceDefaultError({selectionMode:'single'},[{isDefault:true},{isDefault:true}]),single);
- assert.equal(schemas.singleChoiceDefaultError({maxSelection:1},[{isDefault:true},{isDefault:true}]),single);
- assert.equal(schemas.singleChoiceDefaultError({maxSelection:1},[{isDefault:true},{isDefault:true,isActive:false}]),null);
- assert.equal(schemas.singleChoiceDefaultError({selectionMode:'multiple',maxSelection:0},[{isDefault:true},{isDefault:true}]),null);
+ const single='En gruppe med ét valg kan højst have ét standardvalg pr. lokation.';
+ const at=(...locationIds)=>({isDefault:true,locationIds});
+ assert.equal(schemas.singleChoiceDefaultError({selectionMode:'single'},[at('l1'),at('l1','l2')]),single);
+ assert.equal(schemas.singleChoiceDefaultError({maxSelection:1},[at('l1'),at('l1')]),single);
+ assert.equal(schemas.singleChoiceDefaultError({maxSelection:1},[at('l1'),{...at('l1'),isActive:false}]),null);
+ assert.equal(schemas.singleChoiceDefaultError({selectionMode:'multiple',maxSelection:0},[at('l1'),at('l1')]),null);
+ // One default per restaurant is valid in a group shared by several locations (#971 review).
+ assert.equal(schemas.singleChoiceDefaultError({selectionMode:'single'},[at('l1'),at('l2')]),null);
+ // An edit of an option outside an older clash is not refused; the clashing option itself is.
+ const legacy=[at('l1'),at('l1'),{isDefault:false,locationIds:['l1']}];
+ assert.equal(schemas.singleChoiceDefaultError({selectionMode:'single'},legacy,legacy[2]),null);
+ assert.equal(schemas.singleChoiceDefaultError({selectionMode:'single'},legacy,legacy[0]),single);
  const f=fixture();f.rows.get('topping_groups/g').selectionMode='single';
  const second=await f.toppings().createOrUpdateTopping(null,option({isDefault:'on'}));
- assert.equal(second.error,true);assert.match(second.message,/højst have ét standardvalg/);assert.deepEqual(f.writes,[]);
+ assert.equal(second.error,true);assert.match(second.message,/højst have ét standardvalg pr. lokation/);assert.deepEqual(f.writes,[]);
  const g=fixture();g.rows.get('toppings/u').isDefault=true;
  const toSingle=await g.toppings().createOrUpdateToppingGroup(null,group({selectionMode:'single'}));
  assert.equal(toSingle.error,true);assert.match(toSingle.message,/højst have ét standardvalg/);assert.deepEqual(g.writes,[]);
