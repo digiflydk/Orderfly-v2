@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,18 +14,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { deleteFoodCategory } from './actions';
 import { useToast } from '@/hooks/use-toast';
+import { ConfirmDeleteDialog } from '@/components/superadmin/confirm-delete-dialog';
 
 interface FoodCategoriesClientPageProps {
     initialCategories: FoodCategory[];
@@ -33,8 +25,9 @@ interface FoodCategoriesClientPageProps {
 export function FoodCategoriesClientPage({ initialCategories }: FoodCategoriesClientPageProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<FoodCategory | null>(null);
-  const [isAlertOpen, setIsAlertOpen] = useState(false);
-  const [categoryToDelete, setCategoryToDelete] = useState<string | null>(null);
+  const [categoryToDelete, setCategoryToDelete] = useState<FoodCategory | null>(null);
+  const [deleting, startDelete] = useTransition();
+  const router = useRouter();
   const { toast } = useToast();
 
   const handleEdit = (category: FoodCategory) => {
@@ -47,22 +40,19 @@ export function FoodCategoriesClientPage({ initialCategories }: FoodCategoriesCl
     setIsFormOpen(true);
   };
 
-  const confirmDelete = (categoryId: string) => {
-    setCategoryToDelete(categoryId);
-    setIsAlertOpen(true);
-  }
-  
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!categoryToDelete) return;
-    const result = await deleteFoodCategory(categoryToDelete);
-    if(result.error) {
+    startDelete(async () => {
+      const result = await deleteFoodCategory(categoryToDelete.id);
+      setCategoryToDelete(null);
+      if (result.error) {
         toast({ variant: 'destructive', title: 'Error', description: result.message });
-    } else {
+      } else {
         toast({ title: 'Success!', description: result.message });
-    }
-    setIsAlertOpen(false);
-    setCategoryToDelete(null);
-  }
+        router.refresh();
+      }
+    });
+  };
 
   return (
     <>
@@ -91,7 +81,7 @@ export function FoodCategoriesClientPage({ initialCategories }: FoodCategoriesCl
                   <TableCell className="font-medium">{category.name}</TableCell>
                   <TableCell>{category.description}</TableCell>
                   <TableCell className="text-right">
-                    <DropdownMenu>
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
                           <span className="sr-only">Open menu</span>
@@ -103,7 +93,7 @@ export function FoodCategoriesClientPage({ initialCategories }: FoodCategoriesCl
                           <Edit className="mr-2 h-4 w-4" />
                           Edit
                         </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={() => confirmDelete(category.id)} className="text-destructive">
+                        <DropdownMenuItem onSelect={() => setCategoryToDelete(category)} className="text-destructive">
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
                         </DropdownMenuItem>
@@ -117,24 +107,16 @@ export function FoodCategoriesClientPage({ initialCategories }: FoodCategoriesCl
         </CardContent>
       </Card>
       
-      <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete this food category.
-                </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>Continue</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDeleteDialog
+        name={categoryToDelete?.name ?? null}
+        pending={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setCategoryToDelete(null)}
+      />
 
       <FoodCategoryForm
         isOpen={isFormOpen}
-        setIsOpen={setIsFormOpen}
+        setIsOpen={open => { setIsFormOpen(open); if (!open) router.refresh(); }}
         category={selectedCategory}
       />
     </>

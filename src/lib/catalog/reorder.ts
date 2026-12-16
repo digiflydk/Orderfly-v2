@@ -14,10 +14,10 @@ export function reorderVisibleRows<T extends SortableRow>(visible: T[], activeId
   const moved = [...visible];
   moved.splice(to, 0, ...moved.splice(from, 1));
   const current = visible.map(row => row.sortOrder);
-  const usable = current.every(value => Number.isInteger(value) && value! >= 0) && new Set(current).size === current.length;
-  const integers = current.filter((value): value is number => Number.isInteger(value) && value >= 0);
+  const integers = current.filter((value): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0);
+  const usable = integers.length === current.length && new Set(integers).size === integers.length;
   const base = integers.length ? Math.min(...integers) : 0;
-  const slots = usable ? (current as number[]).slice().sort((a, b) => a - b) : visible.map((_, index) => base + index);
+  const slots = usable ? integers.slice().sort((a, b) => a - b) : visible.map((_, index) => base + index);
   const rows = moved.map((row, index) => ({ ...row, sortOrder: slots[index] }));
   const changes = rows.filter((row, index) => moved[index].sortOrder !== row.sortOrder).map(row => ({ id: row.id, sortOrder: row.sortOrder }));
   return { rows, changes };

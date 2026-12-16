@@ -3,7 +3,7 @@
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { useEffect, useMemo, useTransition } from 'react';
+import { useEffect, useTransition } from 'react';
 import Link from '@/components/superadmin/admin-link';
 import {
   Form,
@@ -16,11 +16,12 @@ import {
 } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
 import type { Category, Brand, Location } from '@/types';
 import { createOrUpdateCategory } from '@/app/superadmin/categories/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { BrandLocationPicker } from '@/components/superadmin/catalog-list/brand-location-picker';
+import { categoryBrandIds } from '@/components/superadmin/catalog-list/filter';
 import {
   Select,
   SelectContent,
@@ -37,7 +38,6 @@ import {
 } from '../ui/card';
 import { Switch } from '../ui/switch';
 import { Textarea } from '../ui/textarea';
-import { ScrollArea } from '../ui/scroll-area';
 import { icons } from 'lucide-react';
 import { Separator } from '../ui/separator';
 
@@ -79,13 +79,7 @@ export function CategoryFormPage({
     defaultValues: (category
       ? {
           ...category,
-          brandIds: Array.from(
-            new Set(
-              locations
-                .filter(l => category.locationIds.includes(l.id))
-                .map(l => l.brandId),
-            ),
-          ),
+          brandIds: categoryBrandIds(category, locations),
           isActive:
             typeof (category as any).isActive === 'boolean'
               ? (category as any).isActive
@@ -101,47 +95,15 @@ export function CategoryFormPage({
         }) as any,
   });
 
-  const {
-    control,
-    watch,
-    setValue,
-    reset,
-    getValues,
-  } = form;
-
-  const watchedBrandIds = watch('brandIds', []);
-
-  const availableLocations = useMemo(() => {
-    if (!watchedBrandIds || watchedBrandIds.length === 0) return [];
-    return locations.filter(loc =>
-      watchedBrandIds.includes(loc.brandId),
-    );
-  }, [watchedBrandIds, locations]);
-
-  const locationsByBrand = useMemo(() => {
-    return availableLocations.reduce((acc, loc) => {
-      const brandName =
-        brands.find(b => b.id === loc.brandId)?.name ||
-        'Unknown Brand';
-      if (!acc[brandName]) {
-        acc[brandName] = [];
-      }
-      acc[brandName].push(loc);
-      return acc;
-    }, {} as Record<string, Location[]>);
-  }, [availableLocations, brands]);
+  const { control, watch, setValue, reset, formState: { isSubmitted } } = form;
+  const watchedBrandIds = watch('brandIds');
+  const watchedLocationIds = watch('locationIds');
 
   useEffect(() => {
     if (category) {
       reset({
         ...(category as any),
-        brandIds: Array.from(
-          new Set(
-            locations
-              .filter(l => category.locationIds.includes(l.id))
-              .map(l => l.brandId),
-          ),
-        ),
+        brandIds: categoryBrandIds(category, locations),
         isActive:
           typeof (category as any).isActive === 'boolean'
             ? (category as any).isActive
@@ -149,15 +111,6 @@ export function CategoryFormPage({
       } as any);
     }
   }, [category, reset, locations]);
-
-  useEffect(() => {
-    // When brand selection changes, filter out locations that are no longer relevant
-    const currentLocIds = getValues('locationIds') || [];
-    const validLocIds = currentLocIds.filter(locId =>
-      availableLocations.some(l => l.id === locId),
-    );
-    setValue('locationIds', validLocIds);
-  }, [watchedBrandIds, availableLocations, getValues, setValue]);
 
   const title = category
     ? 'Edit Category'
@@ -323,131 +276,26 @@ export function CategoryFormPage({
               name="brandIds"
               render={() => (
                 <FormItem>
-                  <FormLabel>Select Brands</FormLabel>
-                  <FormDescription>
-                    Choose one or more brands to show available
-                    locations.
-                  </FormDescription>
-                  <ScrollArea className="h-40 rounded-md border">
-                    <div className="space-y-2 p-4">
-                      {brands.map(brand => (
-                        <FormField
-                          key={brand.id}
-                          control={control}
-                          name="brandIds"
-                          render={({ field }) => (
-                            <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                              <FormControl>
-                                <Checkbox
-                                  checked={field.value?.includes(
-                                    brand.id,
-                                  )}
-                                  onCheckedChange={checked =>
-                                    checked
-                                      ? field.onChange([
-                                          ...field.value,
-                                          brand.id,
-                                        ])
-                                      : field.onChange(
-                                          field.value?.filter(
-                                            id =>
-                                              id !== brand.id,
-                                          ),
-                                        )
-                                  }
-                                />
-                              </FormControl>
-                              <FormLabel className="font-normal">
-                                {brand.name}
-                              </FormLabel>
-                            </FormItem>
-                          )}
-                        />
-                      ))}
-                    </div>
-                  </ScrollArea>
+                  <FormLabel>Brands and locations</FormLabel>
+                  <BrandLocationPicker
+                    multiple
+                    brands={brands}
+                    locations={locations}
+                    brandIds={watchedBrandIds ?? []}
+                    locationIds={watchedLocationIds ?? []}
+                    onChange={value => {
+                      setValue('brandIds', value.brandIds, { shouldValidate: isSubmitted });
+                      setValue('locationIds', value.locationIds, { shouldValidate: isSubmitted });
+                    }}
+                  />
                   <FormMessage />
                 </FormItem>
               )}
             />
-
             <FormField
               control={control}
               name="locationIds"
-              render={() => (
-                <FormItem>
-                  <FormLabel>Available at Locations</FormLabel>
-                  <ScrollArea className="h-60 rounded-md border">
-                    <div className="p-4">
-                      {Object.keys(locationsByBrand).length >
-                      0 ? (
-                        Object.entries(locationsByBrand).map(
-                          ([brandName, locs]) => (
-                            <div
-                              key={brandName}
-                              className="mb-4"
-                            >
-                              <h4 className="mb-2 text-sm font-semibold">
-                                {brandName}
-                              </h4>
-                              <div className="space-y-2 pl-4">
-                                {locs.map(item => (
-                                  <FormField
-                                    key={item.id}
-                                    control={control}
-                                    name="locationIds"
-                                    render={({
-                                      field: locationField,
-                                    }) => (
-                                      <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                                        <FormControl>
-                                          <Checkbox
-                                            checked={locationField.value?.includes(
-                                              item.id,
-                                            )}
-                                            onCheckedChange={checked => {
-                                              const currentValue =
-                                                locationField.value ||
-                                                [];
-                                              return checked
-                                                ? locationField.onChange(
-                                                    [
-                                                      ...currentValue,
-                                                      item.id,
-                                                    ],
-                                                  )
-                                                : locationField.onChange(
-                                                    currentValue?.filter(
-                                                      value =>
-                                                        value !==
-                                                        item.id,
-                                                    ),
-                                                  );
-                                            }}
-                                          />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">
-                                          {item.name}
-                                        </FormLabel>
-                                      </FormItem>
-                                    )}
-                                  />
-                                ))}
-                              </div>
-                            </div>
-                          ),
-                        )
-                      ) : (
-                        <p className="p-4 text-center text-sm text-muted-foreground">
-                          Select one or more brands to see
-                          available locations.
-                        </p>
-                      )}
-                    </div>
-                  </ScrollArea>
-                  <FormMessage />
-                </FormItem>
-              )}
+              render={() => <FormItem><FormMessage /></FormItem>}
             />
 
             <FormField

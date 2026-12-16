@@ -1,7 +1,8 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,46 +15,37 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { deleteAllergen } from './actions';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { DynamicIcon } from '@/components/superadmin/dynamic-icon';
+import { ConfirmDeleteDialog } from '@/components/superadmin/confirm-delete-dialog';
+import { CatalogListToolbar, CatalogPagination, useCatalogList } from '@/components/superadmin/catalog-list/catalog-list';
 
 interface AllergensClientPageProps {
     initialAllergens: Allergen[];
 }
 
 export function AllergensClientPage({ initialAllergens }: AllergensClientPageProps) {
-  const [isAlertOpen, setIsAlertOpen] = useState(false);
-  const [allergenToDelete, setAllergenToDelete] = useState<string | null>(null);
+  const [allergenToDelete, setAllergenToDelete] = useState<Allergen | null>(null);
+  const [deleting, startDelete] = useTransition();
   const { toast } = useToast();
+  const router = useRouter();
+  const list = useCatalogList(initialAllergens, allergen => ({ name: allergen.allergenName, isActive: allergen.isActive }));
 
-  const confirmDelete = (allergenId: string) => {
-    setAllergenToDelete(allergenId);
-    setIsAlertOpen(true);
-  }
-  
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!allergenToDelete) return;
-    const result = await deleteAllergen(allergenToDelete);
-    if(result.error) {
-        toast({ variant: 'destructive', title: 'Error', description: result.message });
-    } else {
+    startDelete(async () => {
+      const result = await deleteAllergen(allergenToDelete.id);
+      setAllergenToDelete(null);
+      if (result.error) {
+        toast({ variant: 'destructive', title: 'Allergenen blev ikke slettet', description: result.message });
+      } else {
         toast({ title: 'Success!', description: result.message });
-    }
-    setIsAlertOpen(false);
-    setAllergenToDelete(null);
-  }
+        router.refresh();
+      }
+    });
+  };
 
   return (
     <>
@@ -71,6 +63,13 @@ export function AllergensClientPage({ initialAllergens }: AllergensClientPagePro
           </Link>
         </Button>
       </div>
+      <CatalogListToolbar
+        filters={list.filters}
+        onChange={list.setFilters}
+        count={list.filtered.length}
+        noun="allergener"
+        searchPlaceholder="Søg efter allergen"
+      />
       <Card>
         <CardContent className="pt-6">
           <Table>
@@ -83,7 +82,7 @@ export function AllergensClientPage({ initialAllergens }: AllergensClientPagePro
               </TableRow>
             </TableHeader>
             <TableBody>
-              {initialAllergens.map((allergen) => (
+              {list.pageRows.map((allergen) => (
                 <TableRow key={allergen.id}>
                   <TableCell>
                     {allergen.icon && <DynamicIcon name={allergen.icon} className="h-5 w-5" />}
@@ -95,7 +94,7 @@ export function AllergensClientPage({ initialAllergens }: AllergensClientPagePro
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
-                    <DropdownMenu>
+                    <DropdownMenu modal={false}>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" className="h-8 w-8 p-0">
                           <span className="sr-only">Open menu</span>
@@ -109,7 +108,7 @@ export function AllergensClientPage({ initialAllergens }: AllergensClientPagePro
                                 Edit
                            </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={(e) => e.preventDefault()} onClick={() => confirmDelete(allergen.id)} className="text-destructive">
+                        <DropdownMenuItem onSelect={() => setAllergenToDelete(allergen)} className="text-destructive">
                             <Trash2 className="mr-2 h-4 w-4" />
                             Delete
                         </DropdownMenuItem>
@@ -118,25 +117,23 @@ export function AllergensClientPage({ initialAllergens }: AllergensClientPagePro
                   </TableCell>
                 </TableRow>
               ))}
+              {list.filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">Ingen allergener. Prøv at ændre dine filtre.</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
       
-      <AlertDialog open={isAlertOpen} onOpenChange={setIsAlertOpen}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete the allergen.
-                </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>Continue</AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-      </AlertDialog>
+      <CatalogPagination page={list.page} pages={list.pages} pageSize={list.pageSize} onPage={list.setPage} onPageSize={list.setPageSize} />
+      <ConfirmDeleteDialog
+        name={allergenToDelete?.allergenName ?? null}
+        pending={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setAllergenToDelete(null)}
+      />
     </>
   );
 }

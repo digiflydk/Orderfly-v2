@@ -4,7 +4,7 @@ import { getAllLocations } from '@/app/superadmin/locations/actions';
 import { getBrands } from '@/app/superadmin/brands/actions';
 import { getCategories } from './actions';
 import { CategoriesClientPage } from './client-page';
-import type { Brand, Location } from '@/types';
+import { categoryBrandIds } from '@/components/superadmin/catalog-list/filter';
 import { isAdminReady } from '@/lib/runtime';
 import EmptyState from '@/components/ui/empty-state';
 
@@ -16,35 +16,23 @@ async function CategoriesPageContent() {
         getBrands(),
     ]);
 
-    const locationMap = new Map(locations.map(l => [l.id, { name: l.name, brandId: l.brandId }]));
-    const brandMap = new Map(brands.map(b => [b.id, b.name]));
+    const locationNames = new Map(locations.map(l => [l.id, l.name]));
+    const brandNames = new Map(brands.map(b => [b.id, b.name]));
 
-    const categoriesWithDetails = categories.map((category, index) => {
-        let brandId: string | undefined;
-        let brandName: string | undefined;
-
-        // Iterate through all locationIds until a valid brand is found
-        for (const locId of category.locationIds) {
-            const locInfo = locationMap.get(locId);
-            if (locInfo && locInfo.brandId) {
-                brandId = locInfo.brandId;
-                brandName = brandMap.get(brandId) || 'Unknown Brand';
-                break; // Found a valid brand, no need to look further
-            }
-        }
-        
+    // Categories without a sortOrder keep their name order after the ordered ones.
+    const categoriesWithDetails = categories.map(category => {
+        const brandIds = categoryBrandIds(category, locations);
         return {
             ...category,
-            sortOrder: category.sortOrder ?? index, // Fallback sortOrder
-            locationNames: category.locationIds?.map(id => locationMap.get(id)?.name || 'Unknown Location').join(', ') || '',
-            brandId: brandId,
-            brandName: brandName || 'Unknown Brand'
+            locationNames: category.locationIds?.map(id => locationNames.get(id) || 'Unknown Location').join(', ') || '',
+            brandIds,
+            brandName: brandIds.map(id => brandNames.get(id) || 'Unknown Brand').join(', ') || 'Unknown Brand',
         };
-    }).sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+    }).sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
 
     return (
         <CategoriesClientPage 
-            initialCategories={categoriesWithDetails as any}
+            initialCategories={categoriesWithDetails}
             locations={locations}
             brands={brands}
         />
