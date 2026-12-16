@@ -2,17 +2,22 @@ import { comboSelectionAdjustments } from './combo-pricing';
 import { resolveComboProductModifiers } from './combo-modifiers';
 import { resolveToppingOptions, cartTopping, toppingSelectionError } from './topping-options';
 import { money, sumMoney } from './money';
-import type { CartItem, ComboMenu, Product, StandardDiscount, Topping, ToppingGroup, Upsell } from '@/types';
+import type { CartItem, Category, ComboMenu, Product, StandardDiscount, Topping, ToppingGroup, Upsell } from '@/types';
 import type { CartChoice } from './cart-snapshot';
 import { minimumCheckoutPrices } from './checkout-price-validation';
 import { comboEligible } from './combo-eligibility';
 import { isSyntheticProduct } from './synthetic-product';
 import { orderableOnline } from '@/lib/online-product';
+import { inMenuCategory, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
 
-export type RestoreCatalog = { products: Product[]; combos: ComboMenu[]; toppings: Topping[]; groups: ToppingGroup[]; discounts: StandardDiscount[]; upsells: Upsell[] };
+export type RestoreCatalog = {
+  products: Product[]; combos: ComboMenu[]; toppings: Topping[]; groups: ToppingGroup[]; discounts: StandardDiscount[]; upsells: Upsell[];
+  /** The location's categories. A standalone product is accepted only in a category the menu shows; omitted = none shown (virtual menu). */
+  categories?: Category[];
+};
 export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog, scope: { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery'; now?: Date }) {
   const now = scope.now || new Date();
-  const scoped = (record: { brandId: string; locationIds?: string[]; isActive: boolean; isTestData?: boolean; productName?: string; description?: string }) => record.isActive && !isSyntheticProduct(record) && record.brandId === scope.brandId && (!record.locationIds?.length || record.locationIds.includes(scope.locationId));
+  const shownCategoryIds = menuCategoryIds(catalog.categories ?? [], scope);
   let removed = 0;
   const items: CartItem[] = [];
   for (const choice of choices) {
@@ -20,7 +25,8 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
     const product = choice.itemType === 'product' ? catalog.products.find(p => p.id === choice.id || `${p.id}-offer` === choice.id) : undefined;
     const combo = choice.itemType === 'combo' ? catalog.combos.find(c => c.id === choice.id) : undefined;
     const record = product || combo;
-    if (!record || (product && !orderableOnline(product)) || !scoped(record) || (combo && !comboEligible(combo, {...scope, now}))) { removed++; continue; }
+    if (!record || (product ? !orderableOnline(product) || !productAvailableAt(product, scope) || !inMenuCategory(product, shownCategoryIds)
+      : isSyntheticProduct(combo!) || !comboEligible(combo!, {...scope, now}))) { removed++; continue; }
     const rawPrice = product ? (scope.deliveryType === 'delivery' ? product.priceDelivery ?? product.price : product.price)
       : scope.deliveryType === 'delivery' ? combo!.deliveryPrice : combo!.pickupPrice;
     if (typeof rawPrice !== 'number' || !Number.isFinite(rawPrice) || rawPrice < 0) { removed++; continue; }
@@ -62,7 +68,7 @@ export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog,
         const ids = matches[0]?.products.map(p => p.id) || [];
         if (ids.length < group.minSelection || (group.maxSelection > 0 && ids.length > group.maxSelection) || new Set(ids).size !== ids.length) valid = false;
         const products = ids.flatMap(id => {
-          const selectedProduct = catalog.products.find(p => p.id === id && scoped(p) && p.dineInOnly !== true && group.productIds.includes(id));
+          const selectedProduct = catalog.products.find(p => p.id === id && productAvailableAt(p, scope) && p.dineInOnly !== true && group.productIds.includes(id));
           if (!selectedProduct) { valid = false; return []; }
           const modifiers = matches[0]?.products.find(p => p.id === id)?.modifiers;
           // Absence is the legacy plain-combo contract: no component customization.

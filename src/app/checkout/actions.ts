@@ -13,6 +13,7 @@ import { discountApplicationType, checkoutSignupMode, clubDiscountEligible, sign
 import { getClubSignupDiscountEligibility, validateClubCheckoutSignup, prepareClubCheckoutSignup } from '@/lib/loyalty/stamp-card/club-signup';
 
 import { isSyntheticProduct } from '@/lib/synthetic-product';
+import { assignedToLocation, productAvailableAt } from '@/lib/catalog/read-model';
 
 import {getAdminDb} from '@/lib/firebase-admin';
 import {linkCheckoutConsent} from '@/lib/server/consent-identity';
@@ -43,7 +44,7 @@ import { discountCardCheckoutEnabled, readDiscountCardCheckout, discountCardChec
 import Stripe from 'stripe';
 import { db } from '@/lib/server/firestore-compat';
 import { collection, doc, setDoc, getDoc, runTransaction, updateDoc, where, getDocs, documentId, query, limit, serverTimestamp } from '@/lib/server/firestore-compat';
-import type { CartItem, Discount, OrderDetail, Brand, Location, CustomerInfo, Customer, StandardDiscount, Upsell, PaymentDetails, MinimalCartItem, Product, ComboMenu, Topping, ComboSelection, LoyaltySettings, AnonymousCookieConsent } from '@/types';
+import type { CartItem, Discount, OrderDetail, Brand, Location, CustomerInfo, Customer, StandardDiscount, Upsell, PaymentDetails, MinimalCartItem, Product, Category, ComboMenu, Topping, ComboSelection, LoyaltySettings, AnonymousCookieConsent } from '@/types';
 import { getDiscountByCode, getDiscountById } from '@/lib/server/checkout-discounts';
 import { bestAutomaticDiscount, isQuantityMethod, type OfferLine } from '@/lib/automatic-discounts';
 import { getActiveStandardDiscounts } from '@/app/superadmin/standard-discounts/actions';
@@ -507,8 +508,9 @@ async function resolveCheckoutLines(cartItems: MinimalCartItem[], {brandId, loca
       }
       const catalog = productSnap.exists() ? { ...productSnap.data(), id: productSnap.id } as Product : null;
       const combo = comboSnap.exists() ? { ...comboSnap.data(), id: comboSnap.id } as ComboMenu : null;
-      const record = catalog || combo;
-      if (!record || record.brandId !== brandId || record.isActive !== true || (catalog && isSyntheticProduct(catalog)) || (record.locationIds?.length && !record.locationIds.includes(locationId))) throw new Error('Varen kan ikke bestilles fra denne restaurant.');
+      const available = catalog ? productAvailableAt(catalog, {brandId, locationId})
+        : !!combo && combo.brandId === brandId && combo.isActive === true && assignedToLocation(combo, locationId);
+      if (!available) throw new Error('Varen kan ikke bestilles fra denne restaurant.');
       const price = combo ? (deliveryType === 'delivery' ? combo.deliveryPrice : combo.pickupPrice)
         : (deliveryType === 'delivery' ? (catalog!.priceDelivery ?? catalog!.price) : catalog!.price);
       if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) throw new Error('Varen har ingen tilgængelig pris. Genindlæs menuen.');
@@ -535,6 +537,8 @@ async function resolveAuthoritativeCheckoutPricing(input: {
     // Option lists for this restaurant; used only when a line has options, but read with the lines to save a round.
     const toppingsRead = early(() => getDocs(query(collection(db, 'toppings'), where('locationIds', 'array-contains', locationId))));
     const groupsRead = early(() => getDocs(query(collection(db, 'topping_groups'), where('locationIds', 'array-contains', locationId))));
+    // A product is orderable only in a category the menu shows (catalog read model).
+    const categoriesRead = early(() => getDocs(query(collection(db, 'categories'), where('locationIds', 'array-contains', locationId))));
     const resolvedCustomer = await resolvedCustomerRead;
     const existingCustomer = resolvedCustomer.customerDoc.exists()
       ? resolvedCustomer.customerDoc.data() as Customer
@@ -584,12 +588,13 @@ async function resolveAuthoritativeCheckoutPricing(input: {
     for(const snapshot of linkedProducts) if(snapshot.exists()) {
       const product={...snapshot.data(),id:snapshot.id} as Product;
       // Keep foreign/missing sources out; shared helper rejects selected unavailable links.
-      if(product.brandId===brandId && product.isActive===true && !isSyntheticProduct(product) && (!product.locationIds?.length || product.locationIds.includes(locationId))) catalogProducts.set(product.id,product);
+      if(productAvailableAt(product,{brandId,locationId})) catalogProducts.set(product.id,product);
     }
     const validated = validateCheckoutItems(cartItems, {
       products: [...catalogProducts.values()], combos: resolvedLines.flatMap(line => line.combo ? [line.combo] : []),
       toppings: toppingRows.docs.map(row => ({ ...row.data(), id: row.id })) as Topping[],
       groups: groupRows.docs.map(row => ({ ...row.data(), id: row.id })) as import('@/types').ToppingGroup[],
+      categories: (await categoriesRead).docs.map(row => ({ ...row.data(), id: row.id })) as Category[],
       discounts: [], upsells: [],
     }, { brandId, locationId, deliveryType });
     cartItems = validated.items;

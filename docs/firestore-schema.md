@@ -12,7 +12,7 @@ Stores information about each restaurant brand on the platform.
 | `ownerId` | string | ✅ | Reference to `users` collection |
 | `status` | string | ✅ | `active`, `pending`, `suspended` |
 | `subscriptionPlanId`| string | | Reference to `subscription_plans` |
-| `...` | | | See `types/index.ts` for a complete list |
+| `...` | | | See `src/types.ts` for a complete list |
 
 ---
 
@@ -25,22 +25,22 @@ Stores details for each physical restaurant location.
 | `name` | string | ✅ | Location name (e.g., "Copenhagen K") |
 | `slug` | string | ✅ | URL-friendly identifier |
 | `address` | string | ✅ | Full street address |
-| `isActive` | boolean | ✅ | Controls if location is open for orders |
+| `isActive` | boolean | ✅ | `false` = closed: the menu route, its checkout and the QR menu card are not found, and checkout rejects orders |
 | `openingHours` | map | ✅ | Nested object with hours for each day |
 | `deliveryFee` | number | ✅ | |
 | `minOrder` | number | ✅ | |
-| `...` | | | See `types/index.ts` for a complete list |
+| `...` | | | See `src/types.ts` for a complete list |
 
 ---
 
 ## Collection: `products`
-The global catalog of all menu items across all brands.
+The global catalog of all menu items across all brands. Which products a location shows and accepts is decided by the catalog read model (`docs/catalog-read-model.md`).
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId` | string | ✅ | Reference to `brands` collection |
-| `locationIds` | string[] | | If empty, available at all brand locations |
-| `categoryId` | string | ✅ | Reference to `categories` collection |
+| `locationIds` | string[] | | Empty or missing = every location of the brand (products only; see below) |
+| `categoryId` | string | ✅ | Reference to `categories`. The menu shows, and checkout accepts, a standalone product only while this category is active and assigned to the location |
 | `productName` | string | ✅ | |
 | `price` | number | ✅ | Base price for pickup |
 | `priceDelivery` | number | | Optional delivery-specific price |
@@ -49,6 +49,9 @@ The global catalog of all menu items across all brands.
 | `translations.en.productName` | string ≤ 120 | | Person-written English name for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish name |
 | `translations.en.description` | string ≤ 1000 | | Person-written English description for the QR menu card; absent = the stored menu-card translation (`menuCardTranslations`), else the Danish description |
 | `isActive` | boolean | ✅ | Controls visibility on menu |
+| `comboOnly` | boolean | | Combo component only; never sold on its own |
+| `isTestData` | boolean | | QA fixture; never shown or accepted (also detected by name/description, `src/lib/synthetic-product.ts`) |
+| `priceMenuCard`, `toppingGroupConditions`, `toppingOverrides`, `isFeatured`, `isNew`, `isPopular`, `imageUrl`, `description` | | | See `Product` in `src/types.ts` |
 | `toppingGroupIds`| string[] | | Reference to `topping_groups` |
 | `allergenIds` | string[] | | Reference to `allergens` |
 | `sortOrder`| number | | Used for drag-and-drop sorting |
@@ -98,11 +101,31 @@ Used to group products on the menu page.
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `locationIds` | string[] | ✅ | Defines which locations this category appears in |
+| `brandId` | string | ✅ | Owning brand; a legacy category without `brandId` is shared by the brands of its locations |
+| `locationIds` | string[] | ✅ | The locations the category appears in; empty = none |
 | `categoryName` | string | ✅ | |
+| `description` | string | | |
 | `sortOrder` | number | | Used for drag-and-drop sorting |
-| `isActive` | boolean | ✅ | |
+| `isActive` | boolean | ✅ | `false` hides the category and its products on the menu, and checkout refuses those products |
 | `icon` | string | | Lucide icon name |
+
+A location without any shown category lists every available product under one virtual "Menu" category (`__virtual_menu__`), and then no category restricts ordering.
+
+---
+
+## Collection: `topping_groups` and `toppings`
+Option groups (`topping_groups`: `groupName`, `displayName`, `kind`, `selectionMode`, `minSelection`, `maxSelection`, `sortOrder`, `locationIds`) and their options (`toppings`: `groupId`, `toppingName`, `price`, `maxQuantity`, `isDefault`, `isActive`, optional linked `productId`, `locationIds`). Both apply only at the locations they name (empty = none). A product attaches groups with `toppingGroupIds`; see `ToppingGroup` and `Topping` in `src/types.ts`.
+
+---
+
+## Meaning of an empty `locationIds`
+
+| Collection | Empty or missing `locationIds` |
+|---|---|
+| `products` | Every location of the product's brand |
+| `categories`, `comboMenus`, `discounts`, `standardDiscounts`, `topping_groups`, `toppings`, `upsells` | No location: the record is not shown or accepted anywhere. The admin forms for combo menus and discounts require at least one location |
+
+The predicates are `soldAtLocation` (products) and `assignedToLocation` (everything else) in `src/lib/catalog/read-model.ts`.
 
 ---
 
@@ -242,7 +265,7 @@ Defines combo meal deals (Combo Deals).
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `brandId` | string | ✅ | |
-| `locationIds`| string[] | ✅ | |
+| `locationIds`| string[] | ✅ | Locations offering the menu; empty = none (storefront, cart restore, checkout and QR menu card) |
 | `comboName` | string | ✅ | |
 | `pickupPrice`| number | ✅ | |
 | `productGroups`| array | ✅ | Defines the structure of the combo |

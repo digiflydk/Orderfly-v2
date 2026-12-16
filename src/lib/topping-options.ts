@@ -2,7 +2,7 @@ import type { Product, Topping, ToppingGroup, CartItemTopping } from '@/types';
 import { activeToppingGroupIds } from './topping-conditions';
 import { money } from './money';
 import { MAX_TOPPINGS_PER_ITEM } from './commerce-limits';
-import { isSyntheticProduct } from './synthetic-product';
+import { isListableProduct, soldAtLocation } from '@/lib/catalog/read-model';
 import { orderableOnline } from '@/lib/online-product';
 
 export type OptionProduct = Pick<Product, 'toppingGroupIds' | 'toppingGroupConditions' | 'toppingOverrides'> & Partial<Pick<Product, 'id' | 'brandId' | 'locationIds'>>;
@@ -30,10 +30,10 @@ export function resolveToppingOptions(product: OptionProduct, groups: ToppingGro
       const matches = products.filter(p => p.id === option.productId);
       const linked = matches[0];
       const brandId = scope?.brandId ?? product.brandId;
-      if (matches.length !== 1 || !linked || !orderableOnline(linked) || !brandId || linked.brandId !== brandId || !linked.isActive || isSyntheticProduct(linked) ||
-          linked.id === product.id || linked.toppingGroupIds?.length ||
-          (!Array.isArray(linked.locationIds) || (linked.locationIds.length > 0 &&
-            (scope ? !linked.locationIds.includes(scope.locationId) : !product.locationIds?.every(id => linked.locationIds!.includes(id)))))) return [];
+      if (matches.length !== 1 || !linked || !orderableOnline(linked) || !brandId || linked.brandId !== brandId || !isListableProduct(linked) ||
+          linked.id === product.id || linked.toppingGroupIds?.length || !Array.isArray(linked.locationIds) ||
+          (scope ? !soldAtLocation(linked, scope.locationId)
+            : linked.locationIds.length > 0 && !product.locationIds?.every(id => linked.locationIds!.includes(id)))) return [];
       const linkedPrice = scope?.deliveryType === 'delivery' ? linked.priceDelivery ?? linked.price : linked.price;
       if (typeof linked.productName !== 'string' || !validPrice(linkedPrice)) return [];
       name = linked.productName;

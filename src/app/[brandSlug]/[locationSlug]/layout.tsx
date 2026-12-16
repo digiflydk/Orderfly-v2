@@ -12,7 +12,8 @@ export default async function LocationLayout({ children, params }: {
 }) {
   const { brandSlug, locationSlug } = await params;
   const { brand, location, brandMatchesLocation } = await getBrandAndLocation(brandSlug, locationSlug);
-  if (!brand || !location || !brandMatchesLocation) notFound();
+  // An inactive location is closed for ordering: no menu, checkout or reviews, as in metadata and the QR menu card.
+  if (!brand || !location || !brandMatchesLocation || location.isActive === false) notFound();
 
   const managed = await managedDeliveryRequired({ brandId: brand.id, locationId: location.id });
   const schedule = managed ? await readPublicManagedDeliverySchedule({ brandId: brand.id, locationId: location.id }) : null;

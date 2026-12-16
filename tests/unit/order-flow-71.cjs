@@ -123,7 +123,7 @@ test('#71 missing required options are rejected after a menu item becomes unavai
 });
 test('#71 SSR menu excludes flagged and descriptive test products',async()=>{
  const db={collection:name=>({where(){return this;},async get(){return {docs:name==='categories'?[]:[{id:'real',data:()=>({isActive:true,brandId:'b',price:75})},{id:'hidden',data:()=>({isActive:true,brandId:'b',isTestData:true,productName:'Margherita'})},{id:'qa',data:()=>({isActive:true,brandId:'b',productName:'QA-62-20260908090721822 Product TEST'})},{id:'instruction',data:()=>({isActive:true,brandId:'b',productName:'Sample',description:'DO NOT PREPARE'})}]};}})};
- const {getMenuForRender}=loadTs('src/lib/server/catalog.ts',{'server-only':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/storefront-media':{storefrontMedia:data=>data},'@/lib/synthetic-product':loadTs('src/lib/synthetic-product.ts')});
+ const {getMenuForRender}=loadTs('src/lib/server/catalog.ts',{'server-only':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/firebase-admin':{getAdminDb:()=>db},'@/lib/storefront-media':{storefrontMedia:data=>data}});
  const menu=await getMenuForRender({brandId:'b',locationId:'l'});assert.deepEqual(Object.values(menu.productsByCategory).flat().map(p=>p.id),['real']);
 });
 test('#71 marketing endpoints fail closed without verified credentials',async()=>{

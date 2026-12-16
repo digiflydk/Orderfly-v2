@@ -20,10 +20,11 @@ export async function restoreCartAction(raw: unknown) {
     return rows.filter(row => row.exists).map(row => ({ ...row.data(), id: row.id }));
   }
   const productIds = input.choices.flatMap(c => c.itemType === 'product' ? [c.id, ...(c.id.endsWith('-offer') ? [c.id.slice(0, -6)] : [])] : (c.comboSelections || []).flatMap(g => g.products.map(p => p.id)));
-  const [products, combos, toppingRows, groupRows, discounts, upsellRows] = await Promise.all([
+  const [products, combos, toppingRows, groupRows, categoryRows, discounts, upsellRows] = await Promise.all([
     byIds('products', productIds), byIds('comboMenus', input.choices.filter(c => c.itemType === 'combo').map(c => c.id)),
     db.collection('toppings').where('locationIds', 'array-contains', input.locationId).get(),
     db.collection('topping_groups').where('locationIds', 'array-contains', input.locationId).get(),
+    db.collection('categories').where('locationIds', 'array-contains', input.locationId).get(),
     getActiveStandardDiscounts(input),
     db.collection('upsells').where('brandId', '==', input.brandId).where('isActive', '==', true).get(),
   ]);
@@ -35,6 +36,7 @@ export async function restoreCartAction(raw: unknown) {
   const catalog = { products:allProducts, combos, discounts,
     toppings: toppingRows.docs.map(row => ({ ...row.data(), id: row.id })),
     groups: groupRows.docs.map(row => ({ ...row.data(), id: row.id })),
+    categories: categoryRows.docs.map(row => ({ ...row.data(), id: row.id })),
     upsells: upsellRows.docs.map(row => ({ ...row.data(), id: row.id })),
   } as RestoreCatalog;
   return { ...restoreCartItems(input.choices, catalog, input), discounts };

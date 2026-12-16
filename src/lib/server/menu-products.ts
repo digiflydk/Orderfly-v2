@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { FieldPath } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { Product, ProductForMenu } from '@/types';
-import { isSyntheticProduct } from '@/lib/synthetic-product';
+import { productAvailableAt } from '@/lib/catalog/read-model';
+import { storefrontMedia } from '@/lib/storefront-media';
+import { menuProduct } from './menu-payload';
+
+export { menuProduct };
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-export function menuProduct(product: Product): ProductForMenu {
-  const {id,productName,description,price,priceDelivery,imageUrl,isFeatured,isNew,isPopular,allergenIds,toppingGroupIds,toppingGroupConditions,toppingOverrides,comboOnly,dineInOnly,isActive,locationIds,categoryId,brandId,sortOrder} = product;
-  return {id,productName,description,price,priceDelivery,imageUrl,isFeatured,isNew,isPopular,allergenIds,toppingGroupIds,toppingGroupConditions,toppingOverrides,comboOnly,dineInOnly,isActive,locationIds,categoryId,brandId,sortOrder};
-}
 
 export async function publicMenuProducts(locationId: string, productIds?: string[], brandId?: string): Promise<ProductForMenu[]> {
   identifier.parse(locationId);
@@ -27,10 +27,10 @@ export async function publicMenuProducts(locationId: string, productIds?: string
     if (chunk) query = query.where(FieldPath.documentId(),'in',chunk);
     const result = await query.get();
     for (const doc of result.docs) {
-      const value = doc.data();
-      if (isSyntheticProduct(value) || (value.locationIds?.length && !value.locationIds.includes(locationId))) continue;
-      products.push({...value,id:doc.id} as Product);
+      const value = {...doc.data(), id: doc.id} as Product;
+      if (productAvailableAt(value, {brandId: tenant, locationId})) products.push(value);
     }
   }
-  return products.sort((a,b)=>(a.sortOrder ?? 999)-(b.sortOrder ?? 999)).map(menuProduct);
+  // Same public projection and image URLs as the menu: no raw inline pictures reach the browser.
+  return products.sort((a,b)=>(a.sortOrder ?? 999)-(b.sortOrder ?? 999)).map(product => storefrontMedia(menuProduct(product), 'products', product.id));
 }
