@@ -7,7 +7,7 @@ import { normalizedEmail } from './order-event';
 import { MarketingError, Omnisend } from './provider';
 import { contactKey } from './store';
 import { freeCode } from './winback-codes';
-import { WINBACK_WINDOW, lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
+import { WINBACK_WINDOW, codeExpiry, lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
 
 // Daily win-back scan (docs/marketing-winback.md). Orderfly decides who is due;
 // Omnisend only turns each `win-back` event into the stage's mail.
@@ -122,8 +122,9 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
     if (!claim || typeof claim === 'string') continue;
     const job = snap.data() as Job;
     try {
-      await provider.sendEvent({ eventName: 'win-back', origin: 'api', eventID: uuid(snap.id), eventTime: new Date().toISOString(),
-        contact: { email: claim.email }, properties: { stage: job.stage, weeks: job.weeks, member: claim.member, code: claim.code } });
+      const sentAt = Date.now();
+      await provider.sendEvent({ eventName: 'win-back', origin: 'api', eventID: uuid(snap.id), eventTime: new Date(sentAt).toISOString(),
+        contact: { email: claim.email }, properties: { stage: job.stage, weeks: job.weeks, member: claim.member, code: claim.code, expires: codeExpiry(sentAt) } });
       await snap.ref.update({ state: 'accepted', lastError: null, updatedAt: Date.now() }); counts.accepted++;
     } catch (error) {
       // Only this claim owns the dispatching job. Omnisend does not deduplicate

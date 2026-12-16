@@ -24,6 +24,7 @@ test('stages are sent only in their first week after 3, 6 and 9 weeks without a 
 test('double stamps apply from 21 up to 41 days after the previous purchase',()=>{
  assert.deepEqual([20,21,41,42].map(d=>rules.purchaseStamps(1,ago(d),NOW,null)),[1,2,2,1]);
  assert.equal(rules.purchaseStamps(1,null,NOW,null),1);
+ assert.equal(rules.codeExpiry(Date.parse('2026-12-16T23:30:00Z')),'24. december');
  // The daily limit caps the bonus, never the stamp the purchase earns.
  assert.deepEqual([2,1].map(room=>rules.purchaseStamps(1,ago(25),NOW,room)),[2,1]);assert.equal(rules.purchaseStamps(2,ago(25),NOW,3),3);
 });
@@ -65,8 +66,8 @@ test('a daily run queues and sends one win-back event per due, subscribed custom
  assert.equal(result.b.queued,2);assert.equal(result.b.accepted,2);
  const byEmail=Object.fromEntries(sent.map(e=>[e.contact.email,e]));
  assert.deepEqual(Object.keys(byEmail).sort(),['due@example.test','member@example.test']);
- assert.deepEqual(byEmail['due@example.test'].properties,{stage:1,weeks:3,member:false,code:'TIR1'});
- assert.deepEqual(byEmail['member@example.test'].properties,{stage:2,weeks:6,member:true,code:'P151'});
+ assert.deepEqual(byEmail['due@example.test'].properties,{stage:1,weeks:3,member:false,code:'TIR1',expires:rules.codeExpiry(Date.parse(byEmail['due@example.test'].eventTime))});
+ assert.deepEqual(byEmail['member@example.test'].properties,{stage:2,weeks:6,member:true,code:'P151',expires:rules.codeExpiry(Date.parse(byEmail['member@example.test'].eventTime))});
  assert.equal(db.rows.get('marketingWinbackCodes/b_TIR1').state,'assigned');assert.equal(db.rows.get('marketingWinbackCodes/b_TIR2').state,'free');
  assert.equal(byEmail['due@example.test'].eventName,'win-back');
  assert.match(byEmail['due@example.test'].eventID,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);

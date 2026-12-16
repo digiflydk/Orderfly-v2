@@ -46,3 +46,7 @@ export function purchaseStamps(stamps: number, last: number | null, now: number,
   const due = last !== null && now - last >= DOUBLE_FROM && now - last < DOUBLE_UNTIL;
   return due ? Math.min(stamps * 2, room ?? Infinity) : stamps;
 }
+
+/** Last day a mailed code is valid (owner decision: 7 days), as shown in the mail, e.g. "23. december". */
+export const codeExpiry = (sentAt: number) =>
+  new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'long', timeZone: 'Europe/Copenhagen' }).format(new Date(sentAt + WINBACK_WINDOW));
