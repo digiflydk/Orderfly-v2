@@ -34,6 +34,6 @@ Campaigns accept headingSingular and headingPlural (160 characters each). `{anta
 
 ## Reference and trigger validation (#972)
 
-Saving checks, inside the save transaction, that every offered or excluded product, category and combo menu and every product, category or combo trigger exists and belongs to the campaign's brand (a legacy category without brand is shared, as in the catalog read model). A "cart value over" trigger must be an amount in kroner (digits, optional decimals with a point) and a tag trigger one of Popular/Recommended/Campaign. A rejected save writes nothing. Coverage: `tests/unit/upsell-before-cart.cjs`.
+Saving checks, inside the save transaction, that every offered product and category and every product, category or combo trigger exists and belongs to the campaign's brand, and that every excluded record that still exists belongs to it. An excluded product, category or combo menu that has since been deleted (the form cannot show it) is dropped on save instead of blocking the campaign (a legacy category without brand is shared, as in the catalog read model). A "cart value over" trigger must be an amount in kroner (digits, optional decimals with a point) and a tag trigger one of Popular/Recommended/Campaign. A rejected save writes nothing. Coverage: `tests/unit/upsell-before-cart.cjs`.
 
 The schedule (dates, weekdays, time slots) is the shared `scheduledNow` (`src/lib/promotion-schedule.ts`), also used for combo menus and checkout prices: a time slot that ends before it starts runs past midnight and belongs to the weekday it starts on.

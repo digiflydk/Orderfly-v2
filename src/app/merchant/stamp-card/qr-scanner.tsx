@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { GIFT_QR } from '@/lib/loyalty/gift-card-qr';
 import { QR_TOKEN } from './messages';
 
 type Detector = { detect(source: CanvasImageSource): Promise<Array<{ rawValue: string }>> };
@@ -26,7 +27,7 @@ async function createDecoder(canvas: HTMLCanvasElement): Promise<(video: HTMLVid
   };
 }
 
-// Opens the rear camera and reports the first stamp-card token without an extra tap.
+// Opens the rear camera and reports the first stamp-card token or gift card code without an extra tap.
 export function QrScanner({ onToken }: { onToken: (token: string) => void }) {
   const video = useRef<HTMLVideoElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const report = useRef(onToken); report.current = onToken;
@@ -45,7 +46,7 @@ export function QrScanner({ onToken }: { onToken: (token: string) => void }) {
           if (stopped) return;
           const value = (await decode(video.current!))?.trim();
           if (stopped) return;
-          if (value && QR_TOKEN.test(value)) { stopped = true; report.current(value); return; }
+          if (value && (QR_TOKEN.test(value) || GIFT_QR.test(value))) { stopped = true; report.current(value); return; }
           setForeign(!!value);
           timer = setTimeout(tick, 150);
         };
@@ -65,7 +66,7 @@ export function QrScanner({ onToken }: { onToken: (token: string) => void }) {
         <div aria-hidden className="pointer-events-none absolute inset-[15%] rounded-xl border-4 border-white/80" />
       </div>
       <canvas ref={canvas} hidden />
-      <p role="status" className="text-center text-lg">{foreign ? 'Det er ikke en stempelkort-kode.' : 'Hold kundens QR-kode foran kameraet.'}</p>
+      <p role="status" className="text-center text-lg">{foreign ? 'Det er ikke en stempelkort- eller gavekortkode.' : 'Hold kundens QR-kode eller gavekort foran kameraet.'}</p>
     </div>
   );
 }

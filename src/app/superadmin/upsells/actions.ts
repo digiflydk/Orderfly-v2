@@ -43,20 +43,27 @@ const triggerConditionSchema = z.object({
   .refine(v => v.type !== 'cart_value_over' || (/^\d+(\.\d+)?$/.test(v.referenceId) && Number.isFinite(Number(v.referenceId))), {message:'Kurvens værdi skal være et beløb i kroner.',path:['referenceId']})
   .refine(v => v.type !== 'product_tag_in_cart' || ['Popular', 'Recommended', 'Campaign'].includes(v.referenceId), {message:'Vælg et gyldigt mærke.',path:['referenceId']});
 
-/** Every product, category and combo menu the campaign names must be the brand's (a legacy category without brand is shared). */
+/**
+ * Every product, category and combo menu the campaign names must be the brand's (a legacy category without brand is shared).
+ * Offers and triggers must exist. A deleted record left in an exclusion list (the form cannot show it) is dropped on save
+ * instead of blocking the campaign.
+ */
 async function foreignUpsellReferences(db: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction, data: z.infer<typeof upsellSchema>): Promise<boolean> {
   const triggers = (type: string) => data.triggerConditions.filter(t => t.type === type).map(t => t.referenceId);
-  const references: Record<string, string[]> = {
-    products: [...data.offerProductIds, ...data.excludeProductIds, ...triggers('product_in_cart')],
-    categories: [...data.offerCategoryIds, ...data.excludeCategoryIds, ...triggers('category_in_cart')],
-    comboMenus: [...data.excludeComboIds, ...triggers('combo_in_cart')],
-  };
-  for (const [collection, list] of Object.entries(references)) {
-    const ids = [...new Set(list)];
+  const lists = [
+    { collection: 'products', required: [...data.offerProductIds, ...triggers('product_in_cart')], excluded: 'excludeProductIds' },
+    { collection: 'categories', required: [...data.offerCategoryIds, ...triggers('category_in_cart')], excluded: 'excludeCategoryIds' },
+    { collection: 'comboMenus', required: triggers('combo_in_cart'), excluded: 'excludeComboIds' },
+  ] as const;
+  for (const { collection, required, excluded } of lists) {
+    const ids = [...new Set([...required, ...data[excluded]])];
     if (!ids.length) continue;
     if (ids.some(value => !/^[^/]{1,160}$/.test(value))) return true;
     const rows = await Promise.all(ids.map(value => tx.get(db.collection(collection).doc(value))));
-    if (rows.some(row => !row.exists || (row.data()?.brandId !== data.brandId && !(collection === 'categories' && row.data()?.brandId == null)))) return true;
+    const missing = new Set(ids.filter((_, index) => !rows[index].exists));
+    if (required.some(value => missing.has(value))) return true;
+    if (rows.some(row => row.exists && row.data()?.brandId !== data.brandId && !(collection === 'categories' && row.data()?.brandId == null))) return true;
+    data[excluded] = data[excluded].filter(value => !missing.has(value));
   }
   return false;
 }
@@ -235,6 +242,7 @@ export async function createOrUpdateUpsell(
     const writeData = Object.fromEntries(Object.entries({ ...dataToSave, id: upsellRef.id }).filter(([, value]) => value !== undefined));
     await mutateScopedDocument('upsells',upsellRef.id,id?'orderfly.catalog:edit':'orderfly.catalog:create','locations',async(before,tx)=>{
       if (await foreignUpsellReferences(db, tx, validatedFields.data)) throw new Error('Upsellen henviser til produkter, kategorier eller menuer, der ikke findes i det valgte brand.');
+      for (const key of ['excludeProductIds', 'excludeCategoryIds', 'excludeComboIds'] as const) if (key in writeData) writeData[key] = validatedFields.data[key];
       if (id && formData.get('sequenceSubmitted') !== '1') {
         for (const key of ['afterUpsellId','automaticBadges','badgeOverrides','controlPercent']) delete writeData[key];
       }

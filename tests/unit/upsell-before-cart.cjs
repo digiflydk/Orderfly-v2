@@ -86,8 +86,9 @@ test('saving rejects references outside the brand and a non-numeric cart value b
   '@/app/superadmin/standard-discounts/actions':{},'@/lib/access/location-catalog':{},
   'next/cache':{revalidatePath:()=>{}},'next/navigation':{redirect:()=>{throw Error('REDIRECT')}},
   '@/lib/firebase-admin':{getAdminDb:()=>({collection:()=>({doc:id=>({id})})}),admin:{firestore:{Timestamp:{now:()=>123,fromDate:d=>d}}}},
-  '@/lib/access/scoped-data':{mutateScopedDocument:async(c,id,permission,kind,update)=>{await update(null,tx);writes++;}},
+  '@/lib/access/scoped-data':{mutateScopedDocument:async(c,id,permission,kind,update)=>{written=await update(null,tx);writes++;}},
  });
+ let written;
  const {upsellFormData}=loadTs('src/lib/upsell-form-data.ts');
  const values={...offer,upsellName:'Offer',triggerConditions:[{id:'t',type:'combo_in_cart',referenceId:'menu'}]};
  await assert.rejects(api.createOrUpdateUpsell(null,upsellFormData({...values,excludeCategoryIds:['legacy-category']})),/REDIRECT/);
@@ -96,12 +97,15 @@ test('saving rejects references outside the brand and a non-numeric cart value b
   const result=await api.createOrUpdateUpsell(null,upsellFormData({...values,...patch}));
   assert.equal(result.error,true);assert.match(result.message,/valgte brand/);assert.equal(writes,1);
  }
+ // A deleted product left in an exclusion list (Codex review on #974) is dropped instead of blocking every save.
+ await assert.rejects(api.createOrUpdateUpsell(null,Object.assign(upsellFormData({...values,excludeProductIds:['drink','deleted-product']}),{})),/REDIRECT/);
+ assert.equal(writes,2);assert.deepEqual(written.excludeProductIds,['drink']);
  for(const referenceId of ['abc','12,5','-5']){
   const result=await api.createOrUpdateUpsell(null,upsellFormData({...values,triggerConditions:[{id:'t',type:'cart_value_over',referenceId}]}));
   assert.equal(result.error,true);assert.ok(result.errors.some(e=>e.path.join('.')==='triggerConditions.0.referenceId'));
  }
  assert.equal((await api.createOrUpdateUpsell(null,upsellFormData({...values,triggerConditions:[{id:'t',type:'product_tag_in_cart',referenceId:'Forged'}]}))).error,true);
- assert.equal(writes,1);
+ assert.equal(writes,2);
 });
 test('fractional prices use the checkout integer-ore boundary for strict thresholds',()=>{
  const {lineMoney}=loadTs('src/lib/money.ts');

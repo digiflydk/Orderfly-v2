@@ -96,7 +96,7 @@ function cardView(entry: { card: CardDoc } | null, program: ReturnType<typeof re
 }
 
 // A minute bucket per actor limits enumeration of customers by e-mail or token.
-async function consumeLookupLimit(tx: Transaction, db: Firestore, principalId: string, now: number) {
+export async function consumeLookupLimit(tx: Transaction, db: Firestore, principalId: string, now: number) {
   try { return await consumeLimit(tx, db, 'lookup', principalId, LOOKUPS_PER_MINUTE, 60_000, now); }
   catch (error) { if (error instanceof RateLimited) throw new LoyaltyError('rate_limited', 429); throw error; }
 }

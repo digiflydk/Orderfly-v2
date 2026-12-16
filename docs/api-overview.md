@@ -18,7 +18,7 @@
 
 ## Merchant stamp-card API (stempelkort phase 1, PR 2)
 
-All four endpoints are `POST`, JSON only and same-origin (`Origin` must match; `sec-fetch-site: cross-site` is rejected). They require the admin session cookie. The employee is re-validated natively on every request, so deactivated staff are rejected. Each operation re-checks the permission for the exact brand and location inside its Firestore transaction. Responses are `Cache-Control: no-store`. Errors are `{error: code}`: `400 invalid_request`, `401 unauthorized`, `403 forbidden`, `404 member_not_found|reward_not_found`, `409` conflict codes, `410 qr_invalid`, `422` business rejections, `429 rate_limited`, `503 unavailable`. Retry with the same `idempotencyKey` (64 hex characters) after a `503`.
+All counter endpoints are `POST`, JSON only and same-origin (`Origin` must match; `sec-fetch-site: cross-site` is rejected). They require the admin session cookie. The employee is re-validated natively on every request, so deactivated staff are rejected. Each operation re-checks the permission for the exact brand and location inside its Firestore transaction. Responses are `Cache-Control: no-store`. Errors are `{error: code}`: `400 invalid_request`, `401 unauthorized`, `403 forbidden`, `404 member_not_found|reward_not_found`, `409` conflict codes, `410 qr_invalid`, `422` business rejections, `429 rate_limited`, `503 unavailable`. Retry with the same `idempotencyKey` (64 hex characters) after a `503`.
 
 | Endpoint | Permission | Body | Result |
 |---|---|---|---|
@@ -26,6 +26,8 @@ All four endpoints are `POST`, JSON only and same-origin (`Origin` must match; `
 | `/api/merchant/loyalty/stamp` | `…:counter` | `{brandId, locationId, memberId, channel: dine_in\|takeaway, amountOre, discountUsed, via: qr\|search, idempotencyKey}` | `{stamps, stampsRequired, rewardsEarned, cardId, replayed}`. Rejections: `program_inactive`, `channel_not_allowed`, `below_minimum`, `discount_excluded`, `daily_limit`, `wrong_location`. |
 | `/api/merchant/loyalty/redeem` | `…:redeem` | `{brandId, locationId, rewardId, via, idempotencyKey}` | `{rewardId, description, replayed}`. Rejections: `program_inactive`, `reward_not_available`, `reward_expired`, `reward_wrong_location`. |
 | `/api/merchant/loyalty/correct` | `…:correct` | `kind: add_stamps\|remove_stamps` with `memberId, count`, or `kind: cancel_redemption` with `rewardId`. Always `reason` (3–500 characters) and `idempotencyKey`. | New card state or reward status. Every correction is logged with the employee and reason. |
+| `/api/merchant/gift-cards/lookup` | `…:counter` | `{brandId, locationId, giftToken}` (scanned `gavekort:<64 hex>`) or `{brandId, locationId, giftCode}` (`GK-XXXX-XXXX`) | Gift card view `{id, code, name, title, description, terms, validUntil, test, expired, redeemedAt, redeemable}`. `redeemable` also requires `…:redeem` at the location. Misses count against the lookup limit. `404 gift_card_not_found`. See [gift-cards.md](gift-cards.md). |
+| `/api/merchant/gift-cards/redeem` | `…:redeem` | `{brandId, locationId, giftCardId, idempotencyKey}` | The redeemed gift card view. Rejections: `409 gift_card_redeemed\|gift_card_expired\|gift_card_test`. A retry with the same key returns the redemption it made. |
 
 The authenticated worker heartbeat `/api/internal/feedback/send` also runs `runLoyaltyExpiry`. It expires idle cards and old rewards in separate transactions and logs each expiry. Its failure is reported as `loyalty: {failed: true}` without failing the other workers.
 
