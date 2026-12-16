@@ -15,7 +15,7 @@ import { uploadProductImage } from '@/lib/superadmin/product-image-storage';
 import { getProductBrandReferences } from '@/lib/superadmin/product-brand-references';
 import type { Product, ProductForMenu } from '@/types';
 import * as admin from 'firebase-admin';
-import { menuProduct } from '@/lib/server/menu-products';
+import { menuProduct } from '@/lib/server/menu-payload';
 import { upsellClientData } from '@/lib/upsell-serialization';
 import type { ProductTranslation } from '@/lib/menu-card/schema';
 import { productCreateSchema, productUpdateSchema } from '@/lib/superadmin/product-schema';

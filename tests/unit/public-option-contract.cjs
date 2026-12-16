@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {resolveToppingOptions,cartTopping,toppingSelectionError}=loadTs('src/lib/topping-options.ts');
-const {menuProduct}=loadTs('src/lib/server/menu-products.ts',{'server-only':{},'@/lib/firebase-admin':{}});
+const {menuProduct}=loadTs('src/lib/server/menu-payload.ts',{'server-only':{}});
 
 test('serialized public options retain native price authority, counts, exclusions and group rules',async()=>{
  const groups=[{id:'drink',brandId:'b',groupName:'Internal drinks',displayName:'Vælg drik',kind:'addition',selectionMode:'single',minSelection:1,maxSelection:3},

@@ -166,13 +166,13 @@ test('#71 scoped upsell products preserve brand-wide availability and exclude pr
   {id:'inactive',brandId:'b',isActive:false,locationIds:[]},
  ];
  const docs=products.map(data=>({id:data.id,data:()=>data}));
- const {getProductsByIds}=loadTs('src/app/superadmin/products/actions.ts',{
-  'server-only':{},'next/cache':{},'next/navigation':{},'firebase-admin':{firestore:{FieldPath:{documentId:()=>''}}},
+ const {publicMenuProducts}=loadTs('src/lib/server/menu-products.ts',{
+  'server-only':{},'firebase-admin/firestore':{FieldPath:{documentId:()=>'__name__'}},
   '@/lib/firebase-admin':{getAdminDb:()=>({collection:name=>{
-    const filters=[];const q={where(field,operator,value){if(operator==='==')filters.push([field,value]);return q;},get:async()=>({docs:docs.filter(doc=>filters.every(([field,value])=>doc.data()[field]===value))}),doc:()=>({get:async()=>({exists:true,data:()=>name==='locations'?{brandId:'b',isActive:true}:{status:'active'}})})};return q;
+    const filters=[];const q={where(field,operator,value){if(operator==='==')filters.push([field,value]);return q;},get:async()=>({docs:name==='products'?docs.filter(doc=>filters.every(([field,value])=>doc.data()[field]===value)):[]}),doc:()=>({get:async()=>({exists:true,data:()=>name==='locations'?{brandId:'b',isActive:true}:{status:'active'}})})};return q;
   }})},
  });
- const result=await getProductsByIds(products.map(p=>p.id),'b','l');assert.deepEqual(result.map(p=>p.id),['global','local']);
+ const result=await publicMenuProducts('l',products.map(p=>p.id),'b');assert.deepEqual(result.map(p=>p.id),['global','local']);
 });
 test('#71 inline upsell always uses the best eligible unit price',()=>{
  const {productPriceData}=loadTs('src/lib/product-price.ts');

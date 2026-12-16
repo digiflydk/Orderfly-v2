@@ -44,7 +44,7 @@ test('"Kun i menuer" stores comboOnly on create and edit; an edit without the fi
 });
 
 test('the menu card price never reaches the ordering menu projection',()=>{
- const {menuProduct}=loadTs('src/lib/server/menu-products.ts',{'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>{throw Error('no db');}}});
+ const {menuProduct}=loadTs('src/lib/server/menu-payload.ts',{'server-only':{}});
  assert.equal(Object.hasOwn(menuProduct({id:'p',productName:'x',price:50,priceMenuCard:70}),'priceMenuCard'),false);
 });
 

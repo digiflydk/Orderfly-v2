@@ -3,11 +3,9 @@ import { z } from 'zod';
 import { FieldPath } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { Product, ProductForMenu } from '@/types';
-import { productAvailableAt } from '@/lib/catalog/read-model';
+import { inMenuCategory, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
 import { storefrontMedia } from '@/lib/storefront-media';
 import { menuProduct } from './menu-payload';
-
-export { menuProduct };
 
 const identifier = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 
@@ -20,6 +18,9 @@ export async function publicMenuProducts(locationId: string, productIds?: string
   if (!location.exists || location.data()?.isActive !== true || !identifier.safeParse(tenant).success || (brandId && tenant !== brandId)) return [];
   const brand = await db.collection('brands').doc(tenant).get();
   if (!brand.exists || brand.data()?.status === 'suspended') return [];
+  const scope = {brandId: tenant, locationId};
+  const categories = await db.collection('categories').where('locationIds','array-contains',locationId).get();
+  const shownCategories = menuCategoryIds(categories.docs.map(doc => ({...doc.data(), id: doc.id})), scope);
   const chunks = ids === null ? [null] : Array.from({length:Math.ceil(ids.length/30)},(_,i)=>ids.slice(i*30,i*30+30));
   const products: Product[] = [];
   for (const chunk of chunks) {
@@ -28,9 +29,9 @@ export async function publicMenuProducts(locationId: string, productIds?: string
     const result = await query.get();
     for (const doc of result.docs) {
       const value = {...doc.data(), id: doc.id} as Product;
-      if (productAvailableAt(value, {brandId: tenant, locationId})) products.push(value);
+      if (productAvailableAt(value, scope) && inMenuCategory(value, shownCategories)) products.push(value);
     }
   }
-  // Same public projection and image URLs as the menu: no raw inline pictures reach the browser.
+  // Same rules as the menu (shown category included), same projection and image URLs as the menu: no raw inline pictures reach the browser.
   return products.sort((a,b)=>(a.sortOrder ?? 999)-(b.sortOrder ?? 999)).map(product => storefrontMedia(menuProduct(product), 'products', product.id));
 }

@@ -18,7 +18,7 @@ function fixture(){
   get:async()=>{
    queries.push({name,filters});
    const docs=[...rows].filter(([key,data])=>key.startsWith(name+'/')&&filters.every(([field,op,value])=>{
-    const actual=field==='__name__'?key.split('/')[1]:data[field];return op==='=='?actual===value:value.includes(actual);
+    const actual=field==='__name__'?key.split('/')[1]:data[field];return op==='=='?actual===value:op==='array-contains'?Array.isArray(actual)&&actual.includes(value):value.includes(actual);
    })).map(([key])=>snap(key));
    return {docs};
   },
@@ -30,13 +30,22 @@ test('public menu queries the native brand and returns only active public fields
  const f=fixture(),products=await f.api.publicMenuProducts('l');
  assert.deepEqual(products.map(p=>p.id).sort(),['one','shared']);
  assert.equal(Object.hasOwn(products[0],'privateCost'),false);
- assert.ok(f.queries.every(q=>q.filters.some(([key,op,value])=>key==='brandId'&&op==='=='&&value==='a')));
+ assert.ok(f.queries.filter(q=>q.name==='products').every(q=>q.filters.some(([key,op,value])=>key==='brandId'&&op==='=='&&value==='a')));
+ // Categories are read for the native location only; categoryShownAt drops a foreign brand's category.
+ assert.ok(f.queries.filter(q=>q.name==='categories').every(q=>q.filters.some(([key,op,value])=>key==='locationIds'&&op==='array-contains'&&value==='l')));
 });
 test('IDs cannot reveal inactive, test, other-company or other-location products',async()=>{
  const f=fixture(),products=await f.api.publicMenuProducts('l',['one','foreign','draft','test','elsewhere'],'a');
  assert.deepEqual(products.map(p=>p.id),['one']);
  assert.deepEqual(await f.api.publicMenuProducts('l',['one'],'b'),[]);
  await assert.rejects(f.api.publicMenuProducts('../foreign',['one'],'a'));
+});
+test('upsell products follow the menu: a product outside the shown categories is not offered',async()=>{
+ const f=fixture();
+ f.rows.set('categories/pizza',{brandId:'a',locationIds:['l'],isActive:true});
+ f.rows.set('categories/drinks',{brandId:'a',locationIds:['l'],isActive:false});
+ Object.assign(f.rows.get('products/one'),{categoryId:'pizza'});Object.assign(f.rows.get('products/shared'),{categoryId:'drinks'});
+ assert.deepEqual((await f.api.publicMenuProducts('l',undefined,'a')).map(p=>p.id),['one']);
 });
 test('disabled native locations and suspended brands do not read products',async()=>{
  for(const path of ['locations/l','brands/a']){
