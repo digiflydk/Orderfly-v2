@@ -7,7 +7,7 @@ import { normalizedEmail } from './order-event';
 import { MarketingError, Omnisend } from './provider';
 import { contactKey } from './store';
 import { freeCode } from './winback-codes';
-import { WINBACK_WINDOW, codeExpiry, lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
+import { WINBACK_STAGES, codeExpiry, lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
 
 // Daily win-back scan (docs/marketing-winback.md). Orderfly decides who is due;
 // Omnisend only turns each `win-back` event into the stage's mail.
@@ -84,7 +84,9 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
   const counts = { accepted: 0, suppressed: 0, failed: 0, uncertain: 0, noCode: 0 };
   const config = marketingConfig(brandId);
   if (!config) return counts;
-  const jobs = (await db.collection(OUTBOX).where('brandId', '==', brandId).where('state', '==', 'pending').limit(50).get()).docs;
+  // One batch per stage, so jobs waiting for a depleted stage's codes never hold back the other stages.
+  const pending = db.collection(OUTBOX).where('brandId', '==', brandId).where('state', '==', 'pending');
+  const jobs = (await Promise.all(WINBACK_STAGES.map(s => pending.where('stage', '==', s.stage).limit(50).get()))).flatMap(q => q.docs);
   if (!jobs.length) return counts;
   const provider = makeProvider(config);
   // A provider failure changes no job: they stay pending and expire after the stage window.
@@ -105,7 +107,7 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
         const members = (await tx.get(db.collection('loyaltyMembers').where('customerId', '==', job.customerId))).docs
           .map(doc => doc.data()).filter(m => m.brandId === brandId && m.status === 'active');
         const member = members.length === 1 ? members[0] : null;
-        const due = !!email && now - job.createdAt < WINBACK_WINDOW && mailable(brandId, key, contact, customer)
+        const due = !!email && winbackStage(job.lastPurchaseAt, now)?.stage === job.stage && mailable(brandId, key, contact, customer)
           && contact?.customerId === job.customerId && lastPurchaseAt({ customer, member }) === job.lastPurchaseAt;
         if (!due) { tx.update(snap.ref, { state: 'suppressed', lastError: 'not_due', updatedAt: Date.now() }); return 'suppressed'; }
         const code = await freeCode(tx, db, brandId, job.stage);

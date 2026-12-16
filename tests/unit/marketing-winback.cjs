@@ -88,8 +88,8 @@ test('a purchase after queueing suppresses the mail; a provider failure keeps jo
  assert.deepEqual(sent.map(e=>e.contact.email),['member@example.test']);
  assert.equal(outbox(db).find(job=>job.customerId==='due').state,'suppressed');
  const stale=fixture();await runWinbackWorker(stale,NOW,()=>({verifyBrand:async()=>{throw new MarketingError('provider_http_503',true,false);}}),Date.now()+60_000);
- for(const [key,job] of stale.rows)if(key.startsWith('marketingWinbackOutbox/'))stale.rows.set(key,{...job,createdAt:NOW-8*DAY});
- const late=[];await runWinbackWorker(stale,NOW,provider(late),Date.now()+60_000);
+ // A job is only sent inside its purchase-based stage window, however late it was queued.
+ const late=[];await runWinbackWorker(stale,NOW+8*DAY,provider(late),Date.now()+60_000);
  assert.equal(late.length,0);assert.ok(outbox(stale).every(job=>job.state==='suppressed'));
 });
 
@@ -129,6 +129,16 @@ test('Mealo code lists import once and a job without a free code waits for one',
  assert.deepEqual(await codes.codeStock(db,'b'),{1:0,2:1,3:1});
  result=await runWinbackWorker(db,NOW+60_000,provider(sent),Date.now()+60_000);
  assert.deepEqual(sent.map(e=>e.properties.code),['P15A1']);assert.equal(result.b.noCode,1);
+});
+
+test('jobs waiting for a depleted stage never hold back another stage',async()=>{
+ const db=fixture(),sent=[];
+ for(const [k] of [...db.rows])if(/marketingWinbackCodes\/b_TIR/.test(k))db.rows.delete(k);
+ for(let i=0;i<55;i++){const id='w'+i,email=id+'@example.test';
+  db.rows.set('customers/'+id,{brandId:'b',email,status:'active',externalPurchaseStats:{dully:{lastPurchaseAt:new Date(ago(22)).toISOString()}}});
+  db.rows.set('marketingContacts/'+contactKey('b',email),{brandId:'b',customerId:id,state:'synced',providerStatus:'subscribed'});}
+ const result=await runWinbackWorker(db,NOW,provider(sent),Date.now()+60_000);
+ assert.deepEqual(sent.map(e=>e.properties.code),['P151']);assert.equal(result.b.noCode,50);
 });
 
 test('only a verified superadmin from the same origin can import codes; a bad file imports nothing',async()=>{
