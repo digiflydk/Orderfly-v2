@@ -31,19 +31,23 @@ contact. Already subscribed means confirmed sync, with no second POST.
 The shared provider reports an already subscribed contact distinctly: checkout
 records the contact as confirmed, while Games records its established
 `accepted` (no provider change) outcome.
-Club membership (release 1.17.1): every Club (`loyalty`) consent sets the contact
-property `orderfly_club_member: true`. When a Club member was already a
-newsletter subscriber, the provider sends one contact update with only that
-property; the subscription status and the original consent properties
+Club membership (release 1.17.1): a Club (`loyalty`) consent sets
+`clubMember: true` on the brand's marketing contact (`marketingContacts`), and
+the flag stays when a later checkout consent becomes the contact's latest
+event. The worker syncs every event of a flagged contact with the Omnisend
+property `orderfly_club_member: true`. When the contact is already a newsletter
+subscriber, the provider sends one contact update with only that property; the
+subscription status and the original consent properties
 (`orderfly_consent_source`, `orderfly_consent_id`, version, location) are left
 unchanged. The Omnisend Club segment therefore matches
 `orderfly_consent_source = loyalty` or `orderfly_club_member = true`.
-The migration `esmeralda-club-omnisend-backfill-2026-12-16` re-queues once the
-synced Club consent of each Esmeralda member whose latest consent it still is,
-so members who were already subscribers get the property. Its items hold only
-consent ids; it is idempotent through the `backfill` mark on the job.
-It refuses to plan until `https://orderfly.dk/api/health` reports at least
-release 1.17.1, because an older worker would mark a re-queued job synced
+The migration `esmeralda-club-omnisend-backfill-2026-12-16` flags every
+Esmeralda contact that has a Club consent and re-queues the contact's latest
+synced subscription once (not an opt-out, a suppressed contact or a job in
+progress), so members who were already subscribers get the property. Its items
+hold only hashed contact keys; after a run the flagged contacts are not planned
+again. It refuses to plan until `https://orderfly.dk/api/health` reports at
+least release 1.17.1, because an older worker would mark a re-queued job synced
 without writing the property; if the automatic run after the merge fails for
 that reason, re-run the failed Firestore migration workflow once the release
 serves.

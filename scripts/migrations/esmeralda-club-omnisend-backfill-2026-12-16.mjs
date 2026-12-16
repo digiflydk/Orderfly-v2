@@ -1,43 +1,49 @@
-export const description = 'Queue the latest Esmeralda Club newsletter consent of each still-subscribed member once more, so Omnisend also marks members who were already newsletter subscribers when they joined the Club.';
+export const description = 'Mark every Esmeralda Club member as one on their marketing contact and sync a still-subscribed contact once more, so Omnisend also marks members who were already newsletter subscribers when they joined the Club.';
 
 export const BRAND_ID = 'oeypKaMyYcQjIwaa1PtV';
 export const MARK = 'club-omnisend-2026-12-16';
 // Only a worker from this release writes the membership; an older one would mark a re-queued job synced
-// without it, and the mark would then skip that member for good. So the migration waits for the release.
+// without it, and the contact would then already count as done. So the migration waits for the release.
 export const RELEASE = '1.17.1';
 export const live = { version: async () => (await (await fetch('https://orderfly.dk/api/health')).json()).version };
 const atLeast = (v, min) => { const a = String(v).split('.').map(Number), b = min.split('.').map(Number);
   for (let i = 0; i < 3; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; return true; };
 
-// A Club subscribe event that is still the contact's latest consent, whose job is synced and not yet re-queued.
-const eligible = (event, job, contact) => event?.brandId === BRAND_ID && event.source === 'loyalty' && event.action !== 'unsubscribe'
-  && job?.brandId === BRAND_ID && job.state === 'synced' && job.backfill !== MARK && !job.lease
-  && contact?.latestEventId === event.id && contact.state === 'synced';
+// A contact that is not yet marked as a Club member.
+const unmarked = contact => contact?.brandId === BRAND_ID && contact.clubMember !== true;
+// The contact's latest consent is a subscription that has been synced and is not in progress: sync it again.
+const resync = (contact, event, job) => contact.state === 'synced' && event?.brandId === BRAND_ID && event.action !== 'unsubscribe'
+  && job?.brandId === BRAND_ID && job.state === 'synced' && !job.lease;
 
-// Reads only. Items hold the consent id (a hash), no e-mail addresses.
+// Reads only. Items hold the hashed contact key, no e-mail addresses.
 export async function plan(db) {
   const version = await live.version();
   if (!atLeast(version, RELEASE)) throw new Error(`Live Orderfly is ${version}; re-run once release ${RELEASE} serves.`);
   const events = (await db.collection('marketingConsents').where('brandId', '==', BRAND_ID).where('source', '==', 'loyalty').get()).docs;
-  const items = [];
+  const keys = new Set();
   for (const doc of events) {
-    const event = doc.data();
-    if (event.action === 'unsubscribe') continue;
     const job = (await db.collection('marketingOutbox').doc(doc.id).get()).data();
-    const contact = job ? (await db.collection('marketingContacts').doc(job.contactKey).get()).data() : undefined;
-    if (eligible(event, job, contact)) items.push({ consentId: doc.id });
+    if (job?.brandId === BRAND_ID && job.contactKey) keys.add(job.contactKey);
+  }
+  const items = [];
+  for (const contactKey of [...keys].sort()) {
+    if (unmarked((await db.collection('marketingContacts').doc(contactKey).get()).data())) items.push({ contactKey });
   }
   return items;
 }
 
-// Puts the job back in the marketing queue; the worker then marks the existing subscriber as a Club member.
+// Marks the member and puts the latest synced subscription back in the marketing queue; the worker then
+// sends the membership. An opt-out, a suppressed contact or a job in progress only gets the mark.
 export async function applyItem(db, item) {
-  const jobRef = db.collection('marketingOutbox').doc(item.consentId);
+  const contactRef = db.collection('marketingContacts').doc(item.contactKey);
   await db.runTransaction(async tx => {
-    const [event, job] = await Promise.all([tx.get(db.collection('marketingConsents').doc(item.consentId)), tx.get(jobRef)]);
-    const contact = job.exists ? await tx.get(db.collection('marketingContacts').doc(job.data().contactKey)) : null;
-    if (!eligible(event.data(), job.data(), contact?.data())) throw new Error(`${item.consentId} changed since the preview.`);
+    const contact = (await tx.get(contactRef)).data();
+    if (!unmarked(contact)) throw new Error(`${item.contactKey} changed since the preview.`);
+    const jobRef = db.collection('marketingOutbox').doc(contact.latestEventId);
+    const [event, job] = await Promise.all([tx.get(db.collection('marketingConsents').doc(contact.latestEventId)), tx.get(jobRef)]);
     const now = Date.now();
-    tx.update(jobRef, { state: 'pending', attempts: 0, lastError: null, nextAttemptAt: now, updatedAt: now, backfill: MARK });
+    tx.update(contactRef, { clubMember: true });
+    if (resync(contact, event.data(), job.data()))
+      tx.update(jobRef, { state: 'pending', attempts: 0, lastError: null, nextAttemptAt: now, updatedAt: now, backfill: MARK });
   });
 }

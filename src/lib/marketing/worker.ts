@@ -96,7 +96,7 @@ export async function runMarketingWorker(db: Firestore, now = Date.now(), makePr
             }
             const provider = makeProvider(config);
             await provider.verifyBrand();
-            const outcome = await provider.sync(event);
+            const outcome = await provider.sync(event, contact.data()?.clubMember === true || event.source === 'loyalty');
             // Existing subscribers confirm the checkout consent without a new POST.
             const state = outcome === 'already_subscribed' ? 'synced' : outcome;
             await complete(db, snap.ref, job.lease, state, Date.now());

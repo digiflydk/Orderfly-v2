@@ -107,6 +107,26 @@ test('#193 checkout worker confirms an existing subscriber without a second prov
  } finally {if(previous===undefined)delete process.env.ORDERFLY_OMNISEND_BRANDS;else process.env.ORDERFLY_OMNISEND_BRANDS=previous;}
 });
 
+test('#193 a Club member keeps the membership when a later checkout consent reaches an existing subscriber',async()=>{
+ const previous=process.env.ORDERFLY_OMNISEND_BRANDS;
+ process.env.ORDERFLY_OMNISEND_BRANDS=JSON.stringify([brand]);
+ try {
+  const db=memoryDb();
+  db.rows.set('customers/synthetic-customer',{brandId:brand.brandId,normalizedEmail:consent.email,marketingConsent:false});
+  const id=await recordNewsletterConsent(db,consent);
+  const key=db.rows.get('marketingOutbox/'+id).contactKey;
+  db.rows.set('marketingContacts/'+key,{...db.rows.get('marketingContacts/'+key),clubMember:true});
+  const posts=[];
+  const result=await runMarketingWorker(db,Date.now()+1,config=>new Omnisend(config,async(url,init)=>{
+   if(init.method==='POST')posts.push(JSON.parse(init.body));
+   if(url.endsWith('brands/current'))return Response.json({brandID:brand.omnisendBrandId});
+   return Response.json({contacts:[{identifiers:[{type:'email',id:consent.email,channels:{email:{status:'subscribed'}}}]}]});
+  }));
+  assert.equal(result.synced,1);
+  assert.deepEqual(posts,[{identifiers:[{type:'email',id:consent.email}],customProperties:{orderfly_club_member:true}}]);
+ } finally {if(previous===undefined)delete process.env.ORDERFLY_OMNISEND_BRANDS;else process.env.ORDERFLY_OMNISEND_BRANDS=previous;}
+});
+
 test('#193 active newsletter discount is unavailable until brand integration is configured',async()=>{
  const discount={id:'d',brandId:'b',applicationType:'newsletter_signup',isActive:true,locationIds:['l'],orderTypes:['pickup'],activeDays:[],activeTimeSlots:[],discountType:'percentage',discountValue:10,code:'NEWSLETTER_SIGNUP',usageLimit:0,usedCount:0,perCustomerLimit:1};
  const unavailable=await checkout({kind:'newsletter',marketingConfigured:false,seed:[['discounts/d',discount]]});

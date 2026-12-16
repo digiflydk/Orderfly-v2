@@ -57,7 +57,9 @@ export function emailChannel(contact: ProviderContact | null, email: string) {
     return emailIdentifier(contact, email)?.channels?.email;
 }
 const providerSource = { checkout: 'orderfly-checkout', game: 'orderfly-game', loyalty: 'orderfly-loyalty' } as const;
-export function consentPayload(event: ConsentEvent) {
+// `clubMember` is the contact's Club membership (Orderfly's marketing contact), which
+// outlives the event that started it: a later checkout consent keeps the flag.
+export function consentPayload(event: ConsentEvent, clubMember = event.source === 'loyalty') {
     const at = new Date(event.capturedAt).toISOString();
     if (event.action === 'unsubscribe')
         return { identifiers: [{ type: 'email', id: event.email, channels: { email: { status: 'unsubscribed', statusChangedAt: at } } }],
@@ -66,15 +68,14 @@ export function consentPayload(event: ConsentEvent) {
         identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false,
                 channels: { email: { status: 'subscribed', statusChangedAt: at } },
                 consent: { source: providerSource[event.source], createdAt: at } }],
-        customProperties: consentProperties(event),
+        customProperties: { ...consentProperties(event), ...(clubMember ? { orderfly_club_member: true } : {}) },
     };
 }
 function consentProperties(event: ConsentEvent) {
     return { orderfly_brand_id: event.brandId, orderfly_consent_id: event.id,
-        orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source,
-        ...(event.source === 'loyalty' ? { orderfly_club_member: true } : {}) };
+        orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source };
 }
-// A Club sign-up by an existing subscriber changes neither the subscription nor the
+// For an existing subscriber, Club membership changes neither the subscription nor the
 // recorded origin of that consent; it only marks the contact as a Club member.
 export function membershipPayload(event: ConsentEvent) {
     return { identifiers: [{ type: 'email', id: event.email }], customProperties: { orderfly_club_member: true } };

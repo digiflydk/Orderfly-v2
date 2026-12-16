@@ -69,6 +69,7 @@ test('a new member creates one customer, logs versioned consent and syncs it as 
   assert.equal(rows('marketingOutbox')[0].state,'pending');
   assert.equal(consentPayload(consent).identifiers[0].consent.source,'orderfly-loyalty');
   assert.equal(consentPayload(consent).customProperties.orderfly_club_member,true);
+  assert.equal(rows('marketingContacts')[0].clubMember,true);
   assert.deepEqual(rows('loyaltyEvents').map(e=>e.type).sort(),['consent_given','member_joined']);
   assert.equal(db.rows.get('integrationConsumerCustomerIdentities/'+customerIdentityKey(BRAND,'anna@example.com')).customerId,customer.id);
 });

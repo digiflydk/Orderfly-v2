@@ -69,7 +69,7 @@ export class Omnisend {
             throw new MarketingError('provider_ambiguous_contact', false);
         return rows[0];
     }
-    async sync(event: ConsentEvent): Promise<'synced' | 'already_subscribed' | 'suppressed'> {
+    async sync(event: ConsentEvent, clubMember = event.source === 'loyalty'): Promise<'synced' | 'already_subscribed' | 'suppressed'> {
         const before = await this.contact(event.email), channel = emailChannel(before, event.email);
         if (event.action === 'unsubscribe') {
             // Never create a provider contact only to record an opt-out.
@@ -81,16 +81,16 @@ export class Omnisend {
         }
         // A timed-out previous POST may already have subscribed this contact.
         // The provider lookup is the idempotent confirmation of that consent.
-        // A Club sign-up still marks the existing subscriber as a member.
+        // A Club member is still marked as one on the existing subscriber.
         if (channel?.status === 'subscribed') {
-            if (event.source === 'loyalty') await this.api('contacts', membershipPayload(event));
+            if (clubMember) await this.api('contacts', membershipPayload(event));
             return 'already_subscribed';
         }
         // A retry cannot advance the event time. Only a newly submitted, current
         // explicit consent can renew a dated opt-out under single opt-in policy.
         if (channel?.status === 'unsubscribed' && !canRenewConsent(event, channel))
             return 'suppressed';
-        await this.api('contacts', consentPayload(event));
+        await this.api('contacts', consentPayload(event, clubMember));
         const after = emailChannel(await this.contact(event.email), event.email);
         if (after?.status === 'unsubscribed')
             return 'suppressed';
