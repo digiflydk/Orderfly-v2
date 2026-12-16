@@ -14,9 +14,14 @@ export type RestoreCatalog = {
   products: Product[]; combos: ComboMenu[]; toppings: Topping[]; groups: ToppingGroup[]; discounts: StandardDiscount[]; upsells: Upsell[];
   /** The location's categories. A standalone product is accepted only in a category the menu shows; omitted = none shown (virtual menu). */
   categories?: Category[];
+  /** "Udsolgt i dag" at this location: unavailable as item, combo component and linked option (docs/catalog-read-model.md). */
+  soldOutProductIds?: string[];
 };
 export function restoreCartItems(choices: CartChoice[], catalog: RestoreCatalog, scope: { brandId: string; locationId: string; deliveryType: 'pickup' | 'delivery'; now?: Date }) {
   const now = scope.now || new Date();
+  const soldOut = new Set(catalog.soldOutProductIds);
+  // A missing product removes the line or combo choice and hides options linked to it, exactly like an inactive one.
+  if (soldOut.size) catalog = { ...catalog, products: catalog.products.filter(product => !soldOut.has(product.id)) };
   const shownCategoryIds = menuCategoryIds(catalog.categories ?? [], scope);
   let removed = 0;
   const items: CartItem[] = [];

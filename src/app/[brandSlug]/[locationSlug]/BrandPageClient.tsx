@@ -15,6 +15,7 @@ interface BrandPageClientProps {
   menu: MenuPayload;
   activeCombos: ComboMenu[];
   activeStandardDiscounts: StandardDiscount[];
+  soldOutProductIds: string[];
 }
 
 export default function BrandPageClient({
@@ -25,6 +26,7 @@ export default function BrandPageClient({
   menu,
   activeCombos,
   activeStandardDiscounts,
+  soldOutProductIds,
 }: BrandPageClientProps) {
     
     const { allProductsForLocation, offMenuProducts } = useMemo(() => {
@@ -54,6 +56,7 @@ export default function BrandPageClient({
             initialOffMenuProducts={offMenuProducts}
             initialActiveCombos={activeCombos}
             initialActiveStandardDiscounts={activeStandardDiscounts}
+            soldOutProductIds={soldOutProductIds}
         />
     );
 }

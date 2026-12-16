@@ -26,6 +26,7 @@ import { resolveFulfillmentTime, displayFulfillmentTime } from '@/lib/fulfillmen
 import { MANAGED_DELIVERY_TRANSPORT_MINUTES } from '@/lib/delivery/public-schedule';
 import { assertCheckoutPaymentMethod } from '@/lib/merchant-payment-methods';
 import { validateCheckoutItems } from '@/lib/checkout-items';
+import { readSoldOutProductIds } from '@/lib/server/sold-out';
 import { optionalCheckoutValue } from '@/lib/optional-checkout';
 import { isDefinitiveStripeRejection } from '@/lib/stripe-checkout-failure';
 import { validateCheckoutPrices, verifiedUpsellAmount } from '@/lib/checkout-price-validation';
@@ -497,7 +498,8 @@ export async function getDiscountCardCheckoutOfferAction(brandId: string, brandS
 }
 function zEmailValid(email:string) { return typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()); }
 
-async function resolveCheckoutLines(cartItems: MinimalCartItem[], {brandId, locationId, deliveryType}: {brandId: string; locationId: string; deliveryType: 'delivery' | 'pickup'}) {
+async function resolveCheckoutLines(cartItems: MinimalCartItem[], {brandId, locationId, deliveryType}: {brandId: string; locationId: string; deliveryType: 'delivery' | 'pickup'},
+  soldOut: Promise<string[]>) {
   return Promise.all(cartItems.map(async item => {
       if (!item.id) throw new Error('Opdater din kurv, før du går til betaling.');
       let [productSnap, comboSnap] = await Promise.all([
@@ -511,6 +513,7 @@ async function resolveCheckoutLines(cartItems: MinimalCartItem[], {brandId, loca
       const available = catalog ? productAvailableAt(catalog, {brandId, locationId})
         : !!combo && combo.brandId === brandId && combo.isActive === true && assignedToLocation(combo, locationId);
       if (!available) throw new Error('Varen kan ikke bestilles fra denne restaurant.');
+      if (catalog && (await soldOut).includes(catalog.id)) throw new Error(`${catalog.productName} er udsolgt i dag.`);
       const price = combo ? (deliveryType === 'delivery' ? combo.deliveryPrice : combo.pickupPrice)
         : (deliveryType === 'delivery' ? (catalog!.priceDelivery ?? catalog!.price) : catalog!.price);
       if (typeof price !== 'number' || !Number.isFinite(price) || price < 0) throw new Error('Varen har ingen tilgængelig pris. Genindlæs menuen.');
@@ -532,7 +535,9 @@ async function resolveAuthoritativeCheckoutPricing(input: {
     const checkoutModeRead = early(() => checkoutModeForBrand(brandId));
     const cookieRead = early(() => cookies());
     const standardDiscountsRead = early(() => getActiveStandardDiscounts({ brandId, locationId, deliveryType }));
-    const linesRead = early(() => resolveCheckoutLines(cartItems, { brandId, locationId, deliveryType }));
+    // "Udsolgt i dag" is read fresh and strictly: an unreadable marking fails the checkout closed.
+    const soldOutRead = early(() => readSoldOutProductIds(brandId, locationId, { strict: true }));
+    const linesRead = early(() => resolveCheckoutLines(cartItems, { brandId, locationId, deliveryType }, soldOutRead));
     const upsellsRead = early(() => getDocs(query(collection(db, 'upsells'), where('brandId', '==', brandId), where('isActive', '==', true))));
     // Option lists for this restaurant; used only when a line has options, but read with the lines to save a round.
     const toppingsRead = early(() => getDocs(query(collection(db, 'toppings'), where('locationIds', 'array-contains', locationId))));
@@ -575,9 +580,11 @@ async function resolveAuthoritativeCheckoutPricing(input: {
       needsOptions ? groupsRead : { docs: [] },
     ]);
     const catalogProducts = new Map(resolvedLines.flatMap(line => line.catalog ? [[line.catalog.id, line.catalog] as const] : []));
+    const soldOutProductIds = await soldOutRead;
     for (const snapshot of comboProducts) if (snapshot.exists()) {
       const product = { ...snapshot.data(), id: snapshot.id } as Product;
       if (isSyntheticProduct(product)) throw new Error('Varen kan ikke bestilles fra denne restaurant.');
+      if (soldOutProductIds.includes(product.id)) throw new Error(`${product.productName} er udsolgt i dag.`);
       catalogProducts.set(snapshot.id, product);
     }
     // Native linked option products are resolved afresh, never from browser data.
@@ -595,7 +602,7 @@ async function resolveAuthoritativeCheckoutPricing(input: {
       toppings: toppingRows.docs.map(row => ({ ...row.data(), id: row.id })) as Topping[],
       groups: groupRows.docs.map(row => ({ ...row.data(), id: row.id })) as import('@/types').ToppingGroup[],
       categories: (await categoriesRead).docs.map(row => ({ ...row.data(), id: row.id })) as Category[],
-      discounts: [], upsells: [],
+      discounts: [], upsells: [], soldOutProductIds,
     }, { brandId, locationId, deliveryType });
     cartItems = validated.items;
     // Existing store policy: delivery minimum is the catalog subtotal including

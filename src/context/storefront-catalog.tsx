@@ -19,14 +19,15 @@ export type StorefrontUpsell = {
   products: ProductForMenu[];
 };
 const Catalog = createContext<{
-  products: ProductForMenu[]; combos: ComboMenu[];
+  /** Orderable products (sold-out ones excluded); soldOut lists the location's "Udsolgt i dag" product ids. */
+  products: ProductForMenu[]; combos: ComboMenu[]; soldOut: ReadonlySet<string>;
   openCart: (proceed: () => void, destination?: 'cart' | 'checkout') => void; cartOpening: boolean;
-}>({ products: [], combos: [], openCart: proceed => proceed(), cartOpening: false });
+}>({ products: [], combos: [], soldOut: new Set(), openCart: proceed => proceed(), cartOpening: false });
 export const useStorefrontCatalog = () => useContext(Catalog);
 
 /** One shared gate for mobile, desktop and header cart entry points. */
-export function StorefrontCatalog({ products, combos, children }: {
-  products: ProductForMenu[]; combos: ComboMenu[]; children: ReactNode;
+export function StorefrontCatalog({ products, combos, soldOut, children }: {
+  products: ProductForMenu[]; combos: ComboMenu[]; soldOut: ReadonlySet<string>; children: ReactNode;
 }) {
   const {trackEvent,sessionId} = useAnalytics();
   const { brand, location, deliveryType, cartItems, cartReady } = useCart();
@@ -149,7 +150,7 @@ export function StorefrontCatalog({ products, combos, children }: {
     if (selected && latestKey.current === cartKey) setPopup(selected);
     else { const next = continuation.current; continuation.current = null; pending.current = false; setPreviousUpsellId(undefined); next(); }
   };
-  return <Catalog.Provider value={{products, combos, openCart, cartOpening}}>
+  return <Catalog.Provider value={{products, combos, soldOut, openCart, cartOpening}}>
     {children}
     {cartOpening && previousUpsellId && !popup && <Dialog open onOpenChange={open => { if (!open) finish(); }}>
       <DialogContent><DialogHeader><DialogTitle>Henter dit næste tilbud</DialogTitle>

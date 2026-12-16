@@ -20,6 +20,7 @@ import { Button } from "../ui/button";
 import {formatPrice} from '@/lib/storefront-format';
 import {useAnalytics} from '@/context/analytics-context';
 import {useProductLink} from '@/context/product-link-context';
+import {useStorefrontCatalog} from '@/context/storefront-catalog';
 
 interface ProductCardProps {
   product: ProductForMenu;
@@ -65,6 +66,8 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
   const { deliveryType, location, cartReady, cartItems, addToCart } = useCart();
   const optionKey = `${product.brandId}/${location?.id}/${product.id}`;
   const {trackEvent} = useAnalytics();
+  // "Udsolgt i dag": listed greyed out, but it cannot be opened or added.
+  const soldOut = useStorefrontCatalog().soldOut.has(product.id);
   const count = cartItems.filter(item => item.itemType === 'product' && item.id === product.id).reduce((n,item)=>n+item.quantity,0);
   const onAdded = (directAdd = false) => {if (upsellId) {upsellAdded.current=true;} if (upsellId) trackEvent('upsell_accepted',{upsellId,productId:product.id,interactionId:upsellInteractionId,locationId:location?.id}); onProductAdded?.(directAdd);};
 
@@ -80,6 +83,7 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
   }), [product, finalPrice, basePrice, hasOffer]);
 
   const getBadgeText = () => {
+    if (soldOut) return "Udsolgt i dag";
     if (badgeOverride !== undefined) return badgeOverride;
     if (hasOffer) return "Tilbud";
     const quantityOffer = activeDiscounts.find(d => isQuantityMethod(d.discountMethod) &&
@@ -99,7 +103,7 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
     return () => { generation.current++; pending.current = false; };
   }, [optionKey]);
   const handleCardClick = async () => {
-    if (!location || pending.current) return;
+    if (soldOut || !location || pending.current) return;
     const request = ++generation.current;
     pending.current = true;
     setIsPending(true); setOptionError(false);
@@ -132,8 +136,8 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
 
   return (
     <>
-      <article data-v2-product-card={isV2 || undefined}
-        className={cn("group flex w-full items-start gap-4 cursor-pointer border-b", compact ? "py-3" : "py-4")}
+      <article data-v2-product-card={isV2 || undefined} data-sold-out={soldOut || undefined} aria-disabled={soldOut || undefined}
+        className={cn("group flex w-full items-start gap-4 border-b", soldOut ? "cursor-default opacity-60 grayscale" : "cursor-pointer", compact ? "py-3" : "py-4")}
         onClick={handleCardClick}
       >
         <div className={cn("relative shrink-0 overflow-hidden rounded-md", compact ? "h-16 w-16" : "h-24 w-24")}>
@@ -149,7 +153,8 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
           {badgeText && (
             <Badge className={cn(
                 "absolute top-2 left-2",
-                hasOffer && "bg-destructive/80"
+                hasOffer && !soldOut && "bg-destructive/80",
+                soldOut && "bg-muted-foreground"
             )}>
                 {badgeText}
             </Badge>
@@ -158,7 +163,7 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
 
         <div className="min-w-0 flex-1 flex flex-col h-full">
           <div className="flex-1">
-            <h3 className="font-semibold"><button type="button" className="text-left" aria-label={`Se ${product.productName}`} onClick={event=>{event.stopPropagation();void handleCardClick();}}>{product.productName}</button></h3>{count > 0 && <span className="text-xs font-medium">{count} i kurven</span>}
+            <h3 className="font-semibold"><button type="button" className="text-left" disabled={soldOut} aria-label={soldOut ? `${product.productName} er udsolgt i dag` : `Se ${product.productName}`} onClick={event=>{event.stopPropagation();void handleCardClick();}}>{product.productName}</button></h3>{count > 0 && <span className="text-xs font-medium">{count} i kurven</span>}
             <p className={cn("text-sm text-muted-foreground", compact ? "line-clamp-1" : "line-clamp-2")}>{product.description}</p>
           </div>
           <div className="flex items-center justify-between mt-2">
@@ -172,7 +177,7 @@ export const ProductCard = memo(function ProductCard({ product, activeDiscounts,
                 <p className="font-semibold text-foreground">{formatPrice(finalPrice)}</p>
               )}
             </div>
-            <Button type="button" aria-label={`Tilføj ${product.productName}`} aria-busy={isPending} disabled={isPending || !cartReady} onClick={event => {
+            <Button type="button" aria-label={soldOut ? `${product.productName} er udsolgt i dag` : `Tilføj ${product.productName}`} aria-busy={isPending} disabled={soldOut || isPending || !cartReady} onClick={event => {
               event.stopPropagation();
               if(upsellId && upsellAdded.current)return;
               if (product.toppingGroupIds?.length) {void handleCardClick(); return;}
