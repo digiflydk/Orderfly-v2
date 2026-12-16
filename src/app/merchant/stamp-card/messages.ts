@@ -43,6 +43,10 @@ export function errorMessage(code: string, minimumAmountOre?: number): string {
     case 'reward_wrong_location':
     case 'wrong_location': return 'Kortet gælder kun i en anden afdeling.';
     case 'no_active_stamps': return 'Kunden har ikke så mange stempler på kortet.';
+    case 'gift_card_not_found': return 'Gavekortet findes ikke. Kontrollér koden.';
+    case 'gift_card_redeemed': return 'Gavekortet er allerede indløst.';
+    case 'gift_card_expired': return 'Gavekortet er udløbet.';
+    case 'gift_card_test': return 'Det er et testgavekort. Det kan ikke indløses.';
     case 'rate_limited': return 'For mange opslag. Vent et øjeblik, og prøv igen.';
     case 'forbidden': return 'Du har ikke adgang til denne handling.';
     case 'unauthorized': return 'Du er logget ud. Log ind igen.';

@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { AdminSelectField } from '@/components/superadmin/admin-select-field';
 import { cn } from '@/lib/utils';
 import { FRESH_LOGIN_KEY, LockScreen } from './lock-screen';
+import { GIFT_CODE, GIFT_QR } from '@/lib/loyalty/gift-card-qr';
 import { QrScanner } from './qr-scanner';
 import { CHANNEL_LABELS, errorMessage, isUncertain, kr, newIdempotencyKey, parseAmountOre, shortDate } from './messages';
 
@@ -25,11 +26,16 @@ type Lookup = {
   program: { active: boolean; name: string; counterChannels: string[]; minimumAmountOre: number; discountedOrdersQualify: boolean };
   permissions: { redeem: boolean; correct: boolean };
 };
+type GiftCard = {
+  id: string; code: string; name: string; title: string; description: string; terms: string; validUntil: string;
+  test: boolean; expired: boolean; redeemedAt: number | null; redeemable: boolean;
+};
+type LookupBody = { qrToken: string } | { email: string } | { giftToken: string } | { giftCode: string };
 type Scope = { brandId: string; locationId: string };
 type Screen =
   | { kind: 'start'; error?: string } | { kind: 'scan' } | { kind: 'search' }
   | { kind: 'member'; m: Lookup } | { kind: 'stamp'; m: Lookup } | { kind: 'redeem'; m: Lookup } | { kind: 'correct'; m: Lookup }
-  | { kind: 'receipt'; title: string; detail?: string };
+  | { kind: 'gift'; g: GiftCard } | { kind: 'receipt'; title: string; detail?: string };
 type Result<T> = { ok: true; data: T } | { ok: false; code: string };
 
 const SCOPE_KEY = 'orderfly.counter.scope', ACTIVITY_KEY = 'orderfly.counter.activity', LOCKED_KEY = 'orderfly.counter.locked';
@@ -137,8 +143,13 @@ export function CounterView({ employee, brands, adminHref }: { employee: { id: s
   // Every failure leaves nothing registered; a lost session goes to the lock screen.
   const fail = (code: string) => { if (code === 'unauthorized') lock(errorMessage(code)); return errorMessage(code); };
 
-  async function lookup(body: { qrToken: string } | { email: string }): Promise<string | null> {
+  async function lookup(body: LookupBody): Promise<string | null> {
     if (!scope) return null;
+    if ('giftToken' in body || 'giftCode' in body) {
+      const result = await post<GiftCard>('/api/merchant/gift-cards/lookup', { ...scope, ...body });
+      if (result.ok) { setScreen({ kind: 'gift', g: result.data }); return null; }
+      return fail(result.code);
+    }
     const result = await post<Lookup>('/api/merchant/loyalty/lookup', { ...scope, ...body });
     if (result.ok) { setScreen({ kind: 'member', m: result.data }); return null; }
     return fail(result.code);
@@ -184,7 +195,7 @@ export function CounterView({ employee, brands, adminHref }: { employee: { id: s
               )}
               {screen.error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-5 text-lg text-destructive">{screen.error}</p>}
               <Button className="h-32 gap-4 text-3xl" disabled={!counterOpen} onClick={() => setScreen({ kind: 'scan' })}><QrCode className="!h-10 !w-10" />Scan QR-kode</Button>
-              <Button variant="outline" className="h-20 gap-3 text-xl" disabled={!counterOpen} onClick={() => setScreen({ kind: 'search' })}><Mail className="!h-6 !w-6" />Søg kunde på e-mail</Button>
+              <Button variant="outline" className="h-20 gap-3 text-xl" disabled={!counterOpen} onClick={() => setScreen({ kind: 'search' })}><Mail className="!h-6 !w-6" />Søg e-mail eller gavekortkode</Button>
             </section>
           )}
           {screen.kind === 'scan' && <ScanStep onLookup={lookup} onBack={() => setScreen({ kind: 'start' })} onError={error => setScreen({ kind: 'start', error })} />}
@@ -194,6 +205,7 @@ export function CounterView({ employee, brands, adminHref }: { employee: { id: s
           {screen.kind === 'stamp' && <StampStep m={screen.m} scope={scope} fail={fail} onBack={() => setScreen({ kind: 'member', m: screen.m })} onDone={(title, detail) => setScreen({ kind: 'receipt', title, detail })} />}
           {screen.kind === 'redeem' && <RedeemStep m={screen.m} scope={scope} fail={fail} onBack={() => setScreen({ kind: 'member', m: screen.m })} onDone={(title, detail) => setScreen({ kind: 'receipt', title, detail })} />}
           {screen.kind === 'correct' && <CorrectStep m={screen.m} scope={scope} fail={fail} onBack={() => setScreen({ kind: 'member', m: screen.m })} onDone={(title, detail) => setScreen({ kind: 'receipt', title, detail })} />}
+          {screen.kind === 'gift' && <GiftStep g={screen.g} scope={scope} fail={fail} onBack={() => setScreen({ kind: 'start' })} onDone={(title, detail) => setScreen({ kind: 'receipt', title, detail })} />}
           {screen.kind === 'receipt' && (
             <section role="status" className="grid place-items-center gap-4 rounded-2xl border bg-background p-10 text-center">
               <CheckCircle2 className="h-20 w-20 text-primary" aria-hidden />
@@ -208,27 +220,34 @@ export function CounterView({ employee, brands, adminHref }: { employee: { id: s
   );
 }
 
-function ScanStep({ onLookup, onBack, onError }: { onLookup: (b: { qrToken: string }) => Promise<string | null>; onBack: () => void; onError: (e: string) => void }) {
+function ScanStep({ onLookup, onBack, onError }: { onLookup: (b: LookupBody) => Promise<string | null>; onBack: () => void; onError: (e: string) => void }) {
   const [pending, setPending] = useState(false);
   return (
     <section className="grid gap-4" aria-label="Scan QR-kode">
       {pending ? <p role="status" className="p-10 text-center text-2xl">Slår kunden op…</p> : (
-        <QrScanner onToken={async token => { setPending(true); const error = await onLookup({ qrToken: token }); if (error) onError(error); }} />
+        <QrScanner onToken={async value => {
+          setPending(true);
+          const gift = GIFT_QR.exec(value);
+          const error = await onLookup(gift ? { giftToken: gift[1] } : { qrToken: value });
+          if (error) onError(error);
+        }} />
       )}
       <Button variant="outline" className={big} onClick={onBack} disabled={pending}>Tilbage</Button>
     </section>
   );
 }
 
-function SearchStep({ onLookup, onBack }: { onLookup: (b: { email: string }) => Promise<string | null>; onBack: () => void }) {
+function SearchStep({ onLookup, onBack }: { onLookup: (b: LookupBody) => Promise<string | null>; onBack: () => void }) {
   const [email, setEmail] = useState(''), [pending, setPending] = useState(false), [error, setError] = useState('');
   return (
     <form className="grid gap-4" aria-label="Søg kunde" onSubmit={async event => {
       event.preventDefault(); if (pending || !email.trim()) return;
-      setPending(true); setError(''); setError((await onLookup({ email: email.trim() })) ?? ''); setPending(false);
+      setPending(true); setError('');
+      const code = email.trim().toUpperCase();
+      setError((await onLookup(GIFT_CODE.test(code) ? { giftCode: code } : { email: email.trim() })) ?? ''); setPending(false);
     }}>
-      <Label htmlFor="counter-email" className="text-lg">Kundens e-mail</Label>
-      <Input id="counter-email" type="email" inputMode="email" autoComplete="off" autoFocus maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className="h-16 text-xl" />
+      <Label htmlFor="counter-email" className="text-lg">Kundens e-mail eller gavekortkode (GK-…)</Label>
+      <Input id="counter-email" type="text" inputMode="email" autoComplete="off" autoFocus maxLength={254} value={email} onChange={e => setEmail(e.target.value)} className="h-16 text-xl" />
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-lg text-destructive">{error}</p>}
       <Button type="submit" className={big} disabled={pending || !email.trim()}>{pending ? 'Søger…' : 'Søg'}</Button>
       <Button type="button" variant="outline" className={big} onClick={onBack} disabled={pending}>Tilbage</Button>
@@ -428,5 +447,40 @@ function CorrectStep({ m, scope, fail, onBack, onDone }: StepProps) {
       <Button type="submit" className="h-20 text-2xl" disabled={!ready || action.pending}>{action.pending ? 'Gemmer…' : action.uncertain ? 'Prøv igen' : 'Gem korrektion'}</Button>
       <Button type="button" variant="outline" className={big} disabled={action.pending} onClick={onBack}>{action.uncertain ? 'Annullér' : 'Tilbage'}</Button>
     </form>
+  );
+}
+
+// A gift card shown after a scan or code search. Redeeming it uses it up for good.
+function GiftStep({ g, scope, fail, onBack, onDone }: { g: GiftCard; scope: Scope; fail: (code: string) => string; onBack: () => void; onDone: (title: string, detail?: string) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const action = useAction<GiftCard>('/api/merchant/gift-cards/redeem');
+  const blocked = g.test ? errorMessage('gift_card_test') : g.redeemedAt ? `Gavekortet blev indløst ${shortDate(g.redeemedAt)}.`
+    : g.expired ? errorMessage('gift_card_expired') : !g.redeemable ? errorMessage('forbidden') : '';
+  async function redeem() {
+    const outcome = await action.run({ ...scope, giftCardId: g.id }, fail);
+    if (outcome) onDone('Gavekort indløst', `${outcome.title} · ${outcome.name}`);
+  }
+  return (
+    <section className="grid gap-4" aria-label="Gavekort">
+      <div className="rounded-2xl border bg-background p-5">
+        <p className="flex items-center gap-2 text-lg text-muted-foreground"><Gift className="h-6 w-6 text-primary" aria-hidden />Gavekort · <span className="font-mono">{g.code}</span></p>
+        <p className="mt-2 text-3xl font-bold" data-testid="gift-card-name">{g.name}</p>
+        <p className="mt-3 text-2xl font-semibold">{g.title}</p>
+        <ul className="mt-2 grid gap-1 text-lg">{g.description.split('\n').map((row, i) => <li key={i}>{row}</li>)}</ul>
+        <p className="mt-3 text-lg">Gyldigt til og med {shortDate(Date.parse(g.validUntil + 'T12:00:00Z'))}</p>
+        <ul className="mt-2 grid gap-1 text-base text-muted-foreground">{g.terms.split('\n').map((row, i) => <li key={i}>{row}</li>)}</ul>
+      </div>
+      {blocked && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-lg font-medium text-destructive">{blocked}</p>}
+      {action.error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-lg text-destructive">{action.error}</p>}
+      {!blocked && (!confirming ? (
+        <Button className="h-20 text-2xl" onClick={() => setConfirming(true)}>Indløs gavekort</Button>
+      ) : (
+        <div className="grid gap-3 rounded-xl border-2 border-primary p-4">
+          <p className="text-xl font-medium">Er du sikker? Gavekortet kan kun indløses én gang.</p>
+          <Button className="h-20 text-2xl" disabled={action.pending} onClick={redeem}>{action.pending ? 'Indløser…' : action.uncertain ? 'Prøv igen' : 'Bekræft indløsning'}</Button>
+        </div>
+      ))}
+      <Button variant="outline" className={big} disabled={action.pending} onClick={() => (confirming && !action.uncertain ? setConfirming(false) : onBack())}>{action.uncertain ? 'Annullér' : 'Tilbage'}</Button>
+    </section>
   );
 }
