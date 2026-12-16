@@ -12,7 +12,7 @@ export function useSoldOut(endpoint: string, brandId: string | undefined, locati
   const { t } = useKdsLanguage();
   const [state, setState] = useState<State | null>(null), [error, setError] = useState(''), [message, setMessage] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const latest = useRef(0);
+  const latest = useRef(0), scope = useRef(0);
   const load = useCallback(async () => {
     if (!brandId || !locationId) return;
     const request = ++latest.current;
@@ -24,22 +24,25 @@ export function useSoldOut(endpoint: string, brandId: string | undefined, locati
       setState({ products: result.products, items: result.items, revision: result.revision }); setError('');
     } catch (cause) { if (request === latest.current) setError(cause instanceof Error && cause.message ? cause.message : 'Udsolgt-listen kunne ikke hentes.'); }
   }, [endpoint, brandId, locationId]);
-  useEffect(() => { latest.current++; setState(null); setError(''); setMessage(''); }, [endpoint, brandId, locationId]);
+  useEffect(() => { scope.current++; latest.current++; setState(null); setError(''); setMessage(''); setBusy(null); }, [endpoint, brandId, locationId]);
   useEffect(() => { if (active) void load(); }, [active, load]);
   async function toggle(product: Product, soldOut: boolean) {
     if (busy || !state || !brandId || !locationId) return;
+    // A response that arrives after a location switch belongs to the old location and is dropped.
+    const generation = scope.current, sameScope = () => generation === scope.current;
     setBusy(product.id); setMessage('');
     try {
       const response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ brandId, locationId, productId: product.id, soldOut, expectedRevision: state.revision, requestId: crypto.randomUUID() }) });
       const result = await response.json();
+      if (!sameScope()) return;
       if (response.status === 409) { await load(); throw Error(result.message); }
       if (!response.ok || !result.success) throw Error(result.message);
       latest.current++;
       setState(current => current && { ...current, items: result.items, revision: result.revision });
       setMessage(`${product.name} ${soldOut ? t('er markeret som udsolgt.') : t('er tilgængelig igen.')}`);
-    } catch (cause) { setMessage(cause instanceof Error && cause.message ? cause.message : 'Ændringen er ikke bekræftet. Prøv igen.'); }
-    finally { setBusy(null); }
+    } catch (cause) { if (sameScope()) setMessage(cause instanceof Error && cause.message ? cause.message : 'Ændringen er ikke bekræftet. Prøv igen.'); }
+    finally { if (sameScope()) setBusy(null); }
   }
   return { state, error, message, busy, load, toggle, count: state ? Object.keys(state.items).length : 0 };
 }
@@ -62,8 +65,8 @@ export function SoldOutPanel({ soldOut }: { soldOut: ReturnType<typeof useSoldOu
       <input type="search" aria-label={t('Søg vare')} placeholder={t('Søg vare')} value={search} onChange={event => setSearch(event.target.value)} className="min-h-11 flex-1 bg-transparent text-base outline-none" /></label>
     {message && <p role="status" className="rounded-xl bg-slate-900 p-3 text-sm text-white">{t(message)}</p>}
     {!groups.size && <p className="text-sm text-slate-500">{state.products.length ? t('Ingen varer matcher søgningen.') : t('Lokationen har ingen varer til salg online.')}</p>}
-    {[...groups].map(([category, products]) => <section key={category} aria-label={category}>
-      <h3 className="mb-2 text-base font-bold">{category}</h3>
+    {[...groups].map(([category, products]) => <section key={category} aria-label={t(category)}>
+      <h3 className="mb-2 text-base font-bold">{t(category)}</h3>
       <ul className="divide-y rounded-xl border">{products.map(product => { const item = state.items[product.id]; return <li key={product.id} className={`flex items-center gap-3 px-4 py-3 ${item ? 'bg-red-50' : ''}`}>
         <span className="min-w-0 flex-1"><span className="block font-semibold">{product.name}</span>
           {item && <span className="mt-1 block text-sm text-red-700">{t('Udsolgt til')} {until(item.until)}</span>}</span>

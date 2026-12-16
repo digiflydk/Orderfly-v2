@@ -1021,6 +1021,36 @@ test('KDS "Udsolgt i dag" reloads after a concurrent change and the retry succee
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 });
 
+test('"Udsolgt i dag" drops a pending answer from the previous location after a location switch', async t => {
+  const {page}=await fixture(t);
+  const lists={'loc-a':{products:[{id:'p1',name:'Margherita',categoryName:'Pizza'}],items:{},revision:7},'loc-b':{products:[{id:'d1',name:'Cola',categoryName:'Drikke'}],items:{},revision:2}};
+  const posts=[];let releaseA;const heldA=new Promise(resolve=>{releaseA=resolve;});
+  // Registered after the fixture, so it answers the sold-out route: per-location lists, and location A's mark is held back.
+  await page.route(/\/api\/merchant\/orders\/sold-out(\?|$)/,async route=>{
+    const req=route.request();
+    if (req.method()==='GET') return route.fulfill({json:{success:true,...lists[new URL(req.url()).searchParams.get('locationId')]}});
+    const body=req.postDataJSON();posts.push(body);
+    if (body.locationId==='loc-a') {await heldA;return route.fulfill({json:{success:true,items:{p1:{until:Date.parse('2026-10-26T09:00:00.000Z'),markedAt:0,markedBy:'kds'}},revision:8}});}
+    lists['loc-b'].items[body.productId]={until:Date.parse('2026-10-26T09:00:00.000Z'),markedAt:0,markedBy:'kds'};lists['loc-b'].revision++;
+    return route.fulfill({json:{success:true,items:lists['loc-b'].items,revision:lists['loc-b'].revision}});
+  });
+  await page.getByText('Udsolgt i dag',{exact:true}).click();
+  await page.getByRole('button',{name:'Udsolgt: Margherita',exact:true}).click();
+  await expect.poll(()=>posts.length).toBe(1);
+  await page.getByRole('combobox',{name:'Restaurant',exact:true}).selectOption('brand-b/loc-b');
+  const cola=page.getByRole('button',{name:'Udsolgt: Cola',exact:true});
+  if (!await cola.isVisible()) await page.getByText('Udsolgt i dag',{exact:true}).click();
+  const answerA=page.waitForResponse(response=>response.request().method()==='POST'&&response.request().postDataJSON().locationId==='loc-a');
+  try {await expect(cola).toBeEnabled();} finally {releaseA();}
+  await answerA;
+  await expect(page.getByText('Ingen varer er udsolgt',{exact:true})).toBeVisible();
+  await cola.click();
+  await expect(page.getByRole('status').filter({hasText:'Cola er markeret som udsolgt.'})).toBeVisible();
+  assert.deepEqual(posts.map(post=>[post.locationId,post.expectedRevision]),[['loc-a',7],['loc-b',2]]);
+  await expect(page.getByText('1 vare er udsolgt',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Margherita/)).toHaveCount(0);
+});
+
 test('"Udsolgt i dag" is hidden from staff who cannot edit, and merchant uses its own route', async t => {
   const viewer=await fixture(t,1024,768,{kds:true,kitchenMode:true,canEdit:false});
   await viewer.page.getByRole('button',{name:'Menu',exact:true}).click();
