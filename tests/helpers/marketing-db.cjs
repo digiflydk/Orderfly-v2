@@ -22,7 +22,7 @@ exports.memoryDb=(rows=new Map())=>{
  });
  return {rows,doc:path=>ref(path),collection:name=>query(name),getAll:async(...refs)=>refs.map(r=>snap(r.path)),runTransaction:async fn=>{
   let unlock;const previous=tail;tail=new Promise(resolve=>unlock=resolve);await previous;
-  const changes=[];try{const result=await fn({get:r=>r.get(),create:(r,data)=>{if(rows.has(r.path))throw Error('Exists');changes.push(()=>rows.set(r.path,structuredClone(data)));},
+  const changes=[];try{const result=await fn({get:r=>r.get(),getAll:(...refs)=>Promise.all(refs.map(r=>r.get())),create:(r,data)=>{if(rows.has(r.path))throw Error('Exists');changes.push(()=>rows.set(r.path,structuredClone(data)));},
     set:(r,data,opts)=>changes.push(()=>rows.set(r.path,opts?.merge?{...rows.get(r.path),...structuredClone(data)}:structuredClone(data))),
     update:(r,data)=>changes.push(()=>rows.set(r.path,{...rows.get(r.path),...structuredClone(data)})),
     delete:r=>changes.push(()=>rows.delete(r.path)),

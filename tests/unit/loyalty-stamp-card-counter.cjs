@@ -266,3 +266,30 @@ test('online stamp plan respects delivery rules, card ownership/location, expiry
   init();await stamp();card();const ref=db.rows.get('loyaltyMembers/anna').currentCardId;db.rows.get('loyaltyCards/'+ref).memberId='bo';assert.equal(await prepare(),0);
   for(const patch of [{paymentStatus:'Paid'},{paymentStatus:'Refunded'},{status:'Canceled'},{deliveryType:'Wolt'},{customerId:'foreign'},{totalAmount:-1}]){init();assert.equal(await prepare(patch),0);}
 });
+
+test('win-back: a purchase 21–41 days after the previous one gives double stamps and is marked',async()=>{
+  process.env.ORDERFLY_WINBACK_BRANDS='brand';
+  try{
+    setup();
+    db.rows.set('loyaltyMembers/anna',{...db.rows.get('loyaltyMembers/anna'),lastPurchaseAt:NOW-25*DAY});
+    const doubled=await stamp({idempotencyKey:key(41)});
+    assert.equal(doubled.stamps,2);assert.equal(doubled.winback,true);
+    const [e]=events('stamp_added');assert.equal(e.quantity,2);assert.equal(e.winback,true);
+    assert.equal(db.rows.get('loyaltyMembers/anna').lastPurchaseAt,NOW);
+    assert.equal((await stamp({idempotencyKey:key(41)})).winback,true,'a replay returns the same receipt');
+    // The next purchase is no longer after a 3-week pause.
+    const normal=await stamp({idempotencyKey:key(42)},'cashier',NOW+DAY);
+    assert.equal(normal.stamps,3);assert.equal(normal.winback,false);
+    // A recent Dully purchase on the customer also counts as the previous purchase.
+    setup();
+    db.rows.set('loyaltyMembers/anna',{...db.rows.get('loyaltyMembers/anna'),lastPurchaseAt:NOW-30*DAY});
+    db.rows.set('customers/c-anna',{brandId:'brand',externalPurchaseStats:{dully:{lastPurchaseAt:new Date(NOW-3*DAY).toISOString()}}});
+    assert.equal((await stamp()).stamps,1);
+    setup();
+    db.rows.set('loyaltyMembers/anna',{...db.rows.get('loyaltyMembers/anna'),lastPurchaseAt:NOW-42*DAY});
+    assert.equal((await stamp()).stamps,1);
+  }finally{delete process.env.ORDERFLY_WINBACK_BRANDS;}
+  setup();
+  db.rows.set('loyaltyMembers/anna',{...db.rows.get('loyaltyMembers/anna'),lastPurchaseAt:NOW-25*DAY});
+  const off=await stamp();assert.equal(off.stamps,1);assert.equal(off.winback,false);
+});

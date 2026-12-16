@@ -352,7 +352,7 @@ export const STEPS = [
  {
   "name": "Checkout, customer and order mail regression",
   "source": "ui-tests",
-  "run": "node --test tests/unit/combo-image.cjs tests/unit/combo-pricing.cjs tests/unit/menu-products.cjs tests/unit/relevant-upsell-products.cjs tests/unit/checkout-reliability.cjs tests/unit/checkout-recovery-regressions.cjs tests/unit/checkout-attempt.cjs tests/unit/checkout-route.cjs tests/unit/checkout-critical-path.cjs tests/unit/checkout-price-validation.cjs tests/unit/checkout-session-persistence.cjs tests/unit/consent-delivery.cjs tests/unit/promotion-review.cjs tests/unit/cart-restore.cjs tests/unit/commerce-p1.cjs tests/unit/commerce-p2.cjs tests/unit/merchant-payment-methods.cjs tests/unit/payment-confirmation-job.cjs tests/unit/omnisend-paid-order.cjs tests/unit/storefront-performance.cjs",
+  "run": "node --test tests/unit/combo-image.cjs tests/unit/combo-pricing.cjs tests/unit/menu-products.cjs tests/unit/relevant-upsell-products.cjs tests/unit/checkout-reliability.cjs tests/unit/checkout-recovery-regressions.cjs tests/unit/checkout-attempt.cjs tests/unit/checkout-route.cjs tests/unit/checkout-critical-path.cjs tests/unit/checkout-price-validation.cjs tests/unit/checkout-session-persistence.cjs tests/unit/consent-delivery.cjs tests/unit/promotion-review.cjs tests/unit/cart-restore.cjs tests/unit/commerce-p1.cjs tests/unit/commerce-p2.cjs tests/unit/merchant-payment-methods.cjs tests/unit/payment-confirmation-job.cjs tests/unit/omnisend-paid-order.cjs tests/unit/marketing-winback.cjs tests/unit/storefront-performance.cjs",
   "needs": [],
   "domains": ["checkout", "payments", "mail", "customers", "storefront"]
  },

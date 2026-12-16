@@ -35,6 +35,8 @@ export type LoyaltyEvent = {
   // Receipt of the operation on its primary event, returned again for a retried request.
   result?: unknown;
   orderNumber?: string; orderId?: string; customerId?: string; purchaseLinksPresent?: boolean;
+  // Purchase stamps doubled by the win-back offer (src/lib/marketing/winback-rules.ts).
+  winback?: true;
 };
 
 export type CardDoc = {
@@ -64,6 +66,8 @@ export type MemberDoc = {
   sessionEpoch: number;
   // Latest stamp, redemption or correction, for the admin member list.
   lastActivityAt?: number;
+  // Latest purchase stamp (counter or Orderfly order), for the win-back offer.
+  lastPurchaseAt?: number;
   // The member's current QR code; issuing a new one revokes the previous.
   qrTokenId?: string | null;
 };

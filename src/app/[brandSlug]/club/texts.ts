@@ -21,8 +21,8 @@ const EVENT_LABELS: Record<string, string> = {
 };
 const CHANNEL_LABELS: Record<string, string> = { dine_in: 'Spis her', takeaway: 'Takeaway', pickup: 'Afhentning', delivery: 'Levering', bonus_welcome: 'Velkomststempel', bonus_profile: 'Profilbonus' };
 
-export function historyText(event: { type: string; quantity: number; channel: string | null }) {
-  const label = EVENT_LABELS[event.type] ?? 'Hændelse';
+export function historyText(event: { type: string; quantity: number; channel: string | null; winback?: boolean }) {
+  const label = (EVENT_LABELS[event.type] ?? 'Hændelse') + (event.winback ? ' – velkommen tilbage' : '');
   const count = ['stamp_added', 'stamp_removed', 'stamps_expired'].includes(event.type) && event.quantity > 1
     ? ` (${event.quantity} ${stampWord(event.quantity)})` : '';
   return { label: label + count, channel: event.channel ? CHANNEL_LABELS[event.channel] ?? null : null };
