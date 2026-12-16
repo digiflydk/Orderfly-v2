@@ -37,7 +37,7 @@ test('repeated option IDs and values are interned, with empty and virtual catego
 });
 
 test('combo projection preserves eligibility, prices, group modifiers and upgrade contracts', () => {
-  const combo={id:'combo',brandId:'b',locationIds:['l'],comboName:'Menu',pickupPrice:95,deliveryPrice:105,productGroups:[{id:'main',groupName:'Pizza',productIds:['p'],minSelection:1,maxSelection:1,productPriceAdjustments:{p:10}}],storefrontVersions:['v2'],upgradeProductIds:['p'],activeDays:['monday'],activeTimeSlots:[{start:'11:00',end:'23:00'}],orderTypes:['pickup'],tags:['Popular'],startDate:'2026-01-01',endDate:'2027-01-01',isActive:true,createdAt:'date',updatedAt:'date',setupMigration:'private'};
+  const combo={id:'combo',brandId:'b',locationIds:['l'],comboName:'Menu',pickupPrice:95,deliveryPrice:105,productGroups:[{id:'main',groupName:'Pizza',productIds:['p'],minSelection:1,maxSelection:1,productPriceAdjustments:{p:10}}],storefrontVersions:['v2'],excludedToppingGroupIds:['extra-drinks'],upgradeProductIds:['p'],activeDays:['monday'],activeTimeSlots:[{start:'11:00',end:'23:00'}],orderTypes:['pickup'],tags:['Popular'],startDate:'2026-01-01',endDate:'2027-01-01',isActive:true,createdAt:'date',updatedAt:'date',setupMigration:'private'};
   const {setupMigration,...expected}=combo;
   assert.deepEqual(menuCombo(combo),expected);
   assert.deepEqual(menuCombo({...combo,calculatedNormalPricePickup:110,priceDifferencePickup:15}),expected,'stale normal-price fields are not sent');

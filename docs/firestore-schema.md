@@ -273,6 +273,7 @@ Defines combo meal deals (Combo Deals).
 | `pickupPrice`| number | ✅ | |
 | `productGroups`| array | ✅ | Defines the structure of the combo |
 | `orderTypes` | (`pickup` \| `delivery`)[] | ✅ | Online fulfillment types; ignored when `dineInOnly` is true |
+| `excludedToppingGroupIds` | string[] | | Optional topping groups the combo builder does not offer inside this menu because it already covers them (e.g. extra drinks when a drink is included); earlier choices from them are dropped, required groups stay. Not read by checkout or the QR menu card. Absent = none (#975) |
 | `dineInOnly` | boolean | | "Kun i restauranten": shown on the QR menu card only, never offered or accepted online (storefront, cart restore, checkout). Absent = false |
 
 ---

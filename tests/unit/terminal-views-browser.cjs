@@ -55,10 +55,14 @@ for(const width of [768,1024])test(`history filters, details, reprint and pagina
 test('preorders ordered by scheduled day with read-only viewing and explicit reprint',async()=>{
  const page=await browser.newPage({viewport:{width:768,height:1024}});try{
  await page.goto(origin+'?view=preorders&more');
- const cards=page.locator('article');assert.match(await cards.nth(0).getAttribute('aria-label'),/ORD-FIRST/);assert.match(await cards.nth(1).getAttribute('aria-label'),/ORD-LATER/);
+ // Preorders are grouped in one table per scheduled day, earliest day first.
+ const days=page.getByRole('region',{name:'Forudbestillinger',exact:true}).getByRole('region');
+ await days.first().waitFor();assert.equal(await days.count(),2);
+ assert.match(await days.nth(0).getAttribute('aria-label'),/26\. oktober 2026/);assert.match(await days.nth(1).getAttribute('aria-label'),/27\. oktober 2026/);
+ const rows=day=>day.getByRole('row',{name:/^Forudbestilling /}).evaluateAll(rows=>rows.map(row=>row.getAttribute('aria-label')));
+ assert.deepEqual(await rows(days.nth(0)),['Forudbestilling ORD-FIRST']);assert.deepEqual(await rows(days.nth(1)),['Forudbestilling ORD-LATER']);
  assert.equal(await page.evaluate(()=>window.__calls.length),0);
  await page.getByRole('button',{name:'Vis ordre ORD-FIRST',exact:true}).click();assert.deepEqual(await page.evaluate(()=>window.__calls),[{kind:'detail',value:'ORD-FIRST'}]);
- assert.match(await page.getByRole('region',{name:'Forudbestillinger',exact:true}).textContent(),/Senere i dag/);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  if(process.env.TERMINAL_VIEWS_SCREENSHOTS){fs.mkdirSync(process.env.TERMINAL_VIEWS_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.TERMINAL_VIEWS_SCREENSHOTS,'preorders-768.png'),fullPage:true});}
  }finally{await page.close();}
@@ -71,7 +75,10 @@ for(const view of ['history','preorders'])test(`${view}: empty scanned page stil
  assert.equal(await page.getByText(/Ingen (ordrer|forudbestillinger)/).count(),0);
  assert.equal(await page.getByRole('button',{name:/Hent flere/}).isDisabled(),true);
  await page.getByRole('button',{name:'Prøv igen'}).click();assert.equal(await page.evaluate(()=>window.__calls[0].kind),'retry');
- await page.goto(origin+'?view='+view+'&loading');await page.getByRole('status').waitFor();
+ await page.goto(origin+'?view='+view+'&loading');
+ // History also announces that its total is still being calculated, so it never claims a complete total while loading.
+ const statuses=page.getByRole('status');await statuses.first().waitFor();
+ assert.deepEqual((await statuses.allInnerTexts()).map(text=>text.trim()),view==='history'?['Beregner samlet beløb…','Henter ordrehistorik…']:['Henter forudbestillinger…']);
  assert.equal(await page.getByRole('button',{name:'Genprint ordre ORD-FIRST'}).isDisabled(),true);
  await page.goto(origin+'?view='+view+'&readonly');assert.equal(await page.getByRole('button',{name:/Genprint/}).count(),0);
  }finally{await page.close();}
