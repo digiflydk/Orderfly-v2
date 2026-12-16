@@ -65,3 +65,34 @@ for(const stripeError of [{type:'StripeInvalidRequestError',statusCode:400},{typ
  const {result,records}=await checkout({kind:'newsletter',realReservations:true,stripeError,fault:'prior-retry'});
  assert.equal(result.retryable,false);assert.deepEqual(held(records),[1,1,1]);
 });
+
+// "Udsolgt i dag": the server always rejects a product marked sold out at this location, also inside a combo
+// menu and as a linked option; an expired or another location's marking does not apply; an unreadable marking fails closed.
+{
+ const marking=(locationId,until=Date.now()+3600_000,brandId='b')=>[`locationSoldOut/${locationId}`,{brandId,locationId,revision:1,items:{p:{until,markedAt:1,markedBy:'terminal'}}}];
+ const menu=['comboMenus/menu',{brandId:'b',locationIds:['l'],isActive:true,comboName:'Menu',pickupPrice:100,deliveryPrice:110,orderTypes:['pickup','delivery'],activeDays:[],activeTimeSlots:[],productGroups:[{id:'pg',groupName:'Pizza',productIds:['p'],minSelection:1,maxSelection:1}]}];
+ const comboItem={id:'menu',itemType:'combo',name:'Menu',quantity:1,unitPrice:100,totalPrice:100,toppings:[],comboSelections:[{groupId:'pg',groupName:'Pizza',products:[{id:'p',name:'Pizza'}]}]};
+ const linked=[['products/burger',{brandId:'b',locationIds:['l'],categoryId:'pizza',price:90,isActive:true,productName:'Burger',toppingGroupIds:['g']}],
+  ['topping_groups/g',{groupName:'Drikke',locationIds:['l'],minSelection:0,maxSelection:1}],['toppings/cola',{groupId:'g',toppingName:'Cola',price:0,isActive:true,locationIds:['l'],productId:'p'}]];
+ const linkedItem={id:'burger',name:'Burger',quantity:1,unitPrice:90,totalPrice:190,toppings:['Pizza'],toppingIds:['cola'],toppingQuantities:[1]};
+ const burgerMenu=['comboMenus/burger-menu',{...menu[1],productGroups:[{id:'bg',groupName:'Burger',productIds:['burger'],minSelection:1,maxSelection:1}]}];
+ const comboLinkedItem={...comboItem,id:'burger-menu',totalPrice:200,comboSelections:[{groupId:'bg',groupName:'Burger',products:[{id:'burger',name:'Burger',modifiers:[{id:'cola',quantity:1}]}]}]};
+ const orders=writes=>writes.filter(w=>w.ref.collection==='orders').length;
+ test('a sold-out product, combo component or linked option is rejected with no order written',async()=>{
+  for(const [items,seed,message] of [[undefined,[],/^Pizza er udsolgt i dag\.$/],[[comboItem],[menu],/^Pizza er udsolgt i dag\.$/],[[linkedItem],linked,/^Pizza er udsolgt i dag\.$/],[[comboLinkedItem],[...linked,burgerMenu],/^Pizza er udsolgt i dag\.$/]]){
+   const ok=await checkout({items,seed});assert.equal(ok.result.success,true,ok.result.error);
+   const {result,writes}=await checkout({items,seed:[...seed,marking('l')]});
+   assert.equal(result.success,false);assert.match(result.error,message);assert.equal(orders(writes),0);
+  }
+ });
+ test('an expired marking or another location\'s or brand\'s marking does not block checkout',async()=>{
+  for(const seed of [[marking('l',Date.now()-1)],[marking('other')],[marking('l',undefined,'other')]]){
+   const {result}=await checkout({seed});assert.equal(result.success,true,result.error);
+  }
+ });
+ test('an unreadable sold-out marking fails the checkout closed',async()=>{
+  const {result,writes}=await checkout({configureMocks:({mocks})=>{mocks['@/lib/server/sold-out']={readSoldOutProductIds:async(brandId,locationId,options)=>{
+   assert.deepEqual([brandId,locationId,options],['b','l',{strict:true}]);throw Error('private database failure');}};}});
+  assert.equal(result.success,false);assert.equal(orders(writes),0);
+ });
+}

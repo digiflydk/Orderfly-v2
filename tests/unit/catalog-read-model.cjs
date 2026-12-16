@@ -90,7 +90,7 @@ function restoreAction(locationActive=true){
  const query=name=>{collections.push(name);const q={where:()=>q,get:async()=>({docs:name==='categories'?[{id:'drinks',data:()=>({brandId:'b',isActive:true,locationIds:['l']})}]:[]})};return q;};
  const db={collection:name=>({...query(name),doc:id=>({id,get:async()=>({exists:true,data:()=>({brandId:'b',isActive:name==='locations'?locationActive:true})})})}),
   getAll:async(...refs)=>refs.map(ref=>({id:ref.id,exists:true,data:()=>({...f.product,id:ref.id})}))};
- const {restoreCartAction}=loadTs('src/app/cart-actions.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db},'@/app/superadmin/standard-discounts/actions':{getActiveStandardDiscounts:async()=>[]}});
+ const {restoreCartAction}=loadTs('src/app/cart-actions.ts',{'@/lib/firebase-admin':{getAdminDb:()=>db},'@/app/superadmin/standard-discounts/actions':{getActiveStandardDiscounts:async()=>[]},'@/lib/server/sold-out':{readSoldOutProductIds:async()=>[]}});
  return {collections,restoreCartAction};
 }
 test('restore action reads the location categories for the restore',async()=>{

@@ -23,6 +23,10 @@ export function isKitchenPreorder(order: { fulfillmentAt?: unknown; status: stri
   const at = kitchenReleaseAt(order, settings);
   return order.status === 'Received' && at !== null && at > now;
 }
+/** Minutes after midnight for a valid HH:MM clock time, otherwise null. */
+export function clockMinutes(time: string): number | null {
+  return /^\d{2}:\d{2}$/.test(time) && Number(time.slice(0,2)) < 24 && Number(time.slice(3)) < 60 ? Number(time.slice(0,2)) * 60 + Number(time.slice(3)) : null;
+}
 export type KitchenHours = Record<string, { isOpen: boolean; open: string; close: string }>;
 /** Missing or invalid hours never silence the kitchen. Supports overnight shifts. */
 export function kitchenIsOpen(hours: KitchenHours | undefined, now: number): boolean {
@@ -31,16 +35,15 @@ export function kitchenIsOpen(hours: KitchenHours | undefined, now: number): boo
   const value = (type: string) => parts.find(p => p.type === type)?.value ?? '';
   const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const day = value('weekday').toLowerCase(), minutes = Number(value('hour')) * 60 + Number(value('minute'));
-  const parse = (time: string) => /^\d{2}:\d{2}$/.test(time) && Number(time.slice(0,2)) < 24 && Number(time.slice(3)) < 60 ? Number(time.slice(0,2)) * 60 + Number(time.slice(3)) : null;
   const today = hours[day], yesterday = hours[names[(names.indexOf(day) + 6) % 7]];
   if (!today) return true;
   if (yesterday?.isOpen) {
-    const start = parse(yesterday.open), end = parse(yesterday.close);
+    const start = clockMinutes(yesterday.open), end = clockMinutes(yesterday.close);
     if (start === null || end === null) return true;
     if (end <= start && minutes < end) return true;
   }
   if (!today.isOpen) return false;
-  const start = parse(today.open), end = parse(today.close);
+  const start = clockMinutes(today.open), end = clockMinutes(today.close);
   if (start === null || end === null) return true;
   return end <= start ? minutes >= start : minutes >= start && minutes < end;
 }

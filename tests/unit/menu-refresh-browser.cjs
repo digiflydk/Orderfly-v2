@@ -20,7 +20,8 @@ before(async()=>{
  const brand=${JSON.stringify(brand)},location=${JSON.stringify(location)},products=${JSON.stringify(products)};const q=new URLSearchParams(window.location.search);if(q.has('other'))brand.slug='other';if(q.has('pickupOnly'))location.deliveryTypes=['pickup'];const mode=q.get('deliveryMethod')==='delivery'?'delivery':'pickup';
  if(q.has('catalogCutouts')){const sources=${JSON.stringify(catalogSources)};brand.id=sources[0].brandId;location.brandId=brand.id;products.forEach(p=>p.brandId=brand.id);products.push(...sources.map(source=>({...products[3],...source,displayCategoryId:'c1',price:50,priceDelivery:50})));}
  const combos=[];if(q.has('pizzaCutouts')){const source=${JSON.stringify(pizzaSources[0])};Object.assign(products[0],source,{productName:'Margherita',displayCategoryId:'c0'});brand.id=source.brandId;location.brandId=source.brandId;products.forEach(p=>p.brandId=source.brandId);combos.push({id:'cutout-menu',imageUrl:'/image.svg',brandId:source.brandId,locationIds:['l'],isActive:true,comboName:'Pizza og drik',pickupPrice:99,deliveryPrice:99,upgradeProductIds:[source.id],orderTypes:['pickup','delivery'],productGroups:[{id:'main',groupName:'Pizza',productIds:[source.id],minSelection:1,maxSelection:1},{id:'drink',groupName:'Drik',productIds:[products[3].id],minSelection:1,maxSelection:1}]});}
- createRoot(document.getElementById('root')).render(<StorefrontV2Provider enabled={q.has('v2')}><div data-commerce-root data-brand-slug={brand.slug} data-storefront-version={q.has('v2')?'2':undefined}><CartProvider><DeliveryPriceProvider managed={q.has('managed')}><MenuHeader brand={brand} initialLocation={location} initialNow={Date.now()}/><main><MenuClient brand={brand} location={location} initialDeliveryType={mode} initialCategories={${JSON.stringify(categories)}} initialProducts={products} initialActiveCombos={combos} initialActiveStandardDiscounts={[]}/></main></DeliveryPriceProvider></CartProvider></div></StorefrontV2Provider>);`);
+ const soldOut=q.has('soldOut')?['p0-1']:[];if(q.has('soldOut'))for(const [id,comboName,productIds] of [['pepperoni-menu','Pepperonimenu',['p0-1']],['pizza-menu','Pizzamenu',['p0-0','p0-1']]])combos.push({id,comboName,imageUrl:'/image.svg',brandId:'b',locationIds:['l'],isActive:true,pickupPrice:99,deliveryPrice:99,orderTypes:['pickup','delivery'],productGroups:[{id:'main',groupName:'Pizza',productIds,minSelection:1,maxSelection:1}]});
+ createRoot(document.getElementById('root')).render(<StorefrontV2Provider enabled={q.has('v2')}><div data-commerce-root data-brand-slug={brand.slug} data-storefront-version={q.has('v2')?'2':undefined}><CartProvider><DeliveryPriceProvider managed={q.has('managed')}><MenuHeader brand={brand} initialLocation={location} initialNow={Date.now()}/><main><MenuClient brand={brand} location={location} initialDeliveryType={mode} initialCategories={${JSON.stringify(categories)}} initialProducts={products} initialActiveCombos={combos} initialActiveStandardDiscounts={[]} soldOutProductIds={soldOut}/></main></DeliveryPriceProvider></CartProvider></div></StorefrontV2Provider>);`);
  const aliases={
   '@/lib/time-slots':file('timing-probe',`import {calculateTimeSlots as calculate} from ${JSON.stringify(path.join(root,'src/lib/time-slots.ts'))};export function calculateTimeSlots(...args){window.fixtureSlotCalculationCount=(window.fixtureSlotCalculationCount||0)+1;return calculate(...args);}`),
   '@/context/analytics-context':file('analytics',`const trackEvent=()=>false;export const useAnalytics=()=>({trackEvent,measurementKey:'fixture'});`),
@@ -345,4 +346,26 @@ for(const width of [390,1280])test(`product link opens the linked dish once and 
  await page.getByRole('button',{name:'Tilføj Margherita',exact:true}).waitFor();
  await page.waitForFunction(()=>!new URLSearchParams(location.search).has('produkt'));
  assert.equal(await page.getByRole('dialog').count(),0);
+});
+
+// "Udsolgt i dag": the card stays listed but greyed out and cannot be opened or added, also from search results or a
+// product link; a combo stays only while it can be completed without the sold-out product, which it no longer offers.
+for(const width of [390,1280])test(`sold-out product is greyed out, cannot be ordered and leaves combo choices (${width}px)`,async t=>{
+ const page=await setup(t,width,'&v2&soldOut');
+ const card=page.locator('article[data-sold-out]');
+ assert.equal(await card.count(),1);assert.equal(await card.getAttribute('aria-disabled'),'true');
+ await card.getByText('Udsolgt i dag',{exact:true}).waitFor();
+ const add=page.getByRole('button',{name:'Pepperoni er udsolgt i dag',exact:true}).last();
+ assert.equal(await add.isDisabled(),true);assert.equal(await page.getByRole('button',{name:'Tilføj Pepperoni',exact:true}).count(),0);
+ await card.click({force:true});await page.waitForTimeout(300);assert.equal(await page.getByRole('dialog').count(),0,'the card does not open');
+ const search=page.getByRole('searchbox',{name:'Søg i menuen'});await search.fill('Pepperoni');
+ await page.locator('article[data-sold-out][aria-disabled="true"]').getByText('Udsolgt i dag',{exact:true}).waitFor();await search.fill('');
+ assert.equal(await page.getByRole('button',{name:'Se Pepperonimenu',exact:true}).count(),0,'a combo that cannot be completed is hidden');
+ await page.getByRole('button',{name:'Se Pizzamenu',exact:true}).click();
+ const dialog=page.getByRole('dialog');await dialog.getByText('Margherita').first().waitFor();
+ assert.equal(await dialog.getByText('Pepperoni').count(),0,'the combo no longer offers the sold-out product');
+ await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
+ await page.goto(origin+'/esmeralda/amager?deliveryMethod=pickup&v2&soldOut&produkt=pepperoni');
+ await page.getByRole('button',{name:'Tilføj Margherita',exact:true}).waitFor();await page.waitForTimeout(300);
+ assert.equal(await page.getByRole('dialog').count(),0,'a product link does not open a sold-out product');
 });

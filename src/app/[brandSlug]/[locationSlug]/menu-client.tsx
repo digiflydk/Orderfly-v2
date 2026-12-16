@@ -46,6 +46,8 @@ interface MenuClientProps {
   initialOffMenuProducts?: ProductForMenu[];
   initialActiveCombos: ComboMenu[];
   initialActiveStandardDiscounts: StandardDiscount[];
+  /** "Udsolgt i dag" at this location: listed greyed out, never orderable, combo choice, option or upsell. */
+  soldOutProductIds?: string[];
 }
 
 export function MenuClient({
@@ -58,6 +60,7 @@ export function MenuClient({
   initialOffMenuProducts = [],
   initialActiveCombos,
   initialActiveStandardDiscounts,
+  soldOutProductIds = [],
 }: MenuClientProps) {
   const isV2 = useStorefrontV2();
   const { setCartContext, deliveryType, itemCount, standardDiscounts, cartReady } = useCart();
@@ -83,8 +86,11 @@ export function MenuClient({
   const [now, setNow] = useState(() => new Date(initialNow ?? Date.now()));
   const activeStandardDiscounts = cartReady ? standardDiscounts : deliveryType === initialDeliveryType || !deliveryType ? initialActiveStandardDiscounts : [];
   const mode = deliveryType || initialDeliveryType;
-  // What combos and options may refer to; only initialProducts are listed.
-  const catalogProducts = useMemo(() => [...initialProducts, ...initialOffMenuProducts], [initialProducts, initialOffMenuProducts]);
+  const soldOut = useMemo(() => new Set(soldOutProductIds), [soldOutProductIds]);
+  // What combos, options and upsells may refer to; only initialProducts are listed. A sold-out product is left out,
+  // so combo choices, linked options and upsell offers drop it and a combo stays only while it can be completed.
+  const catalogProducts = useMemo(() => [...initialProducts, ...initialOffMenuProducts].filter(product => !soldOut.has(product.id)),
+    [initialProducts, initialOffMenuProducts, soldOut]);
   const activeCombos = useMemo(() => {
     // A restaurant-only component is unavailable online (like an inactive one); its option is left out.
     const orderable = catalogProducts.filter(product => product.dineInOnly !== true);
@@ -177,7 +183,7 @@ export function MenuClient({
 
   return (
     <ProductLinkProvider products={initialProducts}>
-    <StorefrontCatalog products={catalogProducts} combos={activeCombos}>
+    <StorefrontCatalog products={catalogProducts} combos={activeCombos} soldOut={soldOut}>
       {toolbarSlots && createPortal(<TimeSelector timeSlots={timeSlots} compact modeOnly={isV2} />, toolbarSlots.controls)}
       {toolbarSlots && createPortal(<MobileFloatingCart floating={false} compact />, toolbarSlots.cart)}
       <div data-commerce-root className="bg-[var(--storefront-menu-background,#FFF8F0)]">

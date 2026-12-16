@@ -22,6 +22,7 @@ Logout immediately hides orders and cancels pending renewal. Navigation to login
 - Progression: `/api/terminal/orders/status`
 - Pickup payment: `/api/terminal/orders/payment`
 - Printer discovery/request/status: `/api/terminal/orders/reprint`
+- Sold out today ("Udsolgt i dag"): `/api/terminal/orders/sold-out`, see `docs/location-terminal-operations.md`
 
 Portal requests never fall back to merchant/admin authority. The existing terminal components accept optional endpoint/shell props; defaults retain the existing `/merchant/orders` behavior. Changing the read endpoint resets the feed generation. Reprint endpoint changes invalidate pending UI state and keep authorization choices outside receipt commands. A denied reprint triggers a session recheck. Payment uncertainty never counts as payment success.
 
@@ -307,6 +308,17 @@ Language pages and a Back control. Logout remains on its settings home page.
 The modal traps keyboard focus, closes on Escape/outside click, restores focus to
 the menu trigger and sits above immersive fullscreen. Reduced-motion preferences
 suppress the slide animation. Opening settings does not reload or mutate orders.
+
+### Udsolgt i dag (16 December 2026)
+
+The drawer's first settings entry, "Udsolgt i dag", is shown only when the board feed reports `canEdit` for the
+location. It loads when the drawer opens (`GET {apiBase}/sold-out`, so `/api/terminal/orders/sold-out` on `/terminal`
+and `/api/kds/orders/sold-out` on `/kds`), lists the location's online products grouped by category with a search
+field and one button per product ("Udsolgt" / "Tilgængelig igen"), shows "Udsolgt til <tid>" for marked products
+and the number of sold-out products on the menu entry. Each change sends the current revision and a fresh request
+id; a conflict reloads the list and asks the user to try again. The merchant order page (`/merchant/orders`) shows
+the same panel as a collapsible "Udsolgt i dag" section using `/api/merchant/orders/sold-out`. Routes, authority and
+audit: `docs/location-terminal-operations.md`.
 
 ### Audio recovery (8 November 2026)
 
