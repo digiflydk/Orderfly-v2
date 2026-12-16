@@ -1,14 +1,14 @@
 import "server-only";
 import { unstable_cache } from 'next/cache';
 import { storefrontMedia } from '@/lib/storefront-media';
-import { categoryShownAt, inMenuCategory, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
+import { carriedByMenu, categoryShownAt, menuCategoryIds, productAvailableAt } from '@/lib/catalog/read-model';
 import { getAdminDb } from "@/lib/firebase-admin";
 import type { MenuForRender } from "@/types/menu";
 import type { Category, Product } from '@/types';
 
 const VIRTUAL_MENU_CATEGORY_ID = "__virtual_menu__";
 
-/** The location's menu: products of its shown categories only (see docs/catalog-read-model.md). */
+/** The location's menu: online products of its shown categories, plus combo/restaurant-only products (see docs/catalog-read-model.md). */
 export async function getMenuForRender({ brandId, locationId }: { brandId: string, locationId: string }): Promise<MenuForRender> {
   return cachedMenu(brandId, locationId);
 }
@@ -25,7 +25,7 @@ const cachedMenu = unstable_cache(async (brandId: string, locationId: string): P
   const categories = rows.filter(c => categoryShownAt(c, scope)).map(c => storefrontMedia(c, 'categories', c.id));
   const products = prodsSnap.docs
     .map(d => ({ ...d.data(), id: d.id }) as Product)
-    .filter(p => productAvailableAt(p, scope) && inMenuCategory(p, shownIds))
+    .filter(p => productAvailableAt(p, scope) && carriedByMenu(p, shownIds))
     .map(p => storefrontMedia(p, 'products', p.id));
 
   const sortByOrder = (a: { sortOrder?: number }, b: { sortOrder?: number }) =>
@@ -39,6 +39,8 @@ const cachedMenu = unstable_cache(async (brandId: string, locationId: string): P
     return { categories: [fallback], productsByCategory: { [VIRTUAL_MENU_CATEGORY_ID]: products }, fallbackUsed: true };
   }
   const productsByCategory: Record<string, Product[]> = Object.fromEntries(categories.map(c => [c.id, []]));
-  for (const p of products) productsByCategory[p.categoryId].push(p);
+  // A component or restaurant-only product outside the shown categories rides in the first one: the
+  // webshop does not list it, while combos and the QR menu card still find it.
+  for (const p of products) (productsByCategory[p.categoryId] ?? productsByCategory[categories[0].id]).push(p);
   return { categories, productsByCategory, fallbackUsed: false };
 }, ['storefront-menu-v3'], { revalidate: 60, tags: ['storefront'] });

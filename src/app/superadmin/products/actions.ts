@@ -19,8 +19,7 @@ import { menuProduct } from '@/lib/server/menu-payload';
 import { upsellClientData } from '@/lib/upsell-serialization';
 import type { ProductTranslation } from '@/lib/menu-card/schema';
 import { productCreateSchema, productUpdateSchema } from '@/lib/superadmin/product-schema';
-import { getStorage } from 'firebase-admin/storage';
-import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 type ActionOk = { ok: true; id: string };
 type ActionErr = { ok: false; error: { message: string, code?: string, detail?: string } };
@@ -264,35 +263,17 @@ export async function createOrUpdateProduct(prevState: FormState | null, formDat
 
 // --- OTHER ACTIONS ---
 
-/** Removes an image this app uploaded for the product. Best effort: the product is already deleted. */
-async function deleteUploadedProductImage(imageUrl: unknown, brandId: unknown, productId: string) {
-  if (typeof imageUrl !== 'string' || typeof brandId !== 'string') return;
-  try {
-    const url = new URL(imageUrl);
-    const [, bucket, encodedPath] = url.pathname.match(/^\/v0\/b\/([a-z0-9._-]+)\/o\/([^/]+)$/) ?? [];
-    const path = encodedPath && decodeURIComponent(encodedPath);
-    // Only the object path uploadProductImage writes for this product, never a shared or external file.
-    if (url.hostname !== 'firebasestorage.googleapis.com' || !path?.startsWith(`brands/${brandId}/products/${productId}/`) || path.includes('..')) return;
-    await getStorage(getAdminApp()).bucket(bucket).file(path).delete({ ignoreNotFound: true });
-  } catch (error) {
-    console.error('[products.delete] Image cleanup failed', { productId, code: (error as { code?: unknown })?.code });
-  }
-}
-
 export async function deleteProduct(productId: string) {
     try {
         const db = getAdminDb();
-        let deleted = null as FirebaseFirestore.DocumentData | null;
         await mutateScopedDocument('products', productId, 'orderfly.catalog:delete', 'locations', async (before, tx) => {
           const links = await tx.get(db.collection('toppings').where('productId', '==', productId).limit(1));
           if (!links.empty) throw new Error('Produktet bruges som tilvalg. Fjern produktreferencen før sletning.');
           // Checked after authorization, so reference names are only shown to someone allowed to delete.
           const references = await getProductBrandReferences(db, before!.brandId, productId, tx);
           if (references.length) throw new Error(`Produktet bruges af: ${references.join('; ')}. Fjern det derfra før sletning (inaktive er medregnet).`);
-          deleted = before;
           return null;
         });
-        await deleteUploadedProductImage(deleted?.imageUrl, deleted?.brandId, productId);
         revalidatePath('/superadmin/products');
         revalidateTag('storefront');
         return { message: 'Product deleted successfully.', error: false };

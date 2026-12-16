@@ -24,7 +24,7 @@ const json = <T extends z.ZodTypeAny>(schema: T) => z.preprocess(value => {
 }, schema.optional());
 
 const fields = {
-  id: z.preprocess(value => value === '' ? undefined : value, z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional().nullable()),
+  id: z.preprocess(value => value === '' ? undefined : value, catalogIdentifier.optional().nullable()),
   creationKey: z.string().uuid().optional(),
   originalBrandId: z.string().min(1).optional(),
   brandId: z.string().min(1, 'A brand must be selected.'),
@@ -37,7 +37,7 @@ const fields = {
   priceMenuCard: optionalPrice('Menukort-prisen skal være 0 eller mere.'),
   enProductName: productTranslationSchema.shape.productName.optional(),
   enDescription: productTranslationSchema.shape.description.optional(),
-  allergenIds: z.array(z.string()).optional().default([]),
+  allergenIds: z.array(catalogIdentifier).optional().default([]),
   toppingGroupIds: z.array(catalogIdentifier).max(100).optional().default([]),
   toppingOverrides: json(toppingOverridesSchema),
   toppingGroupConditions: json(toppingConditionsSchema),

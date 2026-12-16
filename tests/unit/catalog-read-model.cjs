@@ -42,6 +42,15 @@ test('the menu hides products whose category is inactive, missing or elsewhere i
  assert.equal(result.fallbackUsed,false);
  assert.deepEqual(result.categories.map(c=>c.id),['pizza']);
  assert.deepEqual(Object.fromEntries(Object.entries(result.productsByCategory).map(([id,list])=>[id,list.map(x=>x.id)])),{pizza:['margherita']});
+ // Combo components and restaurant-only dishes stay in the menu data for combos and the QR menu card.
+ const carried=await menu([{id:'pizza',brandId:'b',isActive:true,locationIds:['l']},{id:'sides',brandId:'b',isActive:false,locationIds:['l']}],
+  [p('margherita','pizza'),{...p('dip','sides'),comboOnly:true},{...p('espresso','sides'),dineInOnly:true},p('cola','sides')]);
+ assert.deepEqual(carried.productsByCategory.pizza.map(x=>x.id),['margherita','dip','espresso']);
+ const {searchMenu}=loadTs('src/lib/menu-display.ts');
+ assert.deepEqual(searchMenu(carried.productsByCategory.pizza,'').map(x=>x.id),['margherita'],'the webshop never lists them on their own');
+ const shown=model.menuCategoryIds([{id:'pizza',brandId:'b',isActive:true,locationIds:['l']}],scope);
+ assert.equal(model.carriedByMenu({categoryId:'sides',comboOnly:true},shown),true);
+ assert.equal(model.carriedByMenu({categoryId:'sides'},shown),false);
  const fallback=await menu([],[p('margherita','pizza'),p('cola','drinks')]);
  assert.equal(fallback.fallbackUsed,true);assert.deepEqual(fallback.productsByCategory.__virtual_menu__.map(x=>x.id),['margherita','cola']);
 });
@@ -81,7 +90,7 @@ test('checkout refuses a product whose category the menu hides, and an inactive 
  assert.equal(closed.result.success,false);assert.match(closed.result.error,/does not currently offer/,'existing fulfillment check');
 });
 
-test('the menu route is not found for an inactive location',async()=>{
+test('an inactive location keeps its confirmation and review pages; the menu page itself refuses it',async()=>{
  const code=ts.transpileModule(fs.readFileSync('src/app/[brandSlug]/[locationSlug]/layout.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  const layout=active=>{const mod={exports:{}};new Function('require','module','exports',code)(name=>({
   'next/navigation':{notFound:()=>{throw Error('NOT_FOUND');}},
@@ -89,6 +98,8 @@ test('the menu route is not found for an inactive location',async()=>{
   '@/lib/delivery/quotes/adoption':{managedDeliveryRequired:async()=>false},
   'react/jsx-runtime':require('react/jsx-runtime'),
  })[name]??{},mod,mod.exports);return mod.exports.default({children:null,params:Promise.resolve({brandSlug:'b',locationSlug:'l'})});};
- await assert.rejects(layout(false),/NOT_FOUND/);
+ await assert.doesNotReject(layout(false));
  await assert.doesNotReject(layout(true));
+ const page=fs.readFileSync('src/app/[brandSlug]/[locationSlug]/page.tsx','utf8');
+ assert.match(page,/location\.isActive === false\) notFound\(\)/);
 });

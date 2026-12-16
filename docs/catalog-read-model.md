@@ -13,16 +13,17 @@
 | `categoryShownAt(category, {brandId, locationId})` | Active, assigned to the location, and of the brand (a legacy category without `brandId` is shared) |
 | `menuCategoryIds(categories, scope)` | IDs of the shown categories, or `null` when none is shown |
 | `inMenuCategory(product, ids)` | The product's `categoryId` is shown; always true for `null` (the virtual menu) |
+| `carriedByMenu(product, ids)` | `inMenuCategory` for products sold on their own online; always true for combo-only and restaurant-only products |
 
 `orderableOnline` (`src/lib/online-product.ts`) stays the rule for "sold on its own in the webshop" (not `comboOnly`, not `dineInOnly`). Combo schedules and order types stay in `comboEligible` (`src/lib/combo-eligibility.ts`), which uses `assignedToLocation`.
 
 ## Shown versus orderable
 
-- **Menu** (`getMenuForRender`, `src/lib/server/catalog.ts`): the shown categories, and in each only the available products whose `categoryId` is that category. A product whose category is inactive, deleted, of another brand or not assigned to the location is hidden; it is no longer moved into the first category. A location without any shown category lists every available product under one virtual category `__virtual_menu__`.
+- **Menu** (`getMenuForRender`, `src/lib/server/catalog.ts`): the shown categories, and in each only the available products whose `categoryId` is that category. A product sold on its own online whose category is inactive, deleted, of another brand or not assigned to the location is hidden; it is no longer moved into the first category. Combo-only and restaurant-only products stay in the menu data whatever their category (outside a shown category they ride in the first one), because combos and the QR menu card need them and the webshop never lists them on their own. A location without any shown category lists every available product under one virtual category `__virtual_menu__`.
 - **Cart restore** (`restoreCartItems`, `src/lib/cart-restore.ts`, fed by `src/app/cart-actions.ts`) and **checkout** (`validateCheckoutItems` and `resolveCheckoutLines`, `src/app/checkout/actions.ts`) read the location's categories and refuse a standalone product the menu would hide, with the same predicates. Combo components and linked option products are checked with `productAvailableAt` only; the combo menu decides which components it offers.
 - **Public product reads** (`publicMenuProducts`, `src/lib/server/menu-products.ts`) return available products in the one public projection `menuProduct` (`src/lib/server/menu-payload.ts`, also used by `createMenuPayload` for the menu) with images as `/api/storefront-image` URLs, never inline pictures.
 - **QR menu card** uses the same menu (`getMenuForRender`), `soldAtLocation` and `categoryShownAt`.
-- **Inactive location**: the menu route layout (`src/app/[brandSlug]/[locationSlug]/layout.tsx`, covering the menu, checkout and reviews pages) returns not found, like its metadata, the QR menu card and product options. Checkout already refuses it (`resolveFulfillmentTime`, managed-delivery scope checks).
+- **Inactive location**: the menu page (`src/app/[brandSlug]/[locationSlug]/page.tsx`) returns not found, like its metadata, the QR menu card and product options. The order confirmation and review pages stay reachable for customers who ordered before the location closed. Checkout already refuses it (`resolveFulfillmentTime`, managed-delivery scope checks).
 
 ## Empty `locationIds`
 

@@ -1,4 +1,5 @@
 import { isSyntheticProduct } from '@/lib/synthetic-product';
+import { orderableOnline } from '@/lib/online-product';
 
 /**
  * Catalog read model: the one set of rules for which catalog records a location shows and accepts.
@@ -45,4 +46,13 @@ export function menuCategoryIds(categories: Array<Parameters<typeof categoryShow
 /** A standalone product is shown, and can be ordered, only inside a category the menu shows. */
 export function inMenuCategory(product: { categoryId?: unknown }, shownCategoryIds: Set<string> | null): boolean {
   return shownCategoryIds === null || (typeof product.categoryId === 'string' && shownCategoryIds.has(product.categoryId));
+}
+
+/**
+ * Whether the location's menu carries the product. Only products sold on their own online need a
+ * shown category; combo components and restaurant-only dishes are carried for combos and the QR
+ * menu card whatever their category, and the webshop never lists them on their own.
+ */
+export function carriedByMenu(product: { categoryId?: unknown; comboOnly?: boolean | null; dineInOnly?: boolean | null }, shownCategoryIds: Set<string> | null): boolean {
+  return !orderableOnline(product) || inMenuCategory(product, shownCategoryIds);
 }

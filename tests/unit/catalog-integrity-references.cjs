@@ -131,12 +131,16 @@ test('a food category referenced by a brand cannot be deleted; saving returns a 
  assert.equal(f.rows.get('food_categories/pizza').name,'Pizza');
 });
 
-test('a combo only accepts active products sold at every combo location',async()=>{
- const combo=()=>form({brandId:'b',comboName:'Pizza menu',description:'',locationIds:['l1','l2'],pickupPrice:'100',orderTypes:'pickup',isActive:'on',productGroups:JSON.stringify([{id:'x',groupName:'Pizza',productIds:['p'],minSelection:1,maxSelection:1}])});
- for(const patch of [{isActive:false},{locationIds:['l1']}]){
-  const f=fixture();Object.assign(f.rows.get('products/p'),patch);
+test('an active combo only accepts products sold at every combo location; inactive products and inactive combos still save',async()=>{
+ const combo=(active=true)=>form({brandId:'b',comboName:'Pizza menu',description:'',locationIds:['l1','l2'],pickupPrice:'100',orderTypes:'pickup',...(active?{isActive:'on'}:{}),productGroups:JSON.stringify([{id:'x',groupName:'Pizza',productIds:['p'],minSelection:1,maxSelection:1}])});
+ {
+  const f=fixture();Object.assign(f.rows.get('products/p'),{locationIds:['l1']});
   const refused=await f.combos().createOrUpdateCombo(null,combo());
-  assert.equal(refused.error,true);assert.match(refused.message,/Margherita.*inaktivt eller sælges ikke på alle/);assert.deepEqual(f.writes,[]);
+  assert.equal(refused.error,true);assert.match(refused.message,/Margherita.*sælges ikke på alle/);assert.deepEqual(f.writes,[]);
+ }
+ for(const [patch,active] of [[{locationIds:['l1']},false],[{isActive:false},true]]){
+  const f=fixture();Object.assign(f.rows.get('products/p'),patch);
+  await assert.rejects(f.combos().createOrUpdateCombo(null,combo(active)),/REDIRECT/);assert.equal(f.writes.length,1);
  }
  const f=fixture();await assert.rejects(f.combos().createOrUpdateCombo(null,combo()),/REDIRECT/);
  assert.equal(f.writes.length,1);

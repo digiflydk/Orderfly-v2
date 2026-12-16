@@ -258,20 +258,11 @@ for(const [path,reference]of [
  assert.equal(result.error,true);assert.ok(result.message.includes(`"${reference.comboName||reference.discountName||reference.upsellName}" (${path.split('/')[1]})`),result.message);
  assert.ok(f.records.has('products/hellerup'));assert.deepEqual(f.writes,[]);assert.equal(f.storageCalls.length,0);
 });
-test('delete ignores references in another brand and removes only our own uploaded image',async()=>{
+test('delete ignores references in another brand and keeps the image, which copies may share',async()=>{
  const f=fixture();f.records.set('comboMenus/other',{brandId:'c',productGroups:[{productIds:['hellerup']}]});f.records.get('products/hellerup').imageUrl=ownImage;
  const result=await f.actions.deleteProduct('hellerup');
  assert.equal(result.error,false,result.message);assert.equal(f.records.has('products/hellerup'),false);
- assert.deepEqual(f.storageCalls.map(({operation,bucket,path})=>({operation,bucket,path})),[{operation:'delete',bucket:'orderfly-test.invalid',path:'brands/b/products/hellerup/old.jpg'}]);
-});
-test('delete keeps foreign or external images and succeeds when cleanup fails',async()=>{
- for(const imageUrl of ['https://existing.example/keep.jpg','https://firebasestorage.googleapis.com/v0/b/orderfly-test.invalid/o/'+encodeURIComponent('brands/b/products/other/x.jpg'),'https://firebasestorage.googleapis.com/v0/b/orderfly-test.invalid/o/'+encodeURIComponent('brands/b/products/hellerup/../other/x.jpg')]){
-  const f=fixture();f.records.get('products/hellerup').imageUrl=imageUrl;
-  assert.equal((await f.actions.deleteProduct('hellerup')).error,false);assert.equal(f.storageCalls.length,0);
- }
- const f=fixture(),oldLog=console.error;f.records.get('products/hellerup').imageUrl=ownImage;f.failure.deleteImage=true;console.error=()=>{};
- try{const result=await f.actions.deleteProduct('hellerup');assert.equal(result.error,false,result.message);assert.equal(f.records.has('products/hellerup'),false);}
- finally{console.error=oldLog;}
+ assert.equal(f.storageCalls.length,0);
 });
 test('delete without permission neither reveals references nor deletes',async()=>{
  const f=fixture();f.records.set('comboMenus/meal',{brandId:'b',comboName:'Secret Meal',productGroups:[{productIds:['hellerup']}]});

@@ -207,14 +207,16 @@ export async function createOrUpdateCombo(
         const day = formData.get(key);
         if (typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)) dataToSave[key] = savedPromotionTimestamp(day, before?.[key], key === 'endDate');
       }
-      // Stored orphaned locations are tolerated; every live combo location must sell each product.
+      // Stored orphaned locations are tolerated.
       const liveLocations=[];
       for(const locationId of comboData.locationIds)if((await tx.get(getAdminDb().collection('locations').doc(locationId))).exists)liveLocations.push(locationId);
       for(const productId of new Set(allProductIds)) {
         const product=await tx.get(getAdminDb().collection('products').doc(productId)),data=product.data();
         if(!product.exists||data?.brandId!==comboData.brandId)throw new Error('All selected products must belong to the selected brand.');
         const sold:string[]=Array.isArray(data?.locationIds)?data.locationIds:[];
-        if(data?.isActive!==true||(sold.length&&liveLocations.some(locationId=>!sold.includes(locationId))))throw new Error(`Produktet "${data?.productName??productId}" er inaktivt eller sælges ikke på alle combo-menuens lokationer. Aktivér produktet, tilføj lokationerne på produktet, eller fjern det fra menuen.`);
+        // A deactivated (sold-out) product is handled by the storefront at runtime; only an active
+        // combo must name products that its locations sell, so an admin can always switch it off.
+        if(dataToSave.isActive===true&&sold.length&&liveLocations.some(locationId=>!sold.includes(locationId)))throw new Error(`Produktet "${data?.productName??productId}" sælges ikke på alle combo-menuens lokationer. Tilføj lokationerne på produktet, eller fjern det fra menuen.`);
       }
       return {...before,...omitUndefinedFields(dataToSave)};
     }, true);
