@@ -75,6 +75,19 @@ test('#193 provider already subscribed after uncertain reply is confirmed withou
  assert.equal(writes,0);
 });
 
+test('#193 Club sign-up by an existing subscriber marks the membership without changing the subscription',async()=>{
+ const posts=[];
+ const provider=new Omnisend(brand,async(url,init)=>{
+  if(init.method==='POST')posts.push(JSON.parse(init.body));
+  return Response.json({contacts:[{identifiers:[{type:'email',id:consent.email,channels:{email:{status:'subscribed'}}}]}]});
+ });
+ assert.equal(await provider.sync({...consent,id:'synthetic-loyalty',source:'loyalty',channel:'email',capturedAt:Date.now(),wording:'fixture'}),'already_subscribed');
+ assert.equal(posts.length,1);
+ assert.deepEqual(posts[0].identifiers,[{type:'email',id:consent.email}]);
+ // The original consent's origin stays untouched; only the membership is added.
+ assert.deepEqual(posts[0].customProperties,{orderfly_club_member:true});
+});
+
 test('#193 checkout worker confirms an existing subscriber without a second provider write',async()=>{
  const previous=process.env.ORDERFLY_OMNISEND_BRANDS;
  process.env.ORDERFLY_OMNISEND_BRANDS=JSON.stringify([brand]);

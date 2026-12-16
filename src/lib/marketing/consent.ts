@@ -66,9 +66,18 @@ export function consentPayload(event: ConsentEvent) {
         identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false,
                 channels: { email: { status: 'subscribed', statusChangedAt: at } },
                 consent: { source: providerSource[event.source], createdAt: at } }],
-        customProperties: { orderfly_brand_id: event.brandId, orderfly_consent_id: event.id,
-            orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source },
+        customProperties: consentProperties(event),
     };
+}
+function consentProperties(event: ConsentEvent) {
+    return { orderfly_brand_id: event.brandId, orderfly_consent_id: event.id,
+        orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source,
+        ...(event.source === 'loyalty' ? { orderfly_club_member: true } : {}) };
+}
+// A Club sign-up by an existing subscriber changes neither the subscription nor the
+// recorded origin of that consent; it only marks the contact as a Club member.
+export function membershipPayload(event: ConsentEvent) {
+    return { identifiers: [{ type: 'email', id: event.email }], customProperties: { orderfly_club_member: true } };
 }
 // Current explicit signup can renew consent only after a dated opt-out.
 // A legacy boolean or a retry retains its original event/time and cannot do so.

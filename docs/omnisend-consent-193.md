@@ -31,6 +31,17 @@ contact. Already subscribed means confirmed sync, with no second POST.
 The shared provider reports an already subscribed contact distinctly: checkout
 records the contact as confirmed, while Games records its established
 `accepted` (no provider change) outcome.
+Club membership (release 1.17.1): every Club (`loyalty`) consent sets the contact
+property `orderfly_club_member: true`. When a Club member was already a
+newsletter subscriber, the provider sends one contact update with only that
+property; the subscription status and the original consent properties
+(`orderfly_consent_source`, `orderfly_consent_id`, version, location) are left
+unchanged. The Omnisend Club segment therefore matches
+`orderfly_consent_source = loyalty` or `orderfly_club_member = true`.
+The migration `esmeralda-club-omnisend-backfill-2026-12-16` re-queues once the
+synced Club consent of each Esmeralda member whose latest consent it still is,
+so members who were already subscribers get the property. Its items hold only
+consent ids; it is idempotent through the `backfill` mark on the job.
 Opt-outs remain protected by the event timestamp. The paid-order event release
 switch is separate and remains disabled.
 

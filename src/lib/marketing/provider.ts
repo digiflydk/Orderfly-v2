@@ -1,5 +1,5 @@
 import 'server-only';
-import { consentPayload, emailChannel, canRenewConsent, type ConsentEvent, type ProviderContact } from './consent';
+import { consentPayload, membershipPayload, emailChannel, canRenewConsent, type ConsentEvent, type ProviderContact } from './consent';
 import type { MarketingConfig } from './config';
 export class MarketingError extends Error {
     constructor(public code: string, public retryable = true, public uncertain = false) { super(code); }
@@ -81,7 +81,11 @@ export class Omnisend {
         }
         // A timed-out previous POST may already have subscribed this contact.
         // The provider lookup is the idempotent confirmation of that consent.
-        if (channel?.status === 'subscribed') return 'already_subscribed';
+        // A Club sign-up still marks the existing subscriber as a member.
+        if (channel?.status === 'subscribed') {
+            if (event.source === 'loyalty') await this.api('contacts', membershipPayload(event));
+            return 'already_subscribed';
+        }
         // A retry cannot advance the event time. Only a newly submitted, current
         // explicit consent can renew a dated opt-out under single opt-in policy.
         if (channel?.status === 'unsubscribed' && !canRenewConsent(event, channel))

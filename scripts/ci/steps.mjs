@@ -121,7 +121,7 @@ export const STEPS = [
  {
   "name": "Omnisend contact import and consent regression",
   "source": "ui-tests",
-  "run": "node --test tests/unit/omnisend-contact-import.cjs tests/unit/omnisend-193.cjs tests/unit/customer-manual-sync.cjs tests/unit/orderfly-booking-sync.cjs",
+  "run": "node --test tests/unit/omnisend-contact-import.cjs tests/unit/omnisend-193.cjs tests/unit/esmeralda-club-omnisend-backfill-migration.cjs tests/unit/customer-manual-sync.cjs tests/unit/orderfly-booking-sync.cjs",
   "needs": [],
   "domains": ["marketing", "customers"]
  },
