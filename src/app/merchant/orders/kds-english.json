@@ -266,5 +266,9 @@
   "Udsolgt-listen kunne ikke hentes.": "The sold-out list could not be loaded.",
   "Listen er lige blevet ændret. Den er opdateret, prøv igen.": "The list was just changed. It has been updated, try again.",
   "Varen sælges ikke online på denne lokation.": "The item is not sold online at this location.",
-  "Udsolgt-listen er ikke tilgængelig lige nu. Prøv igen.": "The sold-out list is not available right now. Try again."
+  "Udsolgt-listen er ikke tilgængelig lige nu. Prøv igen.": "The sold-out list is not available right now. Try again.",
+  "Log ind igen for at fortsætte.": "Log in again to continue.",
+  "Du har ikke adgang til denne ordre.": "You do not have access to this order.",
+  "Du har ikke adgang til denne handling.": "You do not have access to this action.",
+  "Ugyldig ordrehandling.": "Invalid order action."
 }

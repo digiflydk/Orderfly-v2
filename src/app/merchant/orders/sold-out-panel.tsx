@@ -38,7 +38,7 @@ export function useSoldOut(endpoint: string, brandId: string | undefined, locati
       latest.current++;
       setState(current => current && { ...current, items: result.items, revision: result.revision });
       setMessage(`${product.name} ${soldOut ? t('er markeret som udsolgt.') : t('er tilgængelig igen.')}`);
-    } catch (cause) { setMessage(cause instanceof Error && cause.message ? cause.message : t('Ændringen er ikke bekræftet. Prøv igen.')); }
+    } catch (cause) { setMessage(cause instanceof Error && cause.message ? cause.message : 'Ændringen er ikke bekræftet. Prøv igen.'); }
     finally { setBusy(null); }
   }
   return { state, error, message, busy, load, toggle, count: state ? Object.keys(state.items).length : 0 };
@@ -60,7 +60,7 @@ export function SoldOutPanel({ soldOut }: { soldOut: ReturnType<typeof useSoldOu
     <p className="font-semibold">{count ? `${count} ${count === 1 ? t('vare er udsolgt') : t('varer er udsolgt')}` : t('Ingen varer er udsolgt')}</p>
     <label className="flex min-h-12 items-center gap-2 rounded-xl border px-3"><Search aria-hidden="true" className="h-5 w-5 text-slate-500" />
       <input type="search" aria-label={t('Søg vare')} placeholder={t('Søg vare')} value={search} onChange={event => setSearch(event.target.value)} className="min-h-11 flex-1 bg-transparent text-base outline-none" /></label>
-    {message && <p role="status" className="rounded-xl bg-slate-900 p-3 text-sm text-white">{message}</p>}
+    {message && <p role="status" className="rounded-xl bg-slate-900 p-3 text-sm text-white">{t(message)}</p>}
     {!groups.size && <p className="text-sm text-slate-500">{state.products.length ? t('Ingen varer matcher søgningen.') : t('Lokationen har ingen varer til salg online.')}</p>}
     {[...groups].map(([category, products]) => <section key={category} aria-label={category}>
       <h3 className="mb-2 text-base font-bold">{category}</h3>

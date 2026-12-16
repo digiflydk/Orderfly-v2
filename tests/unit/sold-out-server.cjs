@@ -6,11 +6,11 @@ class AuthorityError extends Error { constructor(code, status=403) { super(code)
 const hours = Object.fromEntries(['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(day=>[day,{isOpen:true,open:'11:00',close:'21:00'}]));
 const command = (extra={}) => ({brandId:'b',locationId:'l',productId:'p',soldOut:true,expectedRevision:0,requestId:randomUUID(),...extra});
 function fixture(options={}) {
- const rows=new Map([['locations/l',{brandId:'b',openingHours:hours,...options.location}],['products/p',{brandId:'b',isActive:true,productName:'Pizza',...options.product}],['products/foreign',{brandId:'other',isActive:true,productName:'Burger'}],...(options.rows??[])]), writes=[],calls=[];
+ const rows=new Map([['locations/l',{brandId:'b',openingHours:hours,...options.location}],['products/p',{brandId:'b',isActive:true,productName:'Pizza',...options.product}],['products/foreign',{brandId:'other',isActive:true,productName:'Burger'}],...(options.rows??[])]), writes=[],calls=[],reads=[];
  let serial=Promise.resolve();
  const snapshot=path=>({data:()=>structuredClone(rows.get(path))});
  const db={collection:n=>({doc:id=>({path:`${n}/${id}`,get:async()=>{if(options.readError)throw Error('private database failure');return snapshot(`${n}/${id}`);}})}),runTransaction:run=>{
-  const task=serial.then(async()=>{const staged=[],tx={get:async ref=>{assert.equal(staged.length,0,'reads precede writes');return snapshot(ref.path);},set:(ref,value)=>staged.push(['set',ref.path,value]),create:(ref,value)=>{assert.equal(rows.has(ref.path),false);staged.push(['create',ref.path,value]);}};
+  const task=serial.then(async()=>{const staged=[],tx={get:async ref=>{assert.equal(staged.length,0,'reads precede writes');reads.push(ref.path);return snapshot(ref.path);},set:(ref,value)=>staged.push(['set',ref.path,value]),create:(ref,value)=>{assert.equal(rows.has(ref.path),false);staged.push(['create',ref.path,value]);}};
    const result=await run(tx);for(const [,path,value]of staged)rows.set(path,value);writes.push(...staged);return result;
   });serial=task.catch(()=>{});return task;
  }};
@@ -18,7 +18,7 @@ function fixture(options={}) {
  './kds-scope':{resolveKdsScope:async()=>({identity:{subject:'employee'},locations:[{brandId:'b',locationId:'l'}]})},
  '@/lib/access/scoped-data':{authorizeTransaction:async(tx,identity,scope,permission,kind)=>{calls.push({source:'kds',scope,permission,kind});}},
  '@/lib/terminal-auth/access':{getOrderTerminalActor:async source=>({actorId:source,kind:source}),authorizeOrderTerminalTransaction:async(tx,actor,scope)=>{calls.push({source:actor.kind,scope});if(actor.kind==='terminal'&&scope.locationId!==(options.terminalLocation??'l'))throw new AuthorityError('forbidden');}}};
- return {...loadTs('src/lib/server/sold-out.ts',mocks),rows,writes,calls};
+ return {...loadTs('src/lib/server/sold-out.ts',mocks),rows,writes,calls,reads};
 }
 test('marking saves until next opening with revision, audit and idempotent retry for every source',async()=>{
  for(const source of ['terminal','kds','merchant']){
@@ -38,6 +38,7 @@ test('unmarking clears the product and prunes expired entries',async()=>{
  const f=fixture({rows:[['locationSoldOut/l',{brandId:'b',locationId:'l',revision:4,items:{old:expired,p:kept,q:kept}}]]});
  const result=await f.saveSoldOut(command({soldOut:false,expectedRevision:4}),'terminal');
  assert.deepEqual(result,{success:true,items:{q:kept},revision:5});assert.deepEqual(f.rows.get('locationSoldOut/l').items,{q:kept});
+ assert.ok(!f.reads.includes('products/p'),'unmarking does not read the product');
  assert.equal(f.writes.find(w=>w[1].startsWith('auditLogs/'))[2].action,'product_back_in_stock');
 });
 test('wrong location, foreign products, unsellable products, stale revisions and bad input are rejected without writes',async()=>{

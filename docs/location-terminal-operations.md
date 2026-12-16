@@ -47,12 +47,13 @@ code, `src/lib/orders/sold-out-route.ts`, each with a fixed source for `location
 
 - `GET ?brandId&locationId` (exactly these two parameters) authorizes the scope in a read-only transaction, then
   returns `{success, products: [{id, name, categoryName}], items, revision}`: the location's products a customer can
-  order online (active, of the brand, sold at the location, not restaurant-only; combo components included, listed
-  last as "Øvrige varer" when outside the shown categories) in menu order, from the 60-second menu cache, plus the
+  order online (active, of the brand, sold at the location, not restaurant-only; products outside the shown
+  categories, such as combo components and linked options (`offMenuProducts`), listed last as "Øvrige varer") in menu order, from the 60-second menu cache, plus the
   fresh unexpired markings `items: {productId: {until, markedAt, markedBy}}` and the document revision.
 - `POST` takes same-origin JSON (at most 4 KiB) `{brandId, locationId, productId, soldOut, expectedRevision,
   requestId}` and calls `saveSoldOut` (`src/lib/server/sold-out.ts`): authority, revision and the product are
-  checked in the transaction, `until` is the location's next opening, and the audit entry is `product_sold_out` or
+  checked in the transaction (the product is read only when marking), `until` is the location's next opening
+  (`soldOutUntil`; before 05:00 with no period running it counts as after the previous evening's closing), and the audit entry is `product_sold_out` or
   `product_back_in_stock`. Reply `{success, items, revision}`. A retry with the same `requestId` and payload replays.
 - Errors: 400 `sold_out_invalid`, 401 `unauthorized`, 403 `forbidden`, 404 `sold_out_product` (not sold online at
   the location), 409 `sold_out_conflict` (stale revision or reused request id: the page reloads the list and asks

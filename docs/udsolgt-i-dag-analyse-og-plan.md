@@ -42,7 +42,9 @@ forsvinder af sig selv, når restauranten åbner næste gang, og personalet kan 
    midnat). Markeres en vare i en åbningsperiode, udløber den ved næste åbning efter perioden (en periode over
    midnat hører til den dag, den startede). Markeres den før dagens åbning, gælder den hele dagen og udløber
    ved næste dags åbning. Markeres den efter dagens lukketid eller på en lukkedag, udløber den ved næste
-   åbning. Har lokationen ingen åbningstider, gælder markeringen til næste midnat.
+   åbning. Mellem midnat og kl. 05 (dansk tid), uden en åbningsperiode i gang, tæller markeringen som efter
+   gårsdagens lukketid og udløber ved næste åbning (fx åbent 11–21: 22.30 tirsdag og 00.30 onsdag udløber begge
+   onsdag kl. 11, mens 09.00 onsdag gælder hele onsdagen). Har lokationen ingen åbningstider, gælder markeringen til næste midnat.
 3. **Terminal**: ny side "Udsolgt i dag" i terminalens menu med lokationens bestilbare produkter grupperet
    efter kategori, søgning og én knap pr. vare (Udsolgt / Tilgængelig igen). Den virker i `/terminal`, `/kds`
    og merchant, med samme adgangskontrol som indstillingerne: terminalens egen lokation eller rettigheden

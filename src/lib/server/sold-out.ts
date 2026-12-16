@@ -45,7 +45,8 @@ export async function saveSoldOut(input: unknown, source: LocationEditSource) {
     const location = (await tx.get(db.collection('locations').doc(command.locationId))).data();
     if (!location || location.brandId !== command.brandId) throw new AuthorityError('forbidden');
     await authorize(tx);
-    const [previous, current, product] = await Promise.all([tx.get(audit), tx.get(ref), tx.get(db.collection('products').doc(command.productId))])
+    // All reads precede the writes; the product is read only when marking.
+    const [previous, current, product] = await Promise.all([tx.get(audit), tx.get(ref), ...(command.soldOut ? [tx.get(db.collection('products').doc(command.productId))] : [])])
       .then(rows => rows.map(row => row.data()));
     if (current && current.brandId !== command.brandId) throw new AuthorityError('forbidden');
     const now = Date.now(), revision: number = current?.revision ?? 0;
