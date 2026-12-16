@@ -24,14 +24,18 @@ A customer with no purchase is never mailed.
 | 2 | 6 | 15 % / 15 % |
 | 3 | 9 | 25 % / 25 % |
 
-A stage is due only in its first week (for example day 21–27), so a missed run is caught up, while customers who were inactive long before the launch are not mailed. The rewards and discount codes are in the Omnisend mails; codes are redeemed in the Dully basket.
+A stage is due only in its first week (for example day 21–27), so a missed run is caught up, while customers who were inactive long before the launch are not mailed. Each mail carries the customer's own single-use Mealo discount code (see *Discount codes*), redeemed in the Dully basket.
 
 The worker (`src/lib/marketing/winback-worker.ts`) runs in the authenticated heartbeat `/api/internal/feedback/send`:
 
 1. **Daily scan.** Once per Copenhagen day per brand (`marketingWinbackRuns/{brandId}_{day}`, retaken after a 10-minute lease) it reads the brand's `marketingContacts`, keeps contacts that are `synced`, not unsubscribed and still the customer's primary address, and queues one job per customer, stage and purchase cycle in `marketingWinbackOutbox` (deterministic ID, so a rerun queues nothing new).
-2. **Dispatch.** Every heartbeat sends pending jobs as the custom Omnisend event `win-back` with `properties: { stage, weeks, member }` and a UUID `eventID` derived from the job. The dispatcher claims a job (`pending` → `dispatching`) in one transaction that rechecks the subscription, that the job is still inside the stage's 7-day window and that no purchase happened since it was queued (otherwise `suppressed`), so a parallel dispatcher or a late opt-out can never send it. If Omnisend cannot be reached, no job changes and they are retried every minute until the window ends. Any error after the send started marks the job `uncertain` and it is never resent, because Omnisend does not deduplicate automation events.
+2. **Dispatch.** Every heartbeat sends pending jobs as the custom Omnisend event `win-back` with `properties: { stage, weeks, member, code }` and a UUID `eventID` derived from the job. The dispatcher claims a job (`pending` → `dispatching`) in one transaction that rechecks the subscription, that the job is still inside the stage's 7-day window and that no purchase happened since it was queued (otherwise `suppressed`), so a parallel dispatcher or a late opt-out can never send it. The same transaction assigns the customer a free code of the stage; without one the job stays pending (counted as `noCode`) until codes are imported or the window ends. If Omnisend cannot be reached, no job changes and they are retried every minute until the window ends. Any error after the send started marks the job `uncertain` and it is never resent, because Omnisend does not deduplicate automation events.
 
 In Omnisend, the automations trigger on `win-back` and filter on `stage` and `member`. They are created and enabled in Omnisend after the owner has approved the test mails.
+
+## Discount codes
+
+Mealo has three win-back campaigns with single-use codes (tiramisu, 15 %, 25 %; one code per order, no expiry). Orderfly cannot create Mealo codes, and the public repository must not hold them, so a superadmin imports Mealo's code list on `/superadmin/marketing` ("Win-back-rabatkoder", CSV `code,tier`, tiers `tiramisu`, `15pct`, `25pct`). `POST /api/superadmin/marketing/winback-codes` (verified superadmin, same origin, at most 200 kB, the whole file is rejected on any invalid line) stores each code once in `marketingWinbackCodes/{brandId}_{code}` (`free` → `assigned` with `jobId`, `customerId`); a code that already exists keeps its state, so re-importing a list is safe. `GET` returns the free codes per stage. A code is assigned only when its job is claimed for sending and is never reused. Redemption shows on the imported Dully orders (`discountAmount`, `campaignName`).
 
 ## Double stamps
 
@@ -39,6 +43,6 @@ When win-back is enabled, a purchase stamp (counter, `grantStamp`, or paid Order
 
 ## Verification
 
-`tests/unit/marketing-winback.cjs` covers the stage windows, the last-purchase sources, the daily scan (subscribed, unsubscribed, pending, foreign brand, never bought, too old), idempotent reruns, suppression after a new purchase, a provider outage and expiry after the window, a dispatcher that lost the race and no resend after an uncertain send. `loyalty-stamp-card-counter.cjs` and `settlement-preparation.cjs` cover double stamps at 21–41 days, the Dully purchase as previous purchase and the disabled switch.
+`tests/unit/marketing-winback.cjs` covers the stage windows, the last-purchase sources, the daily scan (subscribed, unsubscribed, pending, foreign brand, never bought, too old), idempotent reruns, suppression after a new purchase, a provider outage and expiry after the window, a dispatcher that lost the race, no resend after an uncertain send, one unique code per mail, waiting without free codes, safe re-import and the import route's authorization and file validation. `loyalty-stamp-card-counter.cjs` and `settlement-preparation.cjs` cover double stamps at 21–41 days, the Dully purchase as previous purchase and the disabled switch.
 
 Live: after deployment, the heartbeat response shows `winback` counts, and Omnisend shows the `win-back` events on contacts (event metadata and a segment on the event) before any automation is enabled.

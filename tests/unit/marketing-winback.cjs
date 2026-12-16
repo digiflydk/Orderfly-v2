@@ -10,6 +10,7 @@ const rules=loadTs('src/lib/marketing/winback-rules.ts',mocks);
 const {contactKey}=loadTs('src/lib/marketing/store.ts',mocks);
 const {MarketingError}=loadTs('src/lib/marketing/provider.ts',mocks);
 const {runWinbackWorker}=loadTs('src/lib/marketing/winback-worker.ts',mocks);
+const codes=loadTs('src/lib/marketing/winback-codes.ts',mocks);
 
 const DAY=86_400_000,NOW=Date.parse('2026-12-17T10:00:00Z');
 const ago=days=>NOW-days*DAY;
@@ -51,6 +52,8 @@ function fixture(){
  add('unsubscribed','unsub@example.test',{providerStatus:'unsubscribed'});
  add('pending','pending@example.test',{state:'pending'});
  add('foreign','foreign@example.test',{brandId:'other'});
+ for(const [code,stage] of [['TIR1',1],['TIR2',1],['P151',2],['P251',3]])db.rows.set('marketingWinbackCodes/b_'+code,{brandId:'b',code,stage,state:'free'});
+ db.rows.set('marketingWinbackCodes/other_TIR9',{brandId:'other',code:'TIR9',stage:1,state:'free'});
  return db;
 }
 const outbox=db=>[...db.rows].filter(([k])=>k.startsWith('marketingWinbackOutbox/')).map(([,v])=>v);
@@ -62,8 +65,9 @@ test('a daily run queues and sends one win-back event per due, subscribed custom
  assert.equal(result.b.queued,2);assert.equal(result.b.accepted,2);
  const byEmail=Object.fromEntries(sent.map(e=>[e.contact.email,e]));
  assert.deepEqual(Object.keys(byEmail).sort(),['due@example.test','member@example.test']);
- assert.deepEqual(byEmail['due@example.test'].properties,{stage:1,weeks:3,member:false});
- assert.deepEqual(byEmail['member@example.test'].properties,{stage:2,weeks:6,member:true});
+ assert.deepEqual(byEmail['due@example.test'].properties,{stage:1,weeks:3,member:false,code:'TIR1'});
+ assert.deepEqual(byEmail['member@example.test'].properties,{stage:2,weeks:6,member:true,code:'P151'});
+ assert.equal(db.rows.get('marketingWinbackCodes/b_TIR1').state,'assigned');assert.equal(db.rows.get('marketingWinbackCodes/b_TIR2').state,'free');
  assert.equal(byEmail['due@example.test'].eventName,'win-back');
  assert.match(byEmail['due@example.test'].eventID,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
  assert.ok(outbox(db).every(job=>job.state==='accepted'));
@@ -107,4 +111,38 @@ test('without Omnisend configuration nothing is scanned or sent',async()=>{
  try{const db=fixture();const result=await runWinbackWorker(db,NOW,provider([]),Date.now()+60_000);
   assert.deepEqual(result,{b:{skipped:'omnisend_not_configured'}});assert.equal(outbox(db).length,0);}
  finally{process.env.ORDERFLY_OMNISEND_BRANDS=saved;}
+});
+
+test('Mealo code lists import once and a job without a free code waits for one',async()=>{
+ const csv='code,tier,mealo_campaign\nTIRA1,tiramisu,x\nP15A1,15pct,x\r\nP25A1,25pct,x\n';
+ assert.deepEqual(codes.parseCodes(csv),[{code:'TIRA1',stage:1},{code:'P15A1',stage:2},{code:'P25A1',stage:3}]);
+ for(const bad of ['','code,tier\n','TIRA1,unknown','tir a,tiramisu','TIRA1,tiramisu\nTIRA1,tiramisu'])assert.throws(()=>codes.parseCodes(bad),/invalid_code_file/);
+ const db=fixture();
+ for(const [k,v] of [...db.rows])if(k.startsWith('marketingWinbackCodes/'))db.rows.delete(k);
+ const sent=[];let result=await runWinbackWorker(db,NOW,provider(sent),Date.now()+60_000);
+ assert.equal(sent.length,0);assert.equal(result.b.noCode,2);assert.ok(outbox(db).every(job=>job.state==='pending'&&!job.code));
+ assert.equal(await codes.importCodes(db,'b',codes.parseCodes(csv)),3);
+ db.rows.set('marketingWinbackCodes/b_TIRA1',{...db.rows.get('marketingWinbackCodes/b_TIRA1'),state:'assigned'});
+ assert.equal(await codes.importCodes(db,'b',codes.parseCodes(csv)),0);
+ assert.equal(db.rows.get('marketingWinbackCodes/b_TIRA1').state,'assigned');
+ assert.deepEqual(await codes.codeStock(db,'b'),{1:0,2:1,3:1});
+ result=await runWinbackWorker(db,NOW+60_000,provider(sent),Date.now()+60_000);
+ assert.deepEqual(sent.map(e=>e.properties.code),['P15A1']);assert.equal(result.b.noCode,1);
+});
+
+test('only a verified superadmin from the same origin can import codes; a bad file imports nothing',async()=>{
+ const db=memoryDb();let admin=false;
+ const route=loadTs('src/app/api/superadmin/marketing/winback-codes/route.ts',{...mocks,'@/lib/firebase-admin':{getAdminDb:()=>db},
+  '@/lib/marketing/auth':{marketingAdminAuthorized:async()=>admin},'@/lib/url':{getOrigin:async()=>'https://example.test'}});
+ const post=(body,origin='https://example.test')=>route.POST(new Request('https://example.test/api/superadmin/marketing/winback-codes',{method:'POST',headers:{origin},body:JSON.stringify(body)}));
+ const csv='code,tier\nTIRA1,tiramisu\n';
+ assert.equal((await post({brandId:'b',csv})).status,403);
+ assert.equal((await route.GET(new Request('https://example.test/x?brandId=b'))).status,403);
+ admin=true;
+ assert.equal((await post({brandId:'b',csv},'https://evil.test')).status,403);
+ assert.equal((await post({brandId:'b',csv:csv+'BAD CODE,tiramisu\n'})).status,400);
+ assert.equal([...db.rows.keys()].length,0);
+ const response=await post({brandId:'b',csv});
+ assert.deepEqual(await response.json(),{added:1,free:{1:1,2:0,3:0}});
+ assert.deepEqual(await (await route.GET(new Request('https://example.test/x?brandId=b'))).json(),{enabled:true,free:{1:1,2:0,3:0}});
 });

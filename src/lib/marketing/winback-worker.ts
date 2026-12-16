@@ -6,6 +6,7 @@ import { marketingConfig } from './config';
 import { normalizedEmail } from './order-event';
 import { MarketingError, Omnisend } from './provider';
 import { contactKey } from './store';
+import { freeCode } from './winback-codes';
 import { WINBACK_WINDOW, lastPurchaseAt, winbackBrands, winbackStage } from './winback-rules';
 
 // Daily win-back scan (docs/marketing-winback.md). Orderfly decides who is due;
@@ -14,7 +15,7 @@ const RUNS = 'marketingWinbackRuns', OUTBOX = 'marketingWinbackOutbox';
 const RUN_LEASE = 10 * 60_000;
 type Row = Record<string, any>;
 type Job = { brandId: string; customerId: string; stage: number; weeks: number; member: boolean; lastPurchaseAt: number;
-  state: 'pending' | 'dispatching' | 'accepted' | 'uncertain' | 'suppressed'; createdAt: number; updatedAt: number; lastError?: string | null };
+  state: 'pending' | 'dispatching' | 'accepted' | 'uncertain' | 'suppressed'; createdAt: number; updatedAt: number; lastError?: string | null; code?: string };
 
 const hash = (...parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 // Omnisend requires a UUID event ID; derive a stable one from the job.
@@ -80,7 +81,7 @@ async function scan(db: Firestore, brandId: string, now: number) {
 }
 
 async function dispatch(db: Firestore, brandId: string, now: number, makeProvider: typeof defaultProvider, deadline: number) {
-  const counts = { accepted: 0, suppressed: 0, failed: 0, uncertain: 0 };
+  const counts = { accepted: 0, suppressed: 0, failed: 0, uncertain: 0, noCode: 0 };
   const config = marketingConfig(brandId);
   if (!config) return counts;
   const jobs = (await db.collection(OUTBOX).where('state', '==', 'pending').limit(50).get()).docs.filter(doc => doc.data().brandId === brandId);
@@ -90,10 +91,11 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
   try { await provider.verifyBrand(); } catch { counts.failed = jobs.length; return counts; }
   for (const snap of jobs) {
     if (Date.now() + 10_000 >= deadline) break;
-    let claim: { email: string; member: boolean } | 'suppressed' | null;
+    let claim: { email: string; member: boolean; code: string } | 'suppressed' | 'no_code' | null;
     try {
       // Eligibility is rechecked atomically with the claim: still subscribed, still in
-      // the stage window and no purchase since the job was queued.
+      // the stage window and no purchase since the job was queued. The claim also takes
+      // the customer's own single-use discount code; without a free code the job waits.
       claim = await db.runTransaction(async tx => {
         const job = (await tx.get(snap.ref)).data() as Job | undefined;
         if (job?.state !== 'pending') return null;
@@ -105,18 +107,23 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
         const member = members.length === 1 ? members[0] : null;
         const due = !!email && now - job.createdAt < WINBACK_WINDOW && mailable(brandId, key, contact, customer)
           && contact?.customerId === job.customerId && lastPurchaseAt({ customer, member }) === job.lastPurchaseAt;
-        tx.update(snap.ref, due ? { state: 'dispatching', updatedAt: Date.now() } : { state: 'suppressed', lastError: 'not_due', updatedAt: Date.now() });
-        return due ? { email, member: !!member } : 'suppressed';
+        if (!due) { tx.update(snap.ref, { state: 'suppressed', lastError: 'not_due', updatedAt: Date.now() }); return 'suppressed'; }
+        const code = await freeCode(tx, db, brandId, job.stage);
+        if (!code) return 'no_code';
+        tx.update(code.ref, { state: 'assigned', jobId: snap.id, customerId: job.customerId, assignedAt: Date.now() });
+        tx.update(snap.ref, { state: 'dispatching', code: code.code, updatedAt: Date.now() });
+        return { email, member: !!member, code: code.code };
       });
     } catch {
       counts.failed++; continue;
     }
     if (claim === 'suppressed') counts.suppressed++;
-    if (!claim || claim === 'suppressed') continue;
+    if (claim === 'no_code') counts.noCode++;
+    if (!claim || typeof claim === 'string') continue;
     const job = snap.data() as Job;
     try {
       await provider.sendEvent({ eventName: 'win-back', origin: 'api', eventID: uuid(snap.id), eventTime: new Date().toISOString(),
-        contact: { email: claim.email }, properties: { stage: job.stage, weeks: job.weeks, member: claim.member } });
+        contact: { email: claim.email }, properties: { stage: job.stage, weeks: job.weeks, member: claim.member, code: claim.code } });
       await snap.ref.update({ state: 'accepted', lastError: null, updatedAt: Date.now() }); counts.accepted++;
     } catch (error) {
       // Only this claim owns the dispatching job. Omnisend does not deduplicate
