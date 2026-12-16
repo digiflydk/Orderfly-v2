@@ -5,6 +5,7 @@
 - **[qa-order-flow-71.md](qa-order-flow-71.md)** — Focused local evidence and remaining release QA
 - **[order-flow-polish-2026-10-18.md](order-flow-polish-2026-10-18.md)** — Rettelser i kurv, kasse, restaurantvalg og admin-ordrer efter live-test med Stripe
 - **[esmeralda-invoice-attribution.md](esmeralda-invoice-attribution.md)** — Paid invoice snapshot, coordinated email contract, Esmeralda storefront scope and campaign/funnel tracking
+- **[marketing-winback.md](marketing-winback.md)** — Win-back mails after 3, 6 and 9 weeks without a purchase, and double Club stamps on return
 - **[omnisend-paid-orders-119.md](omnisend-paid-orders-119.md)** — Consent-gated native paid-order events, release checks and operations
 
 - **[brand-subdomains.md](brand-subdomains.md)** — Brand subdomains `{slug}.orderfly.dk`: slug rules, routing, one-time DNS/SSL setup and rollback

@@ -76,7 +76,7 @@ function heartbeat(qrWorker,counters){return loadTs('src/app/api/internal/feedba
   '@/lib/feedback/mail-worker':{runFeedbackMailWorker:async()=>{counters.feedback++;return {sent:1};}},
   '@/lib/notifications/order-worker':{runOrderNotificationWorker:async()=>{counters.orders++;return {sent:2};}},
   '@/lib/games/worker':{runGameOutbox:async()=>{counters.games++;return {};}},
-  '@/lib/marketing/worker':{runMarketingWorker:async()=>{counters.contacts++;return {};}},
+  '@/lib/marketing/winback-worker':{runWinbackWorker:async()=>({})},'@/lib/marketing/worker':{runMarketingWorker:async()=>{counters.contacts++;return {};}},
   '@/lib/loyalty/stamp-card/worker':{runLoyaltyWorker:async()=>{counters.loyalty++;return {};}},
   '@/lib/firebase-admin':{getAdminDb:()=>({})},'@/lib/qr/worker':{runQrRetentionWorker:qrWorker},
 });}

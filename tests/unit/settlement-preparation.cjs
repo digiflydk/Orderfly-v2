@@ -178,6 +178,20 @@ test('Club stamps commit with verified payment for Stripe and pay-at-pickup and 
   }
 });
 
+test('win-back: a paid order 21–41 days after the previous purchase gives double Club stamps', async () => {
+  process.env.ORDERFLY_WINBACK_BRANDS='b';
+  try {
+    for (const [days, stamps] of [[25, 2], [5, 1], [50, 1]]) {
+      const f=await fixture('stripe');enableClub(f);
+      f.records.get('loyaltyMembers/member').lastPurchaseAt=Date.now()-days*86_400_000;
+      assert.equal(await f.settle(),true);
+      const e=stampEvents(f)[0];assert.equal(e.quantity,stamps,String(days));assert.equal(e.winback===true,stamps===2);
+      assert.equal(f.records.get('loyaltyCards/'+f.records.get('loyaltyMembers/member').currentCardId).stamps,stamps);
+      assert.ok(f.records.get('loyaltyMembers/member').lastPurchaseAt>=Date.now()-60_000);
+    }
+  } finally { delete process.env.ORDERFLY_WINBACK_BRANDS; }
+});
+
 test('Club payment retries recompute stamps and failure rolls back both payment and stamps', async () => {
   const f=await fixture('stripe',{retry:true});enableClub(f,{stampsRequired:1});
   await f.settle();assert.equal(stampEvents(f).length,1);

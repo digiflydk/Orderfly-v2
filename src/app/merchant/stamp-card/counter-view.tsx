@@ -320,7 +320,7 @@ function StampStep({ m, scope, fail, onBack, onDone }: StepProps) {
   const [channel, setChannel] = useState(channels.length === 1 ? channels[0] : '');
   const [orderNumber, setOrderNumber] = useState('');
   const [amount, setAmount] = useState(''), [discount, setDiscount] = useState(false);
-  const action = useAction<{ stamps: number; stampsRequired: number; rewardsEarned: number }>('/api/merchant/loyalty/stamp');
+  const action = useAction<{ stamps: number; stampsRequired: number; rewardsEarned: number; winback?: boolean }>('/api/merchant/loyalty/stamp');
   const amountOre = parseAmountOre(amount);
   const belowMinimum = amountOre !== null && amountOre < m.program.minimumAmountOre;
   const frozen = action.pending || action.uncertain;
@@ -330,8 +330,9 @@ function StampStep({ m, scope, fail, onBack, onDone }: StepProps) {
     if (!ready) return;
     const outcome = await action.run({ ...scope, memberId: m.member.id, orderNumber: orderNumber.trim(), channel, amountOre, discountUsed: discount, via: m.via }, fail, m.program.minimumAmountOre);
     if (!outcome) return;
-    if (outcome.rewardsEarned > 0) onDone('Kortet er fyldt – belønning optjent', `Nyt kort: ${outcome.stamps} af ${outcome.stampsRequired}`);
-    else onDone(`Stempel givet – ${outcome.stamps} af ${outcome.stampsRequired}`);
+    const welcomeBack = outcome.winback ? 'Velkommen tilbage – dobbelt stempel' : undefined;
+    if (outcome.rewardsEarned > 0) onDone('Kortet er fyldt – belønning optjent', [welcomeBack, `Nyt kort: ${outcome.stamps} af ${outcome.stampsRequired}`].filter(Boolean).join(' · '));
+    else onDone(`Stempel givet – ${outcome.stamps} af ${outcome.stampsRequired}`, welcomeBack);
   }
 
   return (
