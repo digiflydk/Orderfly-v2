@@ -7,12 +7,29 @@ export const MARK = 'club-omnisend-2026-12-16';
 // Only a worker from this release sends the membership; an older one would mark a re-queued job synced
 // without it, and the contact would then already count as done. So the migration waits for the release.
 export const RELEASE = '1.17.1';
-export const live = { version: async () => (await (await fetch('https://orderfly.dk/api/health')).json()).version };
+export const live = {
+  version: async () => { const res = await fetch('https://orderfly.dk/api/health', { signal: AbortSignal.timeout(10_000) });
+    return res.ok ? (await res.json()).version : null; },
+  wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
+};
 const atLeast = (v, min) => { const a = String(v).split('.').map(Number), b = min.split('.').map(Number);
   for (let i = 0; i < 3; i++) if ((a[i] || 0) !== b[i]) return (a[i] || 0) > b[i]; return true; };
+// The run starts right after the merge, before App Hosting serves the release: wait up to 20 minutes
+// (the workflow allows 30), then fail so the run is repeated rather than consumed by an older worker.
+async function awaitRelease() {
+  let version = null;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    version = await live.version().catch(() => null);
+    if (version && atLeast(version, RELEASE)) return;
+    await live.wait(30_000);
+  }
+  throw new Error(`Live Orderfly is ${version}; re-run once release ${RELEASE} serves.`);
+}
 
-// The marketing contact of an active member (same key as src/lib/marketing/store.ts contactKey).
+// The marketing contact of an active Club member (same key as src/lib/marketing/store.ts contactKey; same
+// membership rule as isClubMember in src/lib/marketing/worker.ts).
 const memberContactKey = member => member?.brandId === BRAND_ID && member.status === 'active' && typeof member.normalizedEmail === 'string'
+  && (member.membershipOrigin !== 'discount_invitation' || !!member.currentCardId)
   ? createHash('sha256').update(`${BRAND_ID}\n${member.normalizedEmail.trim().toLowerCase()}`).digest('hex') : null;
 // Not yet backfilled, and its latest consent is a subscription that is synced and idle: the worker reads the
 // membership when it runs the job again. A pending job needs nothing; an opt-out or a suppressed contact is left.
@@ -21,8 +38,7 @@ const eligible = (contact, event, job) => contact?.brandId === BRAND_ID && conta
 
 // Reads only. Items hold the member id and the hashed contact key, no e-mail addresses.
 export async function plan(db) {
-  const version = await live.version();
-  if (!atLeast(version, RELEASE)) throw new Error(`Live Orderfly is ${version}; re-run once release ${RELEASE} serves.`);
+  await awaitRelease();
   const members = (await db.collection('loyaltyMembers').where('brandId', '==', BRAND_ID).where('status', '==', 'active').get()).docs;
   const items = [];
   for (const doc of members) {

@@ -78,7 +78,7 @@ function consentProperties(event: ConsentEvent) {
 // For an existing subscriber, Club membership changes neither the subscription nor the
 // recorded origin of that consent; it only marks the contact as a Club member.
 export function membershipPayload(event: ConsentEvent) {
-    return { identifiers: [{ type: 'email', id: event.email }], customProperties: { orderfly_club_member: true } };
+    return { identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false }], customProperties: { orderfly_club_member: true } };
 }
 // Current explicit signup can renew consent only after a dated opt-out.
 // A legacy boolean or a retry retains its original event/time and cannot do so.
