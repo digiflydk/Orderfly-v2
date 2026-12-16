@@ -42,6 +42,11 @@ The migration `esmeralda-club-omnisend-backfill-2026-12-16` re-queues once the
 synced Club consent of each Esmeralda member whose latest consent it still is,
 so members who were already subscribers get the property. Its items hold only
 consent ids; it is idempotent through the `backfill` mark on the job.
+It refuses to plan until `https://orderfly.dk/api/health` reports at least
+release 1.17.1, because an older worker would mark a re-queued job synced
+without writing the property; if the automatic run after the merge fails for
+that reason, re-run the failed Firestore migration workflow once the release
+serves.
 Opt-outs remain protected by the event timestamp. The paid-order event release
 switch is separate and remains disabled.
 

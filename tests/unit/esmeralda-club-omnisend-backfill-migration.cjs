@@ -28,6 +28,7 @@ async function fixture(){
  add('superseded',{contact:{latestEventId:'newer'}});
  add('failed',{job:{state:'failed'}});
  add('other-brand',{brandId:'otherBrand'});
+ m.live.version=async()=>m.RELEASE;
  return {m,data,...fakeDb(data)};
 }
 
@@ -53,4 +54,12 @@ test('apply stops when the consent changed after the preview',async()=>{
   d=>d.get('marketingOutbox/member').lease='busy',
  ]){const {m,data,db,writes}=await fixture();const [item]=await m.plan(db);mutate(data);
   await assert.rejects(m.applyItem(db,item));assert.equal(writes.length,0);assert.equal(data.get('marketingOutbox/member').state,'synced')}
+});
+
+test('waits until the membership-aware release serves, so an older worker cannot consume the backfill',async()=>{
+ for(const [version,ok] of [['1.17.0',false],['1.9.9',false],['1.17.1',true],['1.18.0',true],['2.0.0',true]]){
+  const {m,db}=await fixture();m.live.version=async()=>version;
+  if(ok)assert.deepEqual(await m.plan(db),[{consentId:'member'}]);
+  else await assert.rejects(m.plan(db),/re-run once release/);
+ }
 });
