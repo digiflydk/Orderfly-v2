@@ -46,6 +46,7 @@ test('the menu hides products whose category is inactive, missing or elsewhere i
  const carried=await menu([{id:'pizza',brandId:'b',isActive:true,locationIds:['l']},{id:'sides',brandId:'b',isActive:false,locationIds:['l']}],
   [p('margherita','pizza'),{...p('dip','sides'),comboOnly:true},{...p('espresso','sides'),dineInOnly:true},p('cola','sides')]);
  assert.deepEqual(carried.productsByCategory.pizza.map(x=>x.id),['margherita','dip','espresso']);
+ assert.deepEqual(carried.offMenuProducts.map(x=>x.id),['cola'],'the QR menu card still gets a dish whose webshop category is hidden');
  const {searchMenu}=loadTs('src/lib/menu-display.ts');
  assert.deepEqual(searchMenu(carried.productsByCategory.pizza,'').map(x=>x.id),['margherita'],'the webshop never lists them on their own');
  const shown=model.menuCategoryIds([{id:'pizza',brandId:'b',isActive:true,locationIds:['l']}],scope);

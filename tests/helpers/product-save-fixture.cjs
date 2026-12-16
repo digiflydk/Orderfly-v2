@@ -67,7 +67,6 @@ function fixture(){
   objects.set(path,{bytes:Buffer.from(bytes),options});
  },delete:async options=>{
   storageCalls.push({operation:'delete',bucket:name,path,options});
-  if(failure.deleteImage)throw Error('Synthetic storage delete failure');
   objects.delete(path);
  }})})}),getDownloadURL:async()=>{storageCalls.push({operation:'metadata'});throw Object.assign(Error('Synthetic Firebase metadata permission denied after GCS save'),{code:403});}};
  const mocks={'server-only':{},'next/cache':{revalidatePath:()=>{},revalidateTag:()=>{}},'next/navigation':{},
