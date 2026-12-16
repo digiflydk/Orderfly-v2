@@ -19,7 +19,15 @@ async function fixture(standardDiscounts,runtimeAvailable=true,adopted=true,envi
   const controllerGraph=moduleGraph({react:require('next/dist/compiled/react'),'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>marketingDb},'./runtime':{managedDeliveryRuntimeEnvironment:async scope=>{assert.deepEqual(scope,{brandId:'b',locationId:'l'});return environment;},assertManagedCheckoutRuntime:async(tx,scope,expected)=>{assert.deepEqual(scope,{brandId:'b',locationId:'l'});if(expected!==environment)throw Error('delivery_environment_changed');},managedDeliveryRuntimeAvailable:async()=>runtimeAvailable,resolveManagedDeliveryRuntime:async()=>runtimeAvailable?runtime:null}});
   mocks['@/lib/delivery/quotes/customer-controller']=controllerGraph('src/lib/delivery/quotes/customer-controller.ts');
   mocks['@/lib/delivery/quotes/customer-store']=graph('src/lib/delivery/quotes/customer-store.ts');
-  mocks['@/lib/delivery/payments/stripe-authority']={resolveManagedStripeGateway:async()=>{const selected=livemode;gatewayHook?.();return {stripe:new mocks.stripe.default(),binding:{accountId:'acct_fixture',livemode:selected}};}};
+  // The real gateway guard: the configured Stripe key (live when `livemode`) must match the courier environment.
+  const stripeKey=()=>livemode?'sk_live_fixture':'sk_test_fixture';
+  const authority=moduleGraph({'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>marketingDb},'@/lib/server/payment-settings':{getActiveStripeSecretKey:async()=>stripeKey()},
+   '@/lib/payments/merchant-agreement':{readPinnedStripeAgreement:async()=>({credentials:{secretKey:stripeKey()}})},
+   stripe:{default:class extends mocks.stripe.default{accounts={retrieve:async()=>({id:'acct_fixture'})};}}})('src/lib/delivery/payments/stripe-authority.ts');
+  mocks['@/lib/delivery/payments/stripe-authority']={resolveManagedStripeGateway:async(...args)=>{
+   const key=stripeKey();records.set('platform_settings/payment_gateway',{test:{secretKey:key},live:{secretKey:key}});gatewayHook?.();
+   return authority.resolveManagedStripeGateway(...args);
+  }};
  }});
  const input={checkoutKey:'a'.repeat(64),cartItems:[{id:'p',name:'Pizza',quantity:1,unitPrice:100,totalPrice:100}],customerInfo:{name:'Test',email:'test@example.test',phone:'12345678',street:'Test 2',zipCode:'2300',city:'Copenhagen',subscribeToNewsletter:false,acceptTerms:false},brandId:'b',locationId:'l',paymentDetails:{subtotal:100,deliveryFee:0,discountTotal:0,tips:0,taxes:0,bagFee:4},appliedDiscountId:null,brandSlug:'brand',locationSlug:'location',deliveryTime:'asap'};
  return {...f,input,setGatewayHook:hook=>{gatewayHook=hook;},setEnvironment:(next,nextLive)=>{environment=next;livemode=nextLive;}};

@@ -154,10 +154,13 @@ test('#71 stale upsell products cannot hide a later scoped public offer',async()
   'server-only':{},'@/lib/access/orderfly-session':{},'@/lib/access/scoped-data':{},'@/lib/access/location-catalog':{},
   '@/lib/promotion-rules':{restaurantClock:()=>({day:'monday',time:'12:00'})},'next/cache':{},'next/navigation':{},'@/lib/upsell-serialization':{},
   '@/lib/firebase-admin':{admin:{firestore:{Timestamp:{now:()=>0,fromDate:d=>d},FieldPath:{documentId:()=>''}}},getAdminDb:()=>({collection:()=>({where(){return this},get:async()=>({docs})})})},
-  '../products/actions':{getProductsByIds:async(ids,brandId,locationId)=>{calls.push([ids,brandId,locationId]);return ids[0]==='valid-product'?[{id:'valid-product'}]:[];}},
+  '@/app/superadmin/standard-discounts/actions':{getActiveStandardDiscounts:async()=>[]},
+  // The location's public catalog no longer carries the stale offer's product.
+  '@/lib/server/menu-products':{publicMenuProducts:async(locationId,ids,brandId)=>{calls.push([locationId,ids,brandId]);return [{id:'cart',brandId:'b',price:10},{id:'valid-product',brandId:'b',price:20}];}},
  });
- const result=await getActiveUpsellForCart({brandId:'b',locationId:'l',deliveryType:'pickup',cartItems:[{id:'cart'}],cartTotal:1});
- assert.equal(result.upsell.id,'valid');assert.deepEqual(calls,[[['stale-product'],'b','l'],[['valid-product'],'b','l']]);
+ const result=await getActiveUpsellForCart({brandId:'b',locationId:'l',deliveryType:'pickup',cartItems:[{id:'cart',totalPrice:10}],cartTotal:10});
+ assert.equal(result.upsell.id,'valid');assert.deepEqual(result.products.map(p=>p.id),['valid-product']);
+ assert.deepEqual(calls,[['l',undefined,'b']],'one public catalog read serves every offer');
 });
 test('#71 scoped upsell products preserve brand-wide availability and exclude private inventory',async()=>{
  const products=[

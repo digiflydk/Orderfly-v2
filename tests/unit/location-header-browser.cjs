@@ -22,6 +22,9 @@ before(async()=>{
   '@/lib/delivery/quotes/adoption':file('adoption',`export const managedDeliveryRequired=async()=>!!globalThis.fixture.managed;`),
   '@/context/cart-context':file('cart',`import{useEffect,useState}from'react';export const useCart=()=>{const [location,setLocation]=useState(null);useEffect(()=>{setLocation(globalThis.fixture.location)},[]);return{location,deliveryType:'delivery',cartReady:!!location&&globalThis.fixture.deliveryReady}};`),
   '@/lib/data/brand-location':file('data',`export const getBrandAndLocation=async(brandSlug,locationSlug)=>{const f=globalThis.fixture;if(brandSlug!==f.brand.slug||locationSlug!==f.initialLocation.slug)throw Error('Incorrect route lookup');return{brand:f.brand,location:f.initialLocation,brandMatchesLocation:f.initialLocation.brandId===f.brand.id}};`),
+  // A server action is a reference in the browser bundle; the server module never ships there.
+  '@/app/club-session-actions':file('club-session','export const getClubSessionProfileAction=async()=>({signedIn:false});export const getClubSessionStatusAction=async()=>({signedIn:false});'),
+  'server-only$':file('server-only','export {};'),
   '@/components/layout/footer':file('footer',`export const Footer=()=>null;`),
   '@/components/layout/header':file('header',`import React from'react';export const Header=()=> <header>Global</header>;`),
   '@/components/cookie-consent':file('cookies',`export const CookieConsent=()=>null;`),
