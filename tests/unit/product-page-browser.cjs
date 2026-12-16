@@ -84,6 +84,14 @@ test('duplication gets locations with initial page data without an extra server 
  const dialog=page.getByRole('dialog');await dialog.waitFor();
  // Copies stay in the source brand, so the dialog offers that brand's locations straight away.
  assert.equal(await dialog.getByRole('combobox').count(),0);
- await dialog.getByLabel('QA Amager',{exact:true}).waitFor();
- await dialog.getByRole('button',{name:'Annuller',exact:true}).click();
+ await dialog.getByLabel('QA Amager',{exact:true}).check();
+ await dialog.getByRole('button',{name:'Annuller',exact:true}).click();await dialog.waitFor({state:'detached'});
+ // A row copy keeps the bulk selection, and the dialog opens without the previous copy's locations.
+ const fries=page.locator('tbody tr').filter({has:page.getByText('QA Fries',{exact:true})});
+ await fries.getByRole('checkbox',{name:'Vælg QA Fries',exact:true}).check();
+ await row.getByRole('button',{name:'Åbn menu',exact:true}).click();await page.getByRole('menuitem',{name:'Kopiér',exact:true}).click();
+ await dialog.waitFor();assert.equal(await dialog.getByLabel('QA Amager',{exact:true}).isChecked(),false);
+ await dialog.getByRole('button',{name:'Annuller',exact:true}).click();await dialog.waitFor({state:'detached'});
+ assert.equal(await fries.getByRole('checkbox',{name:'Vælg QA Fries',exact:true}).isChecked(),true);
+ await page.getByRole('button',{name:'Kopiér (1)'}).waitFor();
 });

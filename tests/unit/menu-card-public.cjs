@@ -234,3 +234,12 @@ test('subdomain middleware rewrites /menukort/{location} to the brand route',()=
  assert.equal(brandSubdomainRewrite('/esmeralda/menukort/amager','esmeralda'),null);
  assert.equal(storefrontPath('esmeralda',true,'menukort','amager'),'/menukort/amager');
 });
+
+test('public allergens include deactivated ones, so dishes that have them keep showing them', async () => {
+ const rows=[{id:'m',data:()=>({allergenName:'Mælk',isActive:true})},{id:'x',data:()=>({allergenName:'Gammel',isActive:false,translations:{en:{allergenName:'Old'}}})}];
+ let filtered=false;
+ const db={collection:()=>({where:()=>{filtered=true;return{get:async()=>({docs:[]})};},get:async()=>({docs:rows})})};
+ const {getPublicAllergens}=loadTs('src/lib/server/public-allergens.ts',{'server-only':{},'next/cache':{unstable_cache:fn=>fn},'@/lib/firebase-admin':{getAdminDb:()=>db}});
+ assert.deepEqual(await getPublicAllergens(),[{id:'m',allergenName:'Mælk',icon:'',isActive:true},{id:'x',allergenName:'Gammel',icon:'',isActive:false,translations:{en:{allergenName:'Old'}}}]);
+ assert.equal(filtered,false);
+});

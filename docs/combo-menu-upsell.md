@@ -33,3 +33,16 @@ Optional groups retain an explicit empty selection, including `Ingen dip`. Dip p
 For the approved Esmeralda pilot menu only, the optional extra-drinks modifier group is excluded. Previously selected optional drinks are removed from outgoing modifiers and the recalculated total, with the notice “Sodavand vælges som en del af menuen.” Required rules and other brands are unchanged. Native combo selections, modifiers, validation and pricing still use the existing server contract. V1 rendering remains unchanged.
 
 Validation: `npm run typecheck`; `CART_CHROMIUM_PATH=/tmp/chromium node --test tests/unit/combo-modifiers-browser.cjs`. Browser coverage includes 320/390 px layouts, sequential drink/dip steps, overview edits, no-dip serialization, unchanged base pricing, required-modifier rejection, retained ingredients, duplicate drink removal, and V1 behavior.
+
+## Combo rules (#972)
+
+- **One schema.** `comboMenuSchema` (`src/lib/combo-schema.ts`) is used by the admin form and the save action. A group's minimum must be a whole number and at most the number of distinct products in the group, the maximum is 0 (unlimited) or at least the minimum, and the end date may not lie before the start date. Messages are in Danish.
+- **Offered while completable (PO decision 2026-12-16).** `availableCombo` (`src/lib/combo-eligibility.ts`) gives the menu with only its available options: the storefront keeps the menu while every group can still be completed by available products, hides sold-out or restaurant-only options and an optional group without any, and leaves out a menu that cannot be completed or priced, so `comboMinimumAdjustments` never throws while the menu renders. The "from" price uses the cheapest available options. Cart restore and checkout still refuse an unavailable chosen product server-side (`restoreCartItems`). The QR menu card uses the same rule (`comboProductsAvailable`).
+- **Hidden-category components.** Components and linked option products whose category the webshop hides reach the browser as data only (`offMenuProducts` in the menu payload, see `docs/catalog-read-model.md`), so such a menu and its options work again.
+- **Clearing.** The form always sends start date, end date, pickup price and delivery price; an empty value removes the field instead of keeping the previous one.
+- **No stale normal prices.** `calculatedNormalPrice*` and `priceDifference*` are no longer computed, stored or sent to the browser (a save removes them); the form still shows the live difference while editing.
+- **Deleting.** `deleteCombo` refuses while an upsell uses the menu (trigger "combo in cart" or excluded combo) or a QR menu card lists it or has it as cover, inactive and unpublished ones included (`getComboBrandReferences`).
+- **Schedule.** `comboEligible` uses the shared `scheduledNow` (time slots past midnight included).
+- The separate test page `offers-combos-validation` (its own copies of the logic, no access control) is removed.
+
+Tests: `tests/unit/combo-pricing.cjs`, `tests/unit/menu-payload.cjs`, `tests/unit/checkout-price-validation.cjs`.

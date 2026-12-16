@@ -251,7 +251,7 @@ Defines automatic discounts (e.g., "2-for-1 Tuesdays").
 | `brandId` | string | ✅ | |
 | `locationIds`| string[] | ✅ | |
 | `discountType`| string | ✅ | `product`, `category`, `cart`, `free_delivery` |
-| `referenceIds`| string[] | | IDs of products/categories this applies to |
+| `referenceIds`| string[] | | IDs of products/categories this applies to. Legacy rows with a single `referenceId` are read as `[referenceId]` (#972) |
 | `discountMethod`| string | ✅ | `percentage`, `fixed_amount` |
 | `discountValue`| number | | |
 | `minOrderValue`| number | | Required for cart/delivery discounts |

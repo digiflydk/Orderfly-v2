@@ -145,7 +145,6 @@ export function DiscountFormPage({
       .catch(() => { if (current) setCustomerSearch(state => ({ ...state, error: 'Kunderne kunne ikke hentes. Prøv igen.' })); });
     return () => { current = false; };
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => loadCustomers(''), [selectedBrandId]);
   const firstTimeCustomerOnly = watch('firstTimeCustomerOnly');
   const applicationType = watch('applicationType');

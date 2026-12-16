@@ -58,7 +58,7 @@ test('English uses approved translations and falls back to Danish per field',()=
  assert.equal(en.sections[0].title,'Sandwiches');
  assert.equal(d.name,'House sandwich (V)');
  assert.equal(d.description,'Beskrivelse p1','missing English description falls back to Danish');
- assert.deepEqual(d.allergens,['Gluten (wheat)','Mælk']);
+ assert.deepEqual(d.allergens,['Gluten (wheat)','Mælk','Gammel'],'a deactivated allergen stays on the dish (owner decision 2026-12-16); an unknown id is skipped');
  assert.equal(d.vegetarian,true);
  const da=buildMenuCardView(c,[p1],allergens,'da',{isV2:false});
  assert.equal(da.sections[0].title,'Sandwich');assert.equal(da.sections[0].dishes[0].name,'Husets sandwich (V)');
