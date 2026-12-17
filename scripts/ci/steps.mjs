@@ -578,7 +578,7 @@ export const STEPS = [
  {
   "name": "Esmeralda website payload, policy and consent regressions",
   "source": "ui-tests",
-  "run": "node --test tests/unit/esmeralda-public-host.cjs tests/unit/web-design-preview.cjs tests/unit/website-tracking-policy.cjs tests/unit/website-consent.cjs tests/unit/website-consent-payload.cjs tests/unit/website-contact-payload.cjs tests/unit/website-critical-bootstrap.cjs tests/unit/website-footer-booking-label.cjs tests/unit/website-home-delivery.cjs tests/unit/website-menu-filter.cjs tests/unit/website-performance-payload.cjs tests/unit/website-response-encoding.cjs tests/unit/website-review-rotation.cjs tests/unit/website-landing-repairs.cjs tests/unit/website-seo-meta.cjs tests/unit/website-content-fixes.cjs tests/unit/website-light-design.cjs tests/unit/website-light-products.cjs\npython3 -m unittest discover -s tests/unit -p 'test_preview_*.py'\nnode scripts/test-mpanel-host.cjs",
+  "run": "node --test tests/unit/esmeralda-public-host.cjs tests/unit/web-design-preview.cjs tests/unit/website-tracking-policy.cjs tests/unit/website-consent.cjs tests/unit/website-consent-payload.cjs tests/unit/website-contact-payload.cjs tests/unit/website-critical-bootstrap.cjs tests/unit/website-footer-booking-label.cjs tests/unit/website-home-delivery.cjs tests/unit/website-menu-filter.cjs tests/unit/website-performance-payload.cjs tests/unit/website-response-encoding.cjs tests/unit/website-review-rotation.cjs tests/unit/website-landing-repairs.cjs tests/unit/website-seo-meta.cjs tests/unit/website-content-fixes.cjs tests/unit/website-light-design.cjs tests/unit/website-light-products.cjs tests/unit/website-light-info.cjs\npython3 -m unittest discover -s tests/unit -p 'test_preview_*.py'\nnode scripts/test-mpanel-host.cjs",
   "needs": [],
   "domains": ["website", "tracking"],
   "inputs": ["tests/unit/test_preview_*.py", "preview/**", "mpanel/**"]
@@ -586,7 +586,7 @@ export const STEPS = [
  {
   "name": "Esmeralda website browser regressions",
   "source": "ui-tests",
-  "run": "node --test --test-concurrency=1 tests/unit/website-consent-browser.cjs tests/unit/website-footer-booking-label-browser.cjs tests/unit/website-home-delivery-browser.cjs tests/unit/website-menu-filter-browser.cjs tests/unit/website-performance-browser.cjs tests/unit/website-review-browser.cjs tests/unit/website-landing-repairs-browser.cjs tests/unit/website-light-design-browser.cjs",
+  "run": "node --test --test-concurrency=1 tests/unit/website-consent-browser.cjs tests/unit/website-footer-booking-label-browser.cjs tests/unit/website-home-delivery-browser.cjs tests/unit/website-menu-filter-browser.cjs tests/unit/website-performance-browser.cjs tests/unit/website-review-browser.cjs tests/unit/website-landing-repairs-browser.cjs tests/unit/website-light-design-browser.cjs tests/unit/website-light-info-browser.cjs",
   "needs": [],
   "domains": ["website"]
  },

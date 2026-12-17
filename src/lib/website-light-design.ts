@@ -6,13 +6,14 @@
 // are served at /_light/* (see web-design-preview-server.ts). Subpage groups are separate modules
 // that build their <main> from the pinned page (LIGHT_GROUPS).
 // The test host web.orderfly.dk always shows it; www.esmeraldapizza.dk only once LIGHT_DESIGN_PUBLIC is true.
+import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 
 export const LIGHT_DESIGN_PUBLIC = false;
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
 export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }
-const LIGHT_GROUPS: readonly LightGroup[] = [LIGHT_PRODUCTS];
+const LIGHT_GROUPS: readonly LightGroup[] = [LIGHT_PRODUCTS, infoPages];
 
 /** Light pages served from another pinned page. */
 const ALIAS: Readonly<Record<string, string>> = {'/anmeldelser': '/'};
