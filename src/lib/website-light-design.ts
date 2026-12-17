@@ -6,11 +6,13 @@
 // are served at /_light/* (see web-design-preview-server.ts). Subpage groups are separate modules
 // that build their <main> from the pinned page (LIGHT_GROUPS).
 // The test host web.orderfly.dk always shows it; www.esmeraldapizza.dk only once LIGHT_DESIGN_PUBLIC is true.
+import { menuPages } from '@/lib/website-light-menu';
+
 export const LIGHT_DESIGN_PUBLIC = false;
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
 export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }
-const LIGHT_GROUPS: readonly LightGroup[] = [];
+const LIGHT_GROUPS: readonly LightGroup[] = [menuPages];
 
 /** Light pages served from another pinned page. */
 const ALIAS: Readonly<Record<string, string>> = {'/anmeldelser': '/'};
@@ -193,12 +195,15 @@ function divAt(html: string, start: number) {
 export function lightShell(source: string, main: string, head: (head: string) => string = h => h): string {
   const body = /<body( class="([^"]*)")?>/.exec(source);
   const consentAt = source.indexOf('<div flowappz-cookie-consent-container="true" class="flowappz-cookie-consent">');
+  const consent = consentAt < 0 ? '' : divAt(source, consentAt);
+  // The closing scripts follow the fixed order button, or the consent fragment on pages without one.
   const fixedAt = source.indexOf('<div class="button_fixed">');
-  const tailAt = source.indexOf('<script', fixedAt);
-  if (!body || fixedAt < 0 || tailAt < 0 || source.lastIndexOf('<body') !== body.index) throw new Error('Light design source changed: page structure');
+  const from = fixedAt >= 0 ? fixedAt : consent ? consentAt + consent.length : -1;
+  const tailAt = from < 0 ? -1 : source.indexOf('<script', from);
+  if (!body || tailAt < 0 || source.lastIndexOf('<body') !== body.index) throw new Error('Light design source changed: page structure');
   const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
   return head(pinnedHead) + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
-    + (consentAt < 0 ? '' : divAt(source, consentAt)) + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
+    + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
 }
 
 /** The light page for `path` (isLightRoute), built from the pinned HTML of lightSource(path). */
