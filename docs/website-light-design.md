@@ -10,6 +10,8 @@ A new, light design for the Esmeralda homepage and a new reviews page `/anmeldel
 - Reviews come from the existing `/_reviews/customer-reviews.json` (approved five-star reviews). The homepage shows three (those with a comment first) and hides the section when there are none. `/anmeldelser` shows all of them, newest first, ten at a time. Cards are built from text only. A "Se på Google" link appears only for Google reviews whose link points to Google Maps.
 - Mobile: a sticky bottom bar with "Book bord" and "Bestil her" (it uses the class `esmeralda-mobile-cta`, so the pinned admin script does not add its old bar as well), a sticky header and a menu button.
 
+- Product and campaign pages (`src/lib/website-light-products.ts`): `/produkter`, the five product pages (Kylling, Pepperoni, Sucuk, Kebab and Tiramisu; the Sucuk and Kebab pages are first built by `website-frost-products.ts`), `/ramadan` and `/weekendbrunch`. Their `<main>` is read from the page's own pinned HTML: product hero with pack photo, facts in cards (toppings, badges, weight, baking), "where to buy" with the `#find-forhandler` anchor and the related product; on `/produkter` all product cards, the frost pizza and tiramisu texts and the eleven retailers with directions; the Ramadan text with its booking link and visit card; the brunch offer, plate, booking and details. Left out are only empty placeholders (the empty Ramadan menu lists, the missing tiramisu photo note, the inert resOS widget script, which the CSP blocks; its link stays as the button) and the brunch gallery, which repeats the hero photo. A page that changes shape, gets menu items or new gallery photos throws. Most pinned pages have no old mobile button, so the closing scripts are taken from the first script after the consent fragment.
+
 ## Switch
 
 `LIGHT_DESIGN_PUBLIC` in `src/lib/website-light-design.ts` is `false`. The design then shows on the test host only, and production returns 404 for `/anmeldelser`, which is also left out of the sitemap. Go-live is a separate release: set it to `true` (this also adds `/anmeldelser` to the sitemap) and delete the old homepage insertions (campaign banner and review rotation on `/`), because nothing uses them any more.
@@ -17,5 +19,6 @@ A new, light design for the Esmeralda homepage and a new reviews page `/anmeldel
 ## Tests
 
 - `tests/unit/website-light-design.cjs`: test host vs production, the parts of the page that are kept, the reviews page SEO, `/_light/*` assets and the fail-closed source check.
+- `tests/unit/website-light-products.cjs`: every text and link of the old product and campaign page bodies on the test host, the four frost cards and retailers on `/produkter`, unchanged production pages and the fail-closed checks.
 - `tests/unit/website-light-design-browser.cjs`: reviews on the homepage and `/anmeldelser` ("Vis flere", only five stars, text only, Google links), the mobile bar, sticky header, menu, and empty and failed review feeds.
 - `tests/helpers/website-served-sha.cjs` takes `{light:true}` for the test host, so the exact-bytes tests expect the light pages there.
