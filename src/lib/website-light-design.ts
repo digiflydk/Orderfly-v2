@@ -12,9 +12,8 @@ import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
 
-/** The homepage campaign card's images, served from preview/esmeralda/campaign. */
+/** The homepage campaign card's image, served from preview/esmeralda/campaign. */
 export const CAMPAIGN_IMAGES: Readonly<Record<string, string>> = {
-  '/_campaign/3-retter-149-640.webp': '3-retter-149-640.webp',
   '/_campaign/3-retter-149-1200.webp': '3-retter-149-1200.webp',
 };
 

@@ -25,11 +25,11 @@ The light design for the Esmeralda homepage and every subpage. It is live on **h
 
 ## Switch
 
-Go-live (1.23.0) removed the `LIGHT_DESIGN_PUBLIC` switch: every page (`isLightRoute`) is built in the light design on both hosts. It also deleted the old homepage insertions that only the dark design used: the campaign hero slide (`website-campaign-banner.ts`; its two images, `CAMPAIGN_IMAGES`, now live in `website-light-design.ts` for the homepage campaign card) and the dark review rotation (`website-reviews-section.ts`, `/_reviews/rotation.js` and the Google photo hosts in the homepage CSP). `/_reviews/customer-reviews.json` stays: the light reviews read it. To go back, revert the go-live release.
+Go-live (1.23.0) removed the `LIGHT_DESIGN_PUBLIC` switch: every page (`isLightRoute`) is built in the light design on both hosts. It also deleted the old homepage insertions that only the dark design used: the campaign hero slide (`website-campaign-banner.ts`; its 1200 px image, `CAMPAIGN_IMAGES`, now lives in `website-light-design.ts` for the homepage campaign card) and the dark review rotation (`website-reviews-section.ts`, `/_reviews/rotation.js` and the Google photo hosts in the homepage CSP). `/_reviews/customer-reviews.json` stays: the light reviews read it. To go back, revert the go-live release.
 
 ## Tests
 
-- `tests/unit/website-light-design.cjs`: test host vs production, the parts of the page that are kept, no reviews page, `/_light/*` assets and the fail-closed source check.
-- `tests/unit/website-light-products.cjs`: every text and link of the old product and campaign page bodies on the test host, the four frost cards and retailers on `/produkter`, unchanged production pages and the fail-closed checks.
+- `tests/unit/website-light-design.cjs`: production serves the same light pages as the test host (and stays indexable), every page is light with one mobile bar, the parts of the page that are kept, no reviews page, `/_light/*` assets and the fail-closed source check.
+- `tests/unit/website-light-products.cjs`: every text and link of the old product and campaign page bodies on both hosts, the four frost cards and retailers on `/produkter` and the fail-closed checks.
 - `tests/unit/website-light-design-browser.cjs`: the rotating reviews on the homepage (ten at most, only five stars, text only, Google links, pause, reduced motion), the mobile bar, sticky header, menu, and empty and failed review feeds.
-- `tests/helpers/website-served-sha.cjs` takes `{light:true}` for the test host, so the exact-bytes tests expect the light pages there.
+- `tests/helpers/website-served-sha.cjs` builds every light page with `lightPage`, so the exact-bytes tests on both hosts expect the light pages.
