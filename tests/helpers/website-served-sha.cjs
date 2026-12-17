@@ -12,13 +12,13 @@ const {loadTs}=require('./load-ts.cjs');
  */
 function servedSha(manifest,{light=false}={}){
  const {insertWebsiteReviews}=loadTs('src/lib/website-reviews-section.ts'),{insertCampaignBanner}=loadTs('src/lib/website-campaign-banner.ts');
- const {lightPage,isLightRoute,lightSource}=loadTs('src/lib/website-light-design.ts'),{insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts');
+ const {lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts'),{insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts');
  const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
  const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
  const served={};
- const routes=[...new Set([...Object.keys(manifest.routes),...FROST_ROUTES,...(light?['/anmeldelser']:[])])];
+ const routes=[...new Set([...Object.keys(manifest.routes),...FROST_ROUTES])];
  for(const route of routes){
-  const lit=light&&isLightRoute(route),source=Object.hasOwn(FROST_PAGES,route)?FROST_SOURCE:lit?lightSource(route):route;
+  const lit=light&&isLightRoute(route),source=Object.hasOwn(FROST_PAGES,route)?FROST_SOURCE:route;
   if(!payload[source]||!/\.html$/.test(manifest.routes[source]?.file??''))continue;
   const pinned=Buffer.from(payload[source].data,'base64');
   if(hash(pinned)!==manifest.routes[source].sha256)throw Error(`${source} payload does not match its manifest pin`);
