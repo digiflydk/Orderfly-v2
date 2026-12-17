@@ -286,6 +286,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
  .lh-retailer h3{font-size:19px}
  .lh-retailer .lh-btn{align-self:stretch;padding:0 12px}
  .lh-details{padding:20px}
+}
 
 /* Info pages (src/lib/website-light-info.ts): about, contact, FAQ, newsletter, legal texts and Spin og vind. */
 .lh-info-sec{padding:64px 0}
@@ -354,6 +355,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
  .lh-faq__item summary{padding:16px 18px}
  .lh-faq h2{font-size:18px}
  .lh-faq__a{padding:0 18px 20px;font-size:16px}
+}
 
 /* Booking page (src/lib/website-light-booking.ts). The flow's markup and the dark booking styles in the
    pinned head are unchanged; these rules restyle it. #esmeralda-direct-booking keeps the head rules'
@@ -431,6 +433,7 @@ body.lh:has(.lh-book){padding-bottom:0}
  .lh-book #esmeralda-direct-booking .button{width:100%}
  .lh-book #esmeralda-direct-booking .eb-actions{flex-direction:column-reverse}
  .lh-book #esmeralda-direct-booking .eb-aside{padding:24px 20px;border-radius:20px}
+}
 
 /* Menu pages (src/lib/website-light-menu.ts): /pages/menukort, /menu, /menu/* and /dishes/*. */
 .lh-menu{padding-top:48px;padding-bottom:96px}
