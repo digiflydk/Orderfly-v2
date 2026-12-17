@@ -79,11 +79,12 @@ test('#193 Club sign-up by an existing subscriber marks the membership without c
  const posts=[];
  const provider=new Omnisend(brand,async(url,init)=>{
   if(init.method==='POST')posts.push(JSON.parse(init.body));
-  return Response.json({contacts:[{identifiers:[{type:'email',id:consent.email,channels:{email:{status:'subscribed'}}}]}]});
+  return Response.json({contacts:[{identifiers:[{type:'email',id:consent.email,channels:{email:{status:'subscribed',statusChangedAt:'2026-10-05T00:00:00Z'}}}]}]});
  });
  assert.equal(await provider.sync({...consent,id:'synthetic-loyalty',source:'loyalty',channel:'email',capturedAt:Date.now(),wording:'fixture'}),'already_subscribed');
  assert.equal(posts.length,1);
- assert.deepEqual(posts[0].identifiers,[{type:'email',id:consent.email,sendWelcomeMessage:false}]);
+ // Omnisend rejects an email identifier without its channel; the existing one is sent back unchanged.
+ assert.deepEqual(posts[0].identifiers,[{type:'email',id:consent.email,sendWelcomeMessage:false,channels:{email:{status:'subscribed',statusChangedAt:'2026-10-05T00:00:00Z'}}}]);
  // The original consent's origin stays untouched; only the membership is added.
  assert.deepEqual(posts[0].customProperties,{orderfly_club_member:true});
 });
@@ -129,7 +130,7 @@ test('#193 a Club member keeps the membership when a later checkout consent reac
    assert.equal(result.synced,1);
    return posts;
   };
-  const mark=[{identifiers:[{type:'email',id:consent.email,sendWelcomeMessage:false}],customProperties:{orderfly_club_member:true}}];
+  const mark=[{identifiers:[{type:'email',id:consent.email,sendWelcomeMessage:false,channels:{email:{status:'subscribed'}}}],customProperties:{orderfly_club_member:true}}];
   assert.deepEqual(await sync({}),mark);
   // A discount-card holder counts once they have a stamp card, like the member portal.
   assert.deepEqual(await sync({membershipOrigin:'discount_invitation'}),[]);
