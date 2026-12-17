@@ -1,12 +1,22 @@
-// Light Esmeralda design: a new homepage and a /anmeldelser page, built at response time from the
-// pinned homepage. The pinned <head> (consent owner, SEO, JSON-LD, tracking), the cookie-consent
-// fragment and the closing scripts (Webflow runtime, admin helpers, Club popup) are kept byte for
-// byte; only the visible page between them is new. Styles, fonts, logos and the review/menu script
-// live in preview/esmeralda/light and are served at /_light/* (see web-design-preview-server.ts).
+// Light Esmeralda design, built at response time from the pinned pages. Every light page keeps its
+// pinned <head> (consent owner, SEO, JSON-LD, tracking), its cookie-consent fragment and its closing
+// scripts (Webflow runtime, admin helpers, Club popup) byte for byte; only the visible page between
+// them is new: the shared header and footer around a page-specific <main>. `/anmeldelser` is built
+// from the pinned homepage. Styles, fonts, logos and the script live in preview/esmeralda/light and
+// are served at /_light/* (see web-design-preview-server.ts). Subpage groups are separate modules
+// that build their <main> from the pinned page (LIGHT_GROUPS).
 // The test host web.orderfly.dk always shows it; www.esmeraldapizza.dk only once LIGHT_DESIGN_PUBLIC is true.
 export const LIGHT_DESIGN_PUBLIC = false;
-export const LIGHT_ROUTES: ReadonlySet<string> = new Set(['/', '/anmeldelser']);
-export const LIGHT_SOURCE = '/';
+
+/** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
+export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }
+const LIGHT_GROUPS: readonly LightGroup[] = [];
+
+/** Light pages served from another pinned page. */
+const ALIAS: Readonly<Record<string, string>> = {'/anmeldelser': '/'};
+export const isLightRoute = (path: string) => path === '/' || Object.hasOwn(ALIAS, path) || LIGHT_GROUPS.some(group => group.owns(path));
+/** The pinned page a light path is built from. */
+export const lightSource = (path: string) => ALIAS[path] ?? path;
 const TYPES = {css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8', png: 'image/png', woff2: 'font/woff2'} as const;
 export const LIGHT_FILES: Readonly<Record<string, {file: string; type: string}>> = Object.fromEntries(
   ['site.css', 'site.js', 'logo-dark.png', 'logo-light.png', 'fraunces.woff2', 'inter.woff2']
@@ -179,19 +189,26 @@ function divAt(html: string, start: number) {
   throw new Error('Light design source changed: unbalanced consent fragment');
 }
 
-/** The light page for `path` (one of LIGHT_ROUTES), built from the pinned homepage HTML. */
-export function lightPage(path: string, source: string): string {
-  const bodyAt = source.indexOf('<body class="body">');
+/** Keeps the pinned head (plus the light stylesheet), consent fragment and closing scripts around a new body. */
+export function lightShell(source: string, main: string, head: (head: string) => string = h => h): string {
+  const body = /<body( class="([^"]*)")?>/.exec(source);
   const consentAt = source.indexOf('<div flowappz-cookie-consent-container="true" class="flowappz-cookie-consent">');
   const fixedAt = source.indexOf('<div class="button_fixed">');
   const tailAt = source.indexOf('<script', fixedAt);
-  if (bodyAt < 0 || consentAt < 0 || fixedAt < 0 || tailAt < 0 || source.lastIndexOf('<body') !== bodyAt) throw new Error('Light design source changed: page structure');
-  let head = swap(source.slice(0, bodyAt), '</head>', `<link rel="preload" href="/_light/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
-  if (path === '/anmeldelser') {
-    head = swap(head, 'Pizza på Amager | Esmeralda Pizza &amp; Restaurant', REVIEWS_TITLE, 3);
-    head = swap(head, 'Nyd stenovnspizza, pasta, burgere og steaks hos Esmeralda på Albaniensgade 6 på Amager. Se menukortet, bestil takeaway eller book bord online.', REVIEWS_DESCRIPTION, 3);
-    head = swap(head, '<link href="https://www.esmeraldapizza.dk" rel="canonical"/>', '<link href="https://www.esmeraldapizza.dk/anmeldelser" rel="canonical"/>');
-  }
-  return head + '<body class="body lh">\n<div class="lh-root">' + header + '\n' + (path === '/' ? home : reviews) + '\n' + footer + '</div>\n'
-    + divAt(source, consentAt) + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
+  if (!body || fixedAt < 0 || tailAt < 0 || source.lastIndexOf('<body') !== body.index) throw new Error('Light design source changed: page structure');
+  const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
+  return head(pinnedHead) + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
+    + (consentAt < 0 ? '' : divAt(source, consentAt)) + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
+}
+
+/** The light page for `path` (isLightRoute), built from the pinned HTML of lightSource(path). */
+export function lightPage(path: string, source: string): string {
+  if (path === '/') return lightShell(source, home);
+  if (path === '/anmeldelser') return lightShell(source, reviews, head => swap(swap(swap(head,
+    'Pizza på Amager | Esmeralda Pizza &amp; Restaurant', REVIEWS_TITLE, 3),
+    'Nyd stenovnspizza, pasta, burgere og steaks hos Esmeralda på Albaniensgade 6 på Amager. Se menukortet, bestil takeaway eller book bord online.', REVIEWS_DESCRIPTION, 3),
+    '<link href="https://www.esmeraldapizza.dk" rel="canonical"/>', '<link href="https://www.esmeraldapizza.dk/anmeldelser" rel="canonical"/>'));
+  const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
+  if (!group) throw new Error(`Light design: no light page for ${path}`);
+  return lightShell(source, group.main(path, source));
 }

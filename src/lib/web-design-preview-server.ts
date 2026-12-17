@@ -2,7 +2,7 @@ import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-ro
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
 import { insertWebsiteReviews } from '@/lib/website-reviews-section';
 import { insertCampaignBanner, CAMPAIGN_IMAGES } from '@/lib/website-campaign-banner';
-import { LIGHT_DESIGN_PUBLIC, LIGHT_ROUTES, LIGHT_SOURCE, LIGHT_FILES, lightPage } from '@/lib/website-light-design';
+import { LIGHT_DESIGN_PUBLIC, LIGHT_FILES, isLightRoute, lightSource, lightPage } from '@/lib/website-light-design';
 import { FROST_SOURCE, FROST_PAGES, FROST_ROUTES, FROST_IMAGES, FROST_URLS, frostPage } from '@/lib/website-frost-products';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
@@ -53,7 +53,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
   // Use the incoming handler URL without another parse/serialization of its query.
   // Next may already have normalized encoding; HTTP tests verify ordered decoded values.
   // The light design: always on the test host, on www.esmeraldapizza.dk once LIGHT_DESIGN_PUBLIC is set.
-  const light = LIGHT_ROUTES.has(path) && (!production || LIGHT_DESIGN_PUBLIC);
+  const light = isLightRoute(path) && (!production || LIGHT_DESIGN_PUBLIC);
   const rawSearch = request.url.includes('?') ? request.url.slice(request.url.indexOf('?')).split('#')[0] : '';
   if (production) {
     const legacyTarget = resolveLegacyMpanelRedirect(path, rawSearch);
@@ -135,7 +135,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
   }
   // Exact route keys only: no decoding, path joining, extension fallback or SPA fallback.
   // Unknown paths get a branded, noindex page with ways back into the site.
-  const source = light ? LIGHT_SOURCE : Object.hasOwn(FROST_PAGES, path) ? FROST_SOURCE : path;
+  const source = Object.hasOwn(FROST_PAGES, path) ? FROST_SOURCE : light ? lightSource(path) : path;
   if (!Object.hasOwn(routes,source)) {
     headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     headers.set('Content-Type', 'text/html; charset=utf-8');
