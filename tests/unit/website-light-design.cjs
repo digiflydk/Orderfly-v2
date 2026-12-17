@@ -8,20 +8,17 @@ const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-f
 const preview=p=>server.webDesignPreviewResponse(req(p,'web.orderfly.dk'));
 const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return await server.webDesignPreviewResponse(req(p,'www.esmeraldapizza.dk'));}finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}};
 
-test('the test host shows the light homepage and reviews page; production keeps the current site',async()=>{
+test('the test host shows the light homepage with rotating reviews and no reviews page; production keeps the current site',async()=>{
  assert.equal(LIGHT_DESIGN_PUBLIC,false,'go-live is a separate release');
  const home=await (await preview('/')).text();
- assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=2')&&home.includes('/_light/site.js?v=2'));
+ assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=3')&&home.includes('/_light/site.js?v=3'));
  assert.match(home,/<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant<\/h1>/);
- assert.ok(home.includes('data-lh-review-section')&&home.includes('href="/anmeldelser"'));
+ assert.ok(home.includes('data-lh-review-section')&&home.includes('data-lh-reviews="10"')&&home.includes('data-lh-pause'));
+ assert.ok(!home.includes('/anmeldelser'),'no link to a reviews page');
  assert.ok(home.includes('class="esmeralda-mobile-cta lh-bar"'),'own mobile bar stops the pinned script from adding the old one');
  for(const kept of ['<link href="https://www.esmeraldapizza.dk" rel="canonical"/>','flowappz-cookie-consent-container="true"','flowappz-cookie-command="manage-settings"','application/ld+json'])assert.ok(home.includes(kept),kept);
  assert.doesNotMatch(home.slice(home.indexOf('<body')),/class="section_footer|id="es-customer-reviews/,'old body is replaced, not duplicated');
- const reviews=await preview('/anmeldelser');assert.equal(reviews.status,200);
- const page=await reviews.text();
- assert.ok(page.includes('<title>Anmeldelser | Esmeralda Pizza &amp; Restaurant</title>')&&page.includes('<link href="https://www.esmeraldapizza.dk/anmeldelser" rel="canonical"/>'));
- assert.ok(page.includes('data-lh-reviews="0"')&&page.includes('data-lh-more'));
- assert.equal((await preview('/anmeldelser')).headers.get('x-robots-tag'),'noindex, nofollow, noarchive');
+ assert.equal((await preview('/anmeldelser')).status,404);
 
  const prod=await (await live('/')).text();
  assert.ok(!prod.includes('body class="body lh"')&&!prod.includes('/_light/'),'production homepage is unchanged');

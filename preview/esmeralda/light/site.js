@@ -1,4 +1,4 @@
-// Light Esmeralda design (src/lib/website-light-design.ts): mobile menu and the review cards.
+// Light Esmeralda design (src/lib/website-light-design.ts): mobile menu and the rotating review cards.
 // Reviews come from the same approved, five-star list the old homepage rotation used.
 (function () {
   'use strict';
@@ -10,13 +10,10 @@
   });
 
   var list = document.querySelector('[data-lh-reviews]');
-  if (!list) return;
-  var limit = Number(list.getAttribute('data-lh-reviews')) || 0;
   var section = document.querySelector('[data-lh-review-section]');
-  var more = document.querySelector('[data-lh-more]');
-  var status = document.querySelector('[data-lh-status]');
+  if (!list || !section) return;
+  var limit = Number(list.getAttribute('data-lh-reviews'));
   var months = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'];
-  var PAGE = 10, shown = 0, reviews = [];
 
   function node(tag, cls, text) {
     var n = document.createElement(tag);
@@ -48,30 +45,41 @@
     article.append(meta);
     return article;
   }
-  function render() {
-    var next = reviews.slice(shown, limit ? limit : shown + PAGE);
-    next.forEach(function (r) { list.append(card(r)); });
-    shown += next.length;
-    if (more) more.hidden = limit > 0 || shown >= reviews.length;
+  // Moves one card on every few seconds and starts over after the last one. It waits while the
+  // pointer or focus is on the cards or the tab is hidden, has a pause button, and does not move
+  // on its own for visitors who prefer reduced motion.
+  function rotate() {
+    var pause = section.querySelector('[data-lh-pause]');
+    if (!pause || list.scrollWidth <= list.clientWidth + 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var stopped = false, held = false;
+    pause.hidden = false;
+    pause.addEventListener('click', function () {
+      stopped = !stopped;
+      pause.textContent = stopped ? 'Afspil' : 'Pause';
+    });
+    ['pointerenter', 'focusin'].forEach(function (e) { list.addEventListener(e, function () { held = true; }); });
+    ['pointerleave', 'focusout'].forEach(function (e) { list.addEventListener(e, function () { held = false; }); });
+    setInterval(function () {
+      if (stopped || held || document.hidden) return;
+      var step = list.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(list).columnGap || '0');
+      var end = list.scrollLeft + list.clientWidth >= list.scrollWidth - 2;
+      list.scrollTo({left: end ? 0 : list.scrollLeft + step, behavior: 'smooth'});
+    }, 5000);
   }
-  function fail(text) {
-    if (section) { section.hidden = true; return; }
-    if (status) { status.textContent = text; status.hidden = false; }
-  }
-  if (more) more.addEventListener('click', render);
   fetch('/_reviews/customer-reviews.json', {credentials: 'omit', cache: 'no-store'})
     .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then(function (data) {
-      reviews = (data.reviews || []).filter(function (r) {
+      var reviews = (data.reviews || []).filter(function (r) {
         return r && r.rating === 5 && typeof r.displayName === 'string' && typeof r.receivedAt === 'string' && (r.comment == null || typeof r.comment === 'string');
       });
-      // Newest first; the homepage shows the newest reviews that have words in them first.
+      // The newest reviews that have words in them come first.
       reviews.sort(function (a, b) {
-        return (limit ? (b.comment ? 1 : 0) - (a.comment ? 1 : 0) : 0) || Date.parse(b.receivedAt) - Date.parse(a.receivedAt);
+        return (b.comment ? 1 : 0) - (a.comment ? 1 : 0) || Date.parse(b.receivedAt) - Date.parse(a.receivedAt);
       });
-      if (!reviews.length) return fail('Der er endnu ingen anmeldelser.');
-      render();
-      if (section) section.hidden = false;
+      if (!reviews.length) return;
+      reviews.slice(0, limit).forEach(function (r) { list.append(card(r)); });
+      section.hidden = false;
+      rotate();
     })
-    .catch(function () { fail('Anmeldelserne kunne ikke hentes lige nu. Prøv igen senere.'); });
+    .catch(function () { /* the section stays hidden */ });
 })();

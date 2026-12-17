@@ -2,7 +2,7 @@ import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-ro
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
 import { insertWebsiteReviews } from '@/lib/website-reviews-section';
 import { insertCampaignBanner, CAMPAIGN_IMAGES } from '@/lib/website-campaign-banner';
-import { LIGHT_DESIGN_PUBLIC, LIGHT_FILES, isLightRoute, lightSource, lightPage } from '@/lib/website-light-design';
+import { LIGHT_DESIGN_PUBLIC, LIGHT_FILES, isLightRoute, lightPage } from '@/lib/website-light-design';
 import { FROST_SOURCE, FROST_PAGES, FROST_ROUTES, FROST_IMAGES, FROST_URLS, frostPage } from '@/lib/website-frost-products';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
@@ -68,7 +68,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
       }
       const body = path === '/robots.txt'
         ? 'User-agent: *\nAllow: /\n' + ['mpanel','hr','finance-admin','kunder-admin','produktion-admin','admin-v2','bordbooking-admin','bordbooking-iframe'].map(route => `Disallow: /${route}\n`).join('') + 'Sitemap: https://www.esmeraldapizza.dk/sitemap.xml\n'
-        : '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + discovery.public_urls.filter(value => !Object.hasOwn(WEBSITE_REDIRECTS, new URL(value).pathname)).concat(FROST_URLS, LIGHT_DESIGN_PUBLIC ? ['https://www.esmeraldapizza.dk/anmeldelser'] : []).map(value => `<url><loc>${value}</loc></url>`).join('') + '</urlset>\n';
+        : '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + discovery.public_urls.filter(value => !Object.hasOwn(WEBSITE_REDIRECTS, new URL(value).pathname)).concat(FROST_URLS).map(value => `<url><loc>${value}</loc></url>`).join('') + '</urlset>\n';
       headers.set('Content-Type', path === '/robots.txt' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8');
       headers.set('Content-Length', String(Buffer.byteLength(body)));
       return new Response(request.method === 'HEAD' ? null : body, {headers});
@@ -135,7 +135,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
   }
   // Exact route keys only: no decoding, path joining, extension fallback or SPA fallback.
   // Unknown paths get a branded, noindex page with ways back into the site.
-  const source = Object.hasOwn(FROST_PAGES, path) ? FROST_SOURCE : light ? lightSource(path) : path;
+  const source = Object.hasOwn(FROST_PAGES, path) ? FROST_SOURCE : path;
   if (!Object.hasOwn(routes,source)) {
     headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     headers.set('Content-Type', 'text/html; charset=utf-8');

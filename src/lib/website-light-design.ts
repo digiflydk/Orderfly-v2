@@ -1,13 +1,13 @@
 // Light Esmeralda design, built at response time from the pinned pages. Every light page keeps its
 // pinned <head> (consent owner, SEO, JSON-LD, tracking), its cookie-consent fragment and its closing
 // scripts (Webflow runtime, admin helpers, Club popup) byte for byte; only the visible page between
-// them is new: the shared header and footer around a page-specific <main>. `/anmeldelser` is built
-// from the pinned homepage. Styles, fonts, logos and the script live in preview/esmeralda/light and
+// them is new: the shared header and footer around a page-specific <main>.
+// Styles, fonts, logos and the script live in preview/esmeralda/light and
 // are served at /_light/* (see web-design-preview-server.ts). Subpage groups are separate modules
 // that build their <main> from the pinned page (LIGHT_GROUPS).
 // The test host web.orderfly.dk always shows it; www.esmeraldapizza.dk only once LIGHT_DESIGN_PUBLIC is true.
 import { lightBooking } from '@/lib/website-light-booking';
-import { sourceChanged, backLink } from '@/lib/website-light-shared';
+import { sourceChanged } from '@/lib/website-light-shared';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
@@ -18,11 +18,7 @@ export const LIGHT_DESIGN_PUBLIC = false;
 export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }
 const LIGHT_GROUPS: readonly LightGroup[] = [menuPages, LIGHT_PRODUCTS, infoPages, lightBooking];
 
-/** Light pages served from another pinned page. */
-const ALIAS: Readonly<Record<string, string>> = {'/anmeldelser': '/'};
-export const isLightRoute = (path: string) => path === '/' || Object.hasOwn(ALIAS, path) || LIGHT_GROUPS.some(group => group.owns(path));
-/** The pinned page a light path is built from. */
-export const lightSource = (path: string) => ALIAS[path] ?? path;
+export const isLightRoute = (path: string) => path === '/' || LIGHT_GROUPS.some(group => group.owns(path));
 const TYPES = {css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8', png: 'image/png', woff2: 'font/woff2'} as const;
 export const LIGHT_FILES: Readonly<Record<string, {file: string; type: string}>> = Object.fromEntries(
   ['site.css', 'site.js', 'logo-dark.png', 'logo-light.png', 'oswald.woff2', 'figtree.woff2']
@@ -30,7 +26,7 @@ export const LIGHT_FILES: Readonly<Record<string, {file: string; type: string}>>
 
 const ORDER = 'https://esmeralda.dully.io/';
 const CLUB = 'https://esmeralda.orderfly.dk/club';
-const VERSION = 'v=2';
+const VERSION = 'v=3';
 const asset = (id: string) => `/_assets/${id}`;
 const pin = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const phone = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>';
@@ -43,7 +39,7 @@ const header = `<a class="lh-skip" href="#lh-main">Gå til indhold</a>
 <div class="lh-strip"><b>Fredag–søndag fra kl. 15</b> · 3 retter · 149 kr. pr. person · Spar op til 33 % · <a href="/bordbooking">Book bord</a></div>
 <header class="lh-header"><div class="lh-wrap lh-header__in">
 ${logo('/_light/logo-dark.png', 170, 37)}
-<nav id="lh-menu" class="lh-nav" aria-label="Hovedmenu"><a href="/pages/menukort">Menukort</a><a href="/produkter">Produkter</a><a href="/om-esmeralda-pizza">Om Esmeralda</a><a href="/anmeldelser">Anmeldelser</a><a href="${CLUB}">Pizza Club</a><a href="/kontakt">Kontakt os</a></nav>
+<nav id="lh-menu" class="lh-nav" aria-label="Hovedmenu"><a href="/pages/menukort">Menukort</a><a href="/produkter">Produkter</a><a href="/om-esmeralda-pizza">Om Esmeralda</a><a href="${CLUB}">Pizza Club</a><a href="/kontakt">Kontakt os</a></nav>
 <div class="lh-header__cta"><a class="lh-btn" href="/bordbooking">Book bord</a><a class="lh-btn lh-btn--accent" href="${ORDER}">Bestil her</a></div>
 <button class="lh-menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="lh-menu" data-lh-menu-button><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></header>`;
@@ -53,7 +49,7 @@ const footer = `<footer class="lh-footer"><div class="lh-wrap">
 <div>${logo('/_light/logo-light.png', 150, 32)}<p style="margin-top:14px">En bid af det italienske køkken i hjertet af Amager</p>
 <div class="lh-social"><a href="https://www.facebook.com/esmeraldapizza" aria-label="Facebook"><img src="${asset('942b444834cc516189253f8f.svg')}" alt=""></a><a href="https://www.instagram.com/esmeraldapizza.dk" aria-label="Instagram"><img src="${asset('77bbdad7cbe18df8c75a6bd2.svg')}" alt=""></a><a href="https://www.tiktok.com/@esmeraldapizza.dk" aria-label="TikTok"><img src="${asset('ff1e7da5bf5b4fcaf710ab4c.svg')}" alt=""></a></div></div>
 <nav aria-labelledby="lh-f-menu"><h2 id="lh-f-menu">Menu</h2><ul><li><a href="/menu/pizza">Pizza</a></li><li><a href="/menu/burger">Burgere</a></li><li><a href="/menu/pasta">Pasta</a></li><li><a href="/menu/a-la-carte">A la carte</a></li></ul></nav>
-<nav aria-labelledby="lh-f-info"><h2 id="lh-f-info">Information</h2><ul><li><a href="/om-esmeralda-pizza">Om Esmeralda</a></li><li><a href="/produkter">Produkter</a></li><li><a href="/anmeldelser">Anmeldelser</a></li><li><a href="/kontakt">Kontakt</a></li><li><a href="/bordbooking">Book bord</a></li><li><a href="/faq">FAQ</a></li><li><a href="/nyhedsbrev">Tilmeld nyhedsbrev</a></li><li><a href="https://www.findsmiley.dk/1516306">Kontrolrapport</a></li><li><a href="${CLUB}">Esmeralda Pizza Club</a></li></ul></nav>
+<nav aria-labelledby="lh-f-info"><h2 id="lh-f-info">Information</h2><ul><li><a href="/om-esmeralda-pizza">Om Esmeralda</a></li><li><a href="/produkter">Produkter</a></li><li><a href="/kontakt">Kontakt</a></li><li><a href="/bordbooking">Book bord</a></li><li><a href="/faq">FAQ</a></li><li><a href="/nyhedsbrev">Tilmeld nyhedsbrev</a></li><li><a href="https://www.findsmiley.dk/1516306">Kontrolrapport</a></li><li><a href="${CLUB}">Esmeralda Pizza Club</a></li></ul></nav>
 <div><h2>Adresse</h2><ul><li><a href="https://maps.app.goo.gl/Dikr6qZoRsSUeesa6">Esmeralda Pizza &amp; Restaurant<br>Albaniensgade 6<br>2300 København S</a></li><li>Tlf: <a href="tel:+4532505040">+45 32 50 50 40</a></li><li>Email: <a href="mailto:info@esmeraldapizza.dk">info@esmeraldapizza.dk</a></li><li>Digifly ApS · Cvr: <a href="https://cvrapi.dk/virksomhed/dk/d2dk-invest-aps/43429256">43429256</a></li></ul></div>
 </div>
 <div class="lh-legal"><span>© 2026 Digifly ApS. Alle rettigheder forbeholdes.</span><a href="/privatlivspolitik">Privatlivspolitik</a><a href="/handelsbetingelser">Handelsbetingelser</a><a href="#" flowappz-cookie-command="manage-settings">Cookieindstillinger</a></div>
@@ -96,8 +92,8 @@ const home = `<main id="lh-main">
 </div></section>
 
 <section class="lh-wrap lh-reviews" aria-labelledby="lh-reviews-h" data-lh-review-section hidden>
-<div class="lh-head"><h2 id="lh-reviews-h" class="lh-serif lh-h2">Kundernes anmeldelser</h2><a class="lh-link" href="/anmeldelser">Se alle anmeldelser</a></div>
-<div class="lh-grid" data-lh-reviews="3"></div>
+<div class="lh-head"><h2 id="lh-reviews-h" class="lh-serif lh-h2">Kundernes anmeldelser</h2><button class="lh-link lh-pause" type="button" data-lh-pause hidden>Pause</button></div>
+<div class="lh-grid" data-lh-reviews="10"></div>
 </section>
 
 <section class="lh-band lh-section" aria-labelledby="lh-dishes-h"><div class="lh-wrap">
@@ -165,22 +161,10 @@ const home = `<main id="lh-main">
 </div></section>
 </main>`;
 
-const reviews = `<main id="lh-main" class="lh-page">
-${backLink('/', 'Til forsiden')}
-<div style="display:flex;flex-direction:column;gap:12px"><p class="lh-kicker">Esmeralda Pizza &amp; Restaurant</p><h1 class="lh-serif">Anmeldelser</h1>
-<p class="lh-muted" style="font-size:18px">Her vises anmeldelser, som restauranten har godkendt til offentlig visning.</p></div>
-<p class="lh-status" role="status" data-lh-status hidden></p>
-<div class="lh-review-list" data-lh-reviews="0"></div>
-<button class="lh-btn lh-btn--lg lh-more" type="button" data-lh-more hidden>Vis flere anmeldelser</button>
-</main>`;
-
-const REVIEWS_TITLE = 'Anmeldelser | Esmeralda Pizza &amp; Restaurant';
-const REVIEWS_DESCRIPTION = 'Læs hvad gæsterne siger om Esmeralda Pizza &amp; Restaurant på Albaniensgade 6 på Amager.';
-
-/** Replaces every occurrence of `from`, which must occur exactly `count` times. */
-function swap(html: string, from: string, to: string, count = 1) {
+/** Replaces `from`, which must occur exactly once. */
+function swap(html: string, from: string, to: string) {
   const parts = html.split(from);
-  if (parts.length - 1 !== count) sourceChanged(`"${from.slice(0, 60)}"`);
+  if (parts.length !== 2) sourceChanged(`"${from.slice(0, 60)}"`);
   return parts.join(to);
 }
 /** The complete element starting at `start`, which must open a <div>. */
@@ -196,7 +180,7 @@ function divAt(html: string, start: number) {
 }
 
 /** Keeps the pinned head (plus the light stylesheet), consent fragment and closing scripts around a new body. */
-export function lightShell(source: string, main: string, head: (head: string) => string = h => h): string {
+export function lightShell(source: string, main: string): string {
   const body = /<body( class="([^"]*)")?>/.exec(source);
   const consentAt = source.indexOf('<div flowappz-cookie-consent-container="true" class="flowappz-cookie-consent">');
   const consent = consentAt < 0 ? '' : divAt(source, consentAt);
@@ -204,17 +188,13 @@ export function lightShell(source: string, main: string, head: (head: string) =>
   const tailAt = consent ? source.indexOf('<script', consentAt + consent.length) : -1;
   if (!body || tailAt < 0 || source.lastIndexOf('<body') !== body.index) return sourceChanged('page structure');
   const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
-  return head(pinnedHead) + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
+  return pinnedHead + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
     + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
 }
 
 /** The light page for `path` (isLightRoute), built from the pinned HTML of lightSource(path). */
 export function lightPage(path: string, source: string): string {
   if (path === '/') return lightShell(source, home);
-  if (path === '/anmeldelser') return lightShell(source, reviews, head => swap(swap(swap(head,
-    'Pizza på Amager | Esmeralda Pizza &amp; Restaurant', REVIEWS_TITLE, 3),
-    'Nyd stenovnspizza, pasta, burgere og steaks hos Esmeralda på Albaniensgade 6 på Amager. Se menukortet, bestil takeaway eller book bord online.', REVIEWS_DESCRIPTION, 3),
-    '<link href="https://www.esmeraldapizza.dk" rel="canonical"/>', '<link href="https://www.esmeraldapizza.dk/anmeldelser" rel="canonical"/>'));
   const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
   if (!group) throw new Error(`Light design: no light page for ${path}`);
   return lightShell(source, group.main(path, source));
