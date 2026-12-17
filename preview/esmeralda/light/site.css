@@ -209,3 +209,81 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
  body.lh .lh-bar .lh-btn{width:100%;min-height:50px;font-family:inherit!important}
 }
 @media (prefers-reduced-motion:reduce){.lh-reviews .lh-grid{scroll-behavior:auto}}
+
+/* Booking page (src/lib/website-light-booking.ts). The flow's markup and the dark booking styles in the
+   pinned head are unchanged; these rules restyle it. #esmeralda-direct-booking keeps the head rules'
+   ID specificity, so every rule here is prefixed with .lh-book to win. The pinned head hides the mobile
+   bar on this page (as before), so the body needs no room for it. */
+body.lh:has(.lh-book){padding-bottom:0}
+.lh-book #esmeralda-direct-booking{display:block;margin:0;padding:0;color:#1C1A17;background:transparent;font-family:inherit;font-style:normal;text-align:left}
+.lh-book #esmeralda-direct-booking>.padding-section-medium{padding:56px 0 96px;background:transparent}
+.lh-book #esmeralda-direct-booking .container-large{max-width:1240px;margin:0 auto;padding:0 24px}
+.lh-book :is(label,input,select,textarea,legend,dt,dd){font-family:"Lh Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;font-style:normal}
+.lh-book :is(h1,h2,h3){font-family:"Lh Fraunces",Georgia,"Times New Roman",serif!important;font-weight:700;letter-spacing:-.01em;text-transform:none;color:#1C1A17}
+.lh-book #esmeralda-direct-booking .eb-intro{max-width:760px;margin-bottom:40px;display:flex;flex-direction:column;gap:12px}
+.lh-book #esmeralda-direct-booking .eb-intro h1{margin:0;font-size:56px;line-height:1.05}
+.lh-book #esmeralda-direct-booking .eb-intro .text-size-regular{font-size:18px;color:#5E574E}
+.lh-book #esmeralda-direct-booking .eb-eyebrow{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#8A5A00}
+.lh-book #esmeralda-direct-booking .eb-layout{grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:32px}
+.lh-book #esmeralda-direct-booking .eb-card{padding:40px;background:#fff;border:1px solid #EAE2D4;border-radius:24px;box-shadow:0 12px 32px rgba(28,26,23,.06)}
+.lh-book #esmeralda-direct-booking .eb-card h2{margin:0 0 4px;font-size:30px;line-height:1.15}
+.lh-book #esmeralda-direct-booking .eb-card h3{margin:0 0 8px;font-size:22px;line-height:1.2}
+.lh-book #esmeralda-direct-booking .eb-steps{gap:12px;margin:0 0 32px}
+.lh-book #esmeralda-direct-booking .eb-steps li{gap:10px;color:#5E574E;font-size:15px;font-weight:600;line-height:1.3;border-bottom:3px solid #EAE2D4;padding-bottom:14px}
+.lh-book #esmeralda-direct-booking .eb-steps li[aria-current=step]{border-color:#F5AA24;color:#1C1A17}
+.lh-book #esmeralda-direct-booking .eb-step-number{width:32px;min-width:32px;max-width:32px;height:32px;border:1.5px solid #D8CDBB;background:#fff;color:#5E574E;font-weight:700}
+.lh-book #esmeralda-direct-booking .eb-steps li[aria-current=step] .eb-step-number{background:#F5AA24;border-color:#F5AA24;color:#1C1A17}
+.lh-book #esmeralda-direct-booking .eb-field{gap:8px;margin:18px 0;font-size:15px;font-weight:600}
+.lh-book #esmeralda-direct-booking .eb-field label{margin:0;font-weight:600}
+.lh-book #esmeralda-direct-booking .eb-input{min-height:52px;padding:12px 16px;color:#1C1A17;background:#fff;border:1.5px solid #D8CDBB;border-radius:12px;color-scheme:light;font-size:16px;font-weight:400}
+.lh-book #esmeralda-direct-booking .eb-input:hover{border-color:#B9AC97}
+.lh-book #esmeralda-direct-booking .eb-input:focus{border-color:#1C1A17;outline:0}
+.lh-book #esmeralda-direct-booking .eb-input::placeholder{color:#8C8378}
+.lh-book #esmeralda-direct-booking :is(input,select,textarea,button,a):focus-visible{outline:3px solid #8A5A00;outline-offset:2px}
+.lh-book #esmeralda-direct-booking .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:0;padding:12px 28px;border-radius:999px;font-size:17px;font-weight:700;line-height:1.2;letter-spacing:0;text-transform:none;text-decoration:none;text-align:center}
+.lh-book #esmeralda-direct-booking .eb-primary{background:#F5AA24;border:1.5px solid #F5AA24;color:#1C1A17}
+.lh-book #esmeralda-direct-booking .eb-primary:hover{background:#E79A10;border-color:#E79A10;color:#1C1A17}
+.lh-book #esmeralda-direct-booking .eb-secondary{background:#fff;border:1.5px solid #1C1A17;color:#1C1A17;font-weight:600}
+.lh-book #esmeralda-direct-booking .eb-secondary:hover{background:#FBF7F0;color:#1C1A17}
+.lh-book #esmeralda-direct-booking #eb-search-form>.button{margin-top:8px}
+.lh-book #esmeralda-direct-booking .eb-time-group legend,.lh-book #esmeralda-direct-booking .eb-options legend{margin-bottom:12px;color:#1C1A17;font-weight:600}
+.lh-book #esmeralda-direct-booking .eb-times{gap:10px}
+.lh-book #esmeralda-direct-booking .eb-time{min-height:52px;padding:10px 6px;background:#fff;border:1.5px solid #D8CDBB;border-radius:12px;color:#1C1A17;font-size:17px;font-weight:600}
+.lh-book #esmeralda-direct-booking .eb-time:hover{border-color:#F5AA24;background:#FFF4DE}
+.lh-book #esmeralda-direct-booking .eb-status{background:#F3ECE0;color:#1C1A17;border:1px solid #EAE2D4;border-radius:12px}
+.lh-book #esmeralda-direct-booking .eb-error{background:#FDECEA;color:#7A1F14;border:1px solid #E3A29B;border-radius:12px}
+.lh-book #esmeralda-direct-booking .eb-summary{background:#FBF7F0;border:1px solid #EAE2D4;border-radius:16px;padding:20px}
+.lh-book #esmeralda-direct-booking .eb-summary dt{color:#5E574E}
+.lh-book #esmeralda-direct-booking .eb-summary dd{font-weight:600}
+.lh-book #esmeralda-direct-booking .eb-reference{color:#8A5A00;font-size:20px}
+.lh-book #esmeralda-direct-booking .eb-help{color:#5E574E;font-size:14px;font-weight:400}
+.lh-book #esmeralda-direct-booking :is(.eb-help a,.eb-aside a,#eb-success-step p a){color:#1C1A17;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.lh-book #esmeralda-direct-booking :is(.eb-help a,.eb-aside a,#eb-success-step p a):hover{color:#8A5A00}
+.lh-book #esmeralda-direct-booking .eb-option{border:1.5px solid #D8CDBB;border-radius:12px;background:#fff;font-weight:400}
+.lh-book #esmeralda-direct-booking .eb-option input{accent-color:#8A5A00}
+.lh-book #esmeralda-direct-booking #eb-success-step{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.lh-book #esmeralda-direct-booking #eb-success-step .eb-summary{align-self:stretch}
+.lh-book #esmeralda-direct-booking .eb-aside{padding:28px;background:#F3ECE0;border-radius:24px}
+.lh-book #esmeralda-direct-booking .eb-aside-section{border-bottom:1px solid #E0D5C3;margin-bottom:20px;padding-bottom:20px;display:flex;flex-direction:column;gap:8px;color:#3F3A34}
+.lh-book #esmeralda-direct-booking .eb-aside-section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.lh-book #esmeralda-direct-booking .eb-aside h2{margin:0;font-size:20px;line-height:1.25}
+.lh-book #esmeralda-direct-booking .eb-hours>div{margin:4px 0}
+.lh-book #esmeralda-direct-booking .eb-hours dd{font-weight:600}
+@media (max-width:991px){
+ .lh-book #esmeralda-direct-booking .eb-layout{grid-template-columns:minmax(0,1fr)}
+ .lh-book #esmeralda-direct-booking .eb-aside-section{margin:0;padding:0;border:0}
+}
+@media (max-width:767px){
+ .lh-book #esmeralda-direct-booking>.padding-section-medium{padding:24px 0 56px}
+ .lh-book #esmeralda-direct-booking .container-large{padding:0 16px}
+ .lh-book #esmeralda-direct-booking .eb-intro{margin-bottom:24px;gap:8px}
+ .lh-book #esmeralda-direct-booking .eb-intro h1{font-size:40px;line-height:1.08}
+ .lh-book #esmeralda-direct-booking .eb-intro .text-size-regular{font-size:17px}
+ .lh-book #esmeralda-direct-booking .eb-card{padding:20px;border-radius:20px}
+ .lh-book #esmeralda-direct-booking .eb-card h2{font-size:26px}
+ .lh-book #esmeralda-direct-booking .eb-steps{gap:8px;margin-bottom:24px}
+ .lh-book #esmeralda-direct-booking .eb-steps li{font-size:13px;gap:6px}
+ .lh-book #esmeralda-direct-booking .button{width:100%}
+ .lh-book #esmeralda-direct-booking .eb-actions{flex-direction:column-reverse}
+ .lh-book #esmeralda-direct-booking .eb-aside{padding:24px 20px;border-radius:20px}
+}
