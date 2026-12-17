@@ -57,7 +57,9 @@ export function emailChannel(contact: ProviderContact | null, email: string) {
     return emailIdentifier(contact, email)?.channels?.email;
 }
 const providerSource = { checkout: 'orderfly-checkout', game: 'orderfly-game', loyalty: 'orderfly-loyalty' } as const;
-export function consentPayload(event: ConsentEvent) {
+// `clubMember`: the contact is an active Club member when the job runs (the worker
+// reads it), so a member's later checkout consent keeps the Omnisend Club mark.
+export function consentPayload(event: ConsentEvent, clubMember = event.source === 'loyalty') {
     const at = new Date(event.capturedAt).toISOString();
     if (event.action === 'unsubscribe')
         return { identifiers: [{ type: 'email', id: event.email, channels: { email: { status: 'unsubscribed', statusChangedAt: at } } }],
@@ -66,9 +68,17 @@ export function consentPayload(event: ConsentEvent) {
         identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false,
                 channels: { email: { status: 'subscribed', statusChangedAt: at } },
                 consent: { source: providerSource[event.source], createdAt: at } }],
-        customProperties: { orderfly_brand_id: event.brandId, orderfly_consent_id: event.id,
-            orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source },
+        customProperties: { ...consentProperties(event), ...(clubMember ? { orderfly_club_member: true } : {}) },
     };
+}
+function consentProperties(event: ConsentEvent) {
+    return { orderfly_brand_id: event.brandId, orderfly_consent_id: event.id,
+        orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source };
+}
+// For an existing subscriber, Club membership changes neither the subscription nor the
+// recorded origin of that consent; it only marks the contact as a Club member.
+export function membershipPayload(event: ConsentEvent) {
+    return { identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false }], customProperties: { orderfly_club_member: true } };
 }
 // Current explicit signup can renew consent only after a dated opt-out.
 // A legacy boolean or a retry retains its original event/time and cannot do so.

@@ -31,6 +31,31 @@ contact. Already subscribed means confirmed sync, with no second POST.
 The shared provider reports an already subscribed contact distinctly: checkout
 records the contact as confirmed, while Games records its established
 `accepted` (no provider change) outcome.
+Club membership (release 1.19.1): when the worker runs a consent job, it reads
+whether the e-mail belongs to an active Club member of the brand (the
+`loyaltyMemberIdentities` document, which is removed when a membership is
+deleted, and its active member). A discount-card holder counts only once they
+have a stamp card, the same rule as the member portal. A member's job sends the Omnisend property `orderfly_club_member:
+true`, whatever the source of the event, so a later checkout consent keeps the
+mark. When the contact is already a newsletter subscriber, the provider sends
+one contact update with only that property (and `sendWelcomeMessage: false`,
+so Omnisend sends no welcome message of its own); the subscription status and the
+original consent properties (`orderfly_consent_source`, `orderfly_consent_id`,
+version, location) are left unchanged. The Omnisend Club segment therefore
+matches `orderfly_consent_source = loyalty` or `orderfly_club_member = true`.
+Deleting a membership does not remove an existing Omnisend mark, as the
+retained loyalty consent source was not removed before either.
+The migration `esmeralda-club-omnisend-backfill-2026-12-16` re-queues once the
+latest synced subscription of every active Esmeralda Club member's marketing
+contact (not an opt-out, a suppressed contact, a pending job or a job the
+worker holds), so members who were already subscribers get the property. Its
+items hold only member ids and hashed contact keys; the contact and job carry a
+`backfill` mark, so a rerun plans nothing. It plans only once
+`https://orderfly.dk/api/health` reports at least release 1.19.1, because an
+older worker would mark a re-queued job synced without sending the property. It
+waits up to 20 minutes for the release to serve (the workflow allows 30); if the
+deployment takes longer, the run fails and the failed Firestore migration
+workflow is re-run once the release serves.
 Opt-outs remain protected by the event timestamp. The paid-order event release
 switch is separate and remains disabled.
 

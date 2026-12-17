@@ -49,6 +49,8 @@ test('#71 consent write is atomic on tenant mismatch and never grants SMS or tra
  const db=database();await assert.rejects(recordNewsletterConsent(db,{...consent,brandId:'other'}),/scope/);assert.equal(db.rows.size,1);
  const payload=consentPayload({...consent,email:'buyer@example.test',id:'event',capturedAt:Date.now(),source:'checkout',channel:'email',wording:'test'});
  assert.equal(payload.identifiers.length,1);assert.deepEqual(Object.keys(payload.identifiers[0].channels),['email']);assert.equal(payload.identifiers[0].sendWelcomeMessage,false);assert.equal(payload.trackingConsents,undefined);
+ assert.equal(payload.customProperties.orderfly_club_member,undefined);
+ assert.equal(consentPayload({...consent,email:'buyer@example.test',id:'event',capturedAt:Date.now(),source:'checkout',channel:'email',wording:'test'},true).customProperties.orderfly_club_member,true);
 });
 test('#71 provider opt-out is never overwritten and account mismatch blocks sending',async()=>{
  let writes=0;

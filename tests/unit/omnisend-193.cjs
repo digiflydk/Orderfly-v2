@@ -75,6 +75,19 @@ test('#193 provider already subscribed after uncertain reply is confirmed withou
  assert.equal(writes,0);
 });
 
+test('#193 Club sign-up by an existing subscriber marks the membership without changing the subscription',async()=>{
+ const posts=[];
+ const provider=new Omnisend(brand,async(url,init)=>{
+  if(init.method==='POST')posts.push(JSON.parse(init.body));
+  return Response.json({contacts:[{identifiers:[{type:'email',id:consent.email,channels:{email:{status:'subscribed'}}}]}]});
+ });
+ assert.equal(await provider.sync({...consent,id:'synthetic-loyalty',source:'loyalty',channel:'email',capturedAt:Date.now(),wording:'fixture'}),'already_subscribed');
+ assert.equal(posts.length,1);
+ assert.deepEqual(posts[0].identifiers,[{type:'email',id:consent.email,sendWelcomeMessage:false}]);
+ // The original consent's origin stays untouched; only the membership is added.
+ assert.deepEqual(posts[0].customProperties,{orderfly_club_member:true});
+});
+
 test('#193 checkout worker confirms an existing subscriber without a second provider write',async()=>{
  const previous=process.env.ORDERFLY_OMNISEND_BRANDS;
  process.env.ORDERFLY_OMNISEND_BRANDS=JSON.stringify([brand]);
@@ -91,6 +104,37 @@ test('#193 checkout worker confirms an existing subscriber without a second prov
   assert.equal(result.synced,1);
   assert.equal(db.rows.get('marketingOutbox/'+id).state,'synced');
   assert.equal(writes,0);
+ } finally {if(previous===undefined)delete process.env.ORDERFLY_OMNISEND_BRANDS;else process.env.ORDERFLY_OMNISEND_BRANDS=previous;}
+});
+
+test('#193 a Club member keeps the membership when a later checkout consent reaches an existing subscriber',async()=>{
+ const previous=process.env.ORDERFLY_OMNISEND_BRANDS;
+ process.env.ORDERFLY_OMNISEND_BRANDS=JSON.stringify([brand]);
+ try {
+  const db=memoryDb();
+  db.rows.set('customers/synthetic-customer',{brandId:brand.brandId,normalizedEmail:consent.email,marketingConsent:false});
+  const id=await recordNewsletterConsent(db,consent);
+  // The customer is an active Club member (the identity is removed when the membership is deleted).
+  const identity=require('node:crypto').createHash('sha256').update(JSON.stringify(['loyalty-member',brand.brandId,consent.email])).digest('hex');
+  db.rows.set('loyaltyMemberIdentities/'+identity,{brandId:brand.brandId,memberId:'member'});
+  const sync=async member=>{
+   db.rows.set('loyaltyMembers/member',{brandId:brand.brandId,status:'active',...member});
+   db.rows.set('marketingOutbox/'+id,{...db.rows.get('marketingOutbox/'+id),state:'pending',attempts:0,lease:null,nextAttemptAt:0});
+   const posts=[];
+   const result=await runMarketingWorker(db,Date.now()+1,config=>new Omnisend(config,async(url,init)=>{
+    if(init.method==='POST')posts.push(JSON.parse(init.body));
+    if(url.endsWith('brands/current'))return Response.json({brandID:brand.omnisendBrandId});
+    return Response.json({contacts:[{identifiers:[{type:'email',id:consent.email,channels:{email:{status:'subscribed'}}}]}]});
+   }));
+   assert.equal(result.synced,1);
+   return posts;
+  };
+  const mark=[{identifiers:[{type:'email',id:consent.email,sendWelcomeMessage:false}],customProperties:{orderfly_club_member:true}}];
+  assert.deepEqual(await sync({}),mark);
+  // A discount-card holder counts once they have a stamp card, like the member portal.
+  assert.deepEqual(await sync({membershipOrigin:'discount_invitation'}),[]);
+  assert.deepEqual(await sync({membershipOrigin:'discount_invitation',currentCardId:'card'}),mark);
+  assert.deepEqual(await sync({status:'deleted'}),[]);
  } finally {if(previous===undefined)delete process.env.ORDERFLY_OMNISEND_BRANDS;else process.env.ORDERFLY_OMNISEND_BRANDS=previous;}
 });
 
