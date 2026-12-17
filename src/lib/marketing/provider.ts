@@ -83,7 +83,7 @@ export class Omnisend {
         // The provider lookup is the idempotent confirmation of that consent.
         // A Club member is still marked as one on the existing subscriber.
         if (channel?.status === 'subscribed') {
-            if (clubMember) await this.api('contacts', membershipPayload(event));
+            if (clubMember) await this.api('contacts', membershipPayload(event, channel));
             return 'already_subscribed';
         }
         // A retry cannot advance the event time. Only a newly submitted, current

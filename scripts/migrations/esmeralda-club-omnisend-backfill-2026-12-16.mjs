@@ -3,10 +3,12 @@ import { createHash } from 'node:crypto';
 export const description = 'Sync the newsletter contact of every active Esmeralda Club member once more, so Omnisend also marks members who were already newsletter subscribers when they joined the Club.';
 
 export const BRAND_ID = 'oeypKaMyYcQjIwaa1PtV';
-export const MARK = 'club-omnisend-2026-12-16';
+// The first run (release 1.19.1, mark club-omnisend-2026-12-16) re-queued the members, but Omnisend
+// rejected the update without the email channel (HTTP 400); release 1.19.2 sends it, so the run repeats.
+export const MARK = 'club-omnisend-2026-12-17';
 // Only a worker from this release sends the membership; an older one would mark a re-queued job synced
 // without it, and the contact would then already count as done. So the migration waits for the release.
-export const RELEASE = '1.19.1';
+export const RELEASE = '1.19.2';
 export const live = {
   version: async () => { const res = await fetch('https://orderfly.dk/api/health', { signal: AbortSignal.timeout(10_000) });
     return res.ok ? (await res.json()).version : null; },
@@ -31,10 +33,13 @@ async function awaitRelease() {
 const memberContactKey = member => member?.brandId === BRAND_ID && member.status === 'active' && typeof member.normalizedEmail === 'string'
   && (member.membershipOrigin !== 'discount_invitation' || !!member.currentCardId)
   ? createHash('sha256').update(`${BRAND_ID}\n${member.normalizedEmail.trim().toLowerCase()}`).digest('hex') : null;
-// Not yet backfilled, and its latest consent is a subscription that is synced and idle: the worker reads the
-// membership when it runs the job again. A pending job needs nothing; an opt-out or a suppressed contact is left.
-const eligible = (contact, event, job) => contact?.brandId === BRAND_ID && contact.backfill !== MARK && contact.state === 'synced'
-  && event?.brandId === BRAND_ID && event.action !== 'unsubscribe' && job?.brandId === BRAND_ID && job.state === 'synced' && !job.lease;
+// Not yet backfilled, and its latest consent is a subscription that is idle and synced, or failed on the
+// rejected membership update: the worker reads the membership when it runs the job again. A pending job
+// needs nothing; an opt-out or a suppressed contact is left.
+const settled = (contact, job) => (contact.state === 'synced' && job.state === 'synced')
+  || (contact.state === 'failed' && job.state === 'failed' && job.lastError === 'provider_http_400');
+const eligible = (contact, event, job) => contact?.brandId === BRAND_ID && contact.backfill !== MARK
+  && event?.brandId === BRAND_ID && event.action !== 'unsubscribe' && job?.brandId === BRAND_ID && !job.lease && settled(contact, job);
 
 // Reads only. Items hold the member id and the hashed contact key, no e-mail addresses.
 export async function plan(db) {

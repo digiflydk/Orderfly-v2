@@ -38,6 +38,9 @@ async function fixture(){
  add('other',{brandId:'otherBrand'});
  add('invitee',{member:{membershipOrigin:'discount_invitation'}});   // discount card only, no stamp card
  add('carded',{member:{membershipOrigin:'discount_invitation',currentCardId:'c'}});
+ // The first run's update was rejected by Omnisend (HTTP 400); other failures are left to the worker's retry.
+ add('rejected',{contact:{state:'failed',backfill:'club-omnisend-2026-12-16'},job:{state:'failed',lastError:'provider_http_400',backfill:'club-omnisend-2026-12-16'}});
+ add('retrying',{contact:{state:'failed'},job:{state:'failed',lastError:'provider_http_503',nextAttemptAt:5}});
  m.live.version=async()=>m.RELEASE;m.live.wait=async()=>{};
  return {m,data,key,...fakeDb(data)};
 }
@@ -45,18 +48,18 @@ async function fixture(){
 test('re-syncs once the idle, subscribed contact of every active Esmeralda Club member, without personal data',async()=>{
  const {m,data,key,db,writes}=await fixture();
  const items=await m.plan(db);
- assert.deepEqual(items.map(i=>i.memberId).sort(),['m-carded','m-later','m-member']);
+ assert.deepEqual(items.map(i=>i.memberId).sort(),['m-carded','m-later','m-member','m-rejected']);
  assert.equal(writes.length,0);
  assert.doesNotMatch(JSON.stringify(items),/@/);
  for(const item of items)await m.applyItem(db,item);
- for(const name of ['member','later','carded']){
+ for(const name of ['member','later','carded','rejected']){
   const j=data.get(`marketingOutbox/e-${name}`);
   assert.equal(j.state,'pending');assert.equal(j.attempts,0);assert.equal(j.backfill,m.MARK);assert(j.nextAttemptAt<=Date.now());
   assert.equal(data.get(`marketingContacts/${key(name)}`).backfill,m.MARK);
  }
- for(const name of ['optout','suppressed','queued','busy','deleted','invitee'])assert.equal(data.get(`marketingOutbox/e-${name}`).backfill,undefined,name);
+ for(const name of ['optout','suppressed','queued','busy','deleted','invitee','retrying'])assert.equal(data.get(`marketingOutbox/e-${name}`).backfill,undefined,name);
  // Idempotent: after the worker has synced them again, a rerun plans nothing.
- for(const name of ['member','later','carded'])data.set(`marketingOutbox/e-${name}`,{...data.get(`marketingOutbox/e-${name}`),state:'synced'});
+ for(const name of ['member','later','carded','rejected'])data.set(`marketingOutbox/e-${name}`,{...data.get(`marketingOutbox/e-${name}`),state:'synced'});
  assert.deepEqual(await m.plan(db),[]);
 });
 
@@ -75,13 +78,13 @@ test('apply stops when the membership, contact or job changed after the preview'
 });
 
 test('waits until the membership-aware release serves, so an older worker cannot consume the backfill',async()=>{
- for(const [version,ok] of [['1.19.0',false],['1.9.9',false],[null,false],['1.19.1',true],['1.20.0',true],['2.0.0',true]]){
+ for(const [version,ok] of [['1.19.1',false],['1.9.9',false],[null,false],['1.19.2',true],['1.20.0',true],['2.0.0',true]]){
   const {m,db}=await fixture();let waits=0;m.live.version=async()=>version;m.live.wait=async()=>{waits++;};
-  if(ok){assert.equal((await m.plan(db)).length,3);assert.equal(waits,0);}
+  if(ok){assert.equal((await m.plan(db)).length,4);assert.equal(waits,0);}
   else{await assert.rejects(m.plan(db),/re-run once release/);assert.equal(waits,40);}
  }
  // The release starts serving while the run waits.
- const {m,db}=await fixture();const served=['1.19.0',null,'1.19.1'];let waits=0;
+ const {m,db}=await fixture();const served=['1.19.1',null,'1.19.2'];let waits=0;
  m.live.version=async()=>{if(!served.length)throw new Error('down');return served.shift();};m.live.wait=async()=>{waits++;};
- assert.equal((await m.plan(db)).length,3);assert.equal(waits,2);
+ assert.equal((await m.plan(db)).length,4);assert.equal(waits,2);
 });

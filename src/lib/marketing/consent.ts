@@ -76,9 +76,12 @@ function consentProperties(event: ConsentEvent) {
         orderfly_location_id: event.locationId, orderfly_consent_version: event.version, orderfly_consent_source: event.source };
 }
 // For an existing subscriber, Club membership changes neither the subscription nor the
-// recorded origin of that consent; it only marks the contact as a Club member.
-export function membershipPayload(event: ConsentEvent) {
-    return { identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false }], customProperties: { orderfly_club_member: true } };
+// recorded origin of that consent; it only marks the contact as a Club member. Omnisend
+// requires the email channel on an email identifier, so the current one is sent back unchanged.
+export function membershipPayload(event: ConsentEvent, channel: NonNullable<ReturnType<typeof emailChannel>>) {
+    return { identifiers: [{ type: 'email', id: event.email, sendWelcomeMessage: false,
+        channels: { email: { status: channel.status, ...(channel.statusChangedAt ? { statusChangedAt: channel.statusChangedAt } : {}) } } }],
+        customProperties: { orderfly_club_member: true } };
 }
 // Current explicit signup can renew consent only after a dated opt-out.
 // A legacy boolean or a retry retains its original event/time and cannot do so.
