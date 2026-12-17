@@ -4,7 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
-| 1.19.1 | 2026-12-16 | #977 | Every Esmeralda Club member is now marked as a Club member in the newsletter system, also members who already received the newsletter before they joined, so Club e-mails such as the welcome mail reach all members; their existing newsletter sign-up is left as it was. |
+| 1.19.1 | 2026-12-17 | #977 | Every Esmeralda Club member is now marked as a Club member in the newsletter system, also members who already received the newsletter before they joined, so Club e-mails such as the welcome mail reach all members; their existing newsletter sign-up is left as it was. |
 | 1.19.0 | 2026-12-16 | #980, PR #981 | Staff can mark a product "Udsolgt i dag" (sold out today) for their own location, so customers see it greyed out and cannot order it, not even for a later pickup, until the marking resets by itself at the next opening or staff remove it. |
 | 1.18.0 | 2026-12-16 | #978 | Customers who have not bought for 3, 6 or 9 weeks (webshop, Dully or Club) are sent to Omnisend so they can get a "we miss you" mail with a free tiramisu, 15 % or 25 % off, and Club members who come back 3–6 weeks after their last purchase get double stamps, shown at the counter and in their history.
 | 1.17.1 | 2026-12-16 | #975 | Extra items beyond an upsell offer are added to the same basket line instead of new lines, upsell sales are credited to the campaign that gave the price, the Esmeralda pizza menu rule for drinks is now stored as menu data instead of special code, and two terminal tests run again before every release. |
