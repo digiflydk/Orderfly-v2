@@ -34,7 +34,8 @@ for(const width of [390,1440])test(`light booking steps at ${width}px`,{timeout:
   await page.locator('[flowappz-cookie-command="reject-all"]').click();
   await expect(page.locator('main#lh-main.lh-book #esmeralda-direct-booking')).toHaveCount(1);
   await expect(page.locator('.lh-header')).toBeVisible();
-  await expect(page.locator('.esmeralda-mobile-cta')).toBeHidden();
+  // The sticky mobile bar shows here too (the pinned head hides the old one with !important).
+  if(width<768)await expect(page.locator('.lh-bar')).toBeVisible();else await expect(page.locator('.esmeralda-mobile-cta')).toBeHidden();
   assert.equal(await page.locator('#esmeralda-direct-booking .eb-card').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 255, 255)');
   await page.locator('#eb-party').selectOption('4');
   const time=page.locator('[data-booking-time]').first();
