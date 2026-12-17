@@ -25,12 +25,12 @@ export const isLightRoute = (path: string) => path === '/' || Object.hasOwn(ALIA
 export const lightSource = (path: string) => ALIAS[path] ?? path;
 const TYPES = {css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8', png: 'image/png', woff2: 'font/woff2'} as const;
 export const LIGHT_FILES: Readonly<Record<string, {file: string; type: string}>> = Object.fromEntries(
-  ['site.css', 'site.js', 'logo-dark.png', 'logo-light.png', 'fraunces.woff2', 'inter.woff2']
+  ['site.css', 'site.js', 'logo-dark.png', 'logo-light.png', 'oswald.woff2', 'figtree.woff2']
     .map(file => [`/_light/${file}`, {file, type: TYPES[file.split('.').pop() as keyof typeof TYPES]}]));
 
 const ORDER = 'https://esmeralda.dully.io/';
 const CLUB = 'https://esmeralda.orderfly.dk/club';
-const VERSION = 'v=1';
+const VERSION = 'v=2';
 const asset = (id: string) => `/_assets/${id}`;
 const pin = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const phone = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>';
@@ -203,7 +203,7 @@ export function lightShell(source: string, main: string, head: (head: string) =>
   // The closing scripts follow the consent fragment (and the old mobile button on the pages that have one).
   const tailAt = consent ? source.indexOf('<script', consentAt + consent.length) : -1;
   if (!body || tailAt < 0 || source.lastIndexOf('<body') !== body.index) return sourceChanged('page structure');
-  const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
+  const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
   return head(pinnedHead) + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
     + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
 }

@@ -1,7 +1,7 @@
 // Light design (src/lib/website-light-design.ts): test host only until LIGHT_DESIGN_PUBLIC, kept consent/SEO/scripts, own assets.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {LIGHT_DESIGN_PUBLIC,LIGHT_FILES,lightPage}=loadTs('src/lib/website-light-design.ts');
+const {LIGHT_DESIGN_PUBLIC,LIGHT_FILES,isLightRoute,lightPage}=loadTs('src/lib/website-light-design.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
@@ -11,7 +11,7 @@ const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return awai
 test('the test host shows the light homepage and reviews page; production keeps the current site',async()=>{
  assert.equal(LIGHT_DESIGN_PUBLIC,false,'go-live is a separate release');
  const home=await (await preview('/')).text();
- assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=1')&&home.includes('/_light/site.js?v=1'));
+ assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=2')&&home.includes('/_light/site.js?v=2'));
  assert.match(home,/<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant<\/h1>/);
  assert.ok(home.includes('data-lh-review-section')&&home.includes('href="/anmeldelser"'));
  assert.ok(home.includes('class="esmeralda-mobile-cta lh-bar"'),'own mobile bar stops the pinned script from adding the old one');
@@ -28,6 +28,11 @@ test('the test host shows the light homepage and reviews page; production keeps 
  assert.equal((await live('/anmeldelser')).status,404);
  assert.ok(!(await (await live('/sitemap.xml')).text()).includes('/anmeldelser'));
  for(const path of Object.keys(LIGHT_FILES))assert.equal((await live(path)).status,404,path);
+});
+
+test('every light page has exactly one sticky mobile bar',async()=>{
+ const paths=Object.keys(manifest.routes).filter(isLightRoute);assert.ok(paths.length>100);
+ for(const path of paths){const r=await preview(path);if(r.status===308)continue;assert.equal(r.status,200,path);const html=await r.text();assert.equal(html.split('class="esmeralda-mobile-cta lh-bar"').length,2,path);}
 });
 
 test('light assets are served with their own type, and a changed source page fails closed',async()=>{

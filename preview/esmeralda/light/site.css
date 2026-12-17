@@ -2,15 +2,15 @@
    Webflow styles in the page head keep serving the cookie banner and Club popup. Webflow forces its
    fonts on p, li, buttons and headings with !important, so the fonts here are !important too;
    :where() keeps the element resets as weak as Webflow's own, so every class below still wins. */
-@font-face{font-family:"Lh Fraunces";src:url(/_light/fraunces.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"Lh Inter";src:url(/_light/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Lh Oswald";src:url(/_light/oswald.woff2) format("woff2");font-weight:200 700;font-display:swap}
+@font-face{font-family:"Lh Figtree";src:url(/_light/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 body.lh{margin:0;background:#FBF7F0}
 body.lh [hidden]{display:none!important}
-.lh-root{color:#1C1A17;font-family:"Lh Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.lh-root{color:#1C1A17;font-family:"Lh Figtree",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
 .lh-root *,.lh-root *::before,.lh-root *::after{box-sizing:border-box}
 .lh-root img{max-width:100%;height:auto}
-.lh-root :is(p,li,a,span,b,small,strong,button,h1,h2,h3){font-family:"Lh Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;font-style:normal}
-.lh-root :is(.lh-serif,.lh-quote,.lh-badge strong){font-family:"Lh Fraunces",Georgia,"Times New Roman",serif!important}
+.lh-root :is(p,li,a,span,b,small,strong,button,h1,h2,h3){font-family:"Lh Figtree",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;font-style:normal}
+.lh-root :is(.lh-serif,.lh-badge strong){font-family:"Lh Oswald","Arial Narrow",sans-serif!important}
 :where(.lh-root) :is(h1,h2,h3,p,ul,ol,li){margin:0;color:inherit;text-transform:none;line-height:inherit}
 :where(.lh-root) :is(h1,h2,h3){font-weight:700}
 .lh-root a{color:#1C1A17}
@@ -20,7 +20,7 @@ body.lh [hidden]{display:none!important}
 .lh-skip{position:absolute;left:-9999px;top:0}
 .lh-skip:focus{left:16px;top:8px;z-index:100;background:#fff;padding:8px 12px;border-radius:8px}
 .lh-wrap{max-width:1240px;margin:0 auto;padding:0 24px}
-.lh-serif{font-weight:700;letter-spacing:-.01em}
+.lh-serif{font-weight:600;letter-spacing:.02em;text-transform:uppercase}
 .lh-kicker{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#8A5A00}
 .lh-muted{color:#5E574E}
 .lh-h2{font-size:44px;line-height:1.1}
@@ -82,7 +82,7 @@ body.lh [hidden]{display:none!important}
 .lh-reviews{padding-bottom:80px}
 .lh-review{background:#fff;border:1px solid #EAE2D4;border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:14px}
 .lh-stars{color:#B87400;font-size:20px;letter-spacing:2px;line-height:1}
-.lh-quote{font-size:21px;line-height:1.4;overflow-wrap:anywhere}
+.lh-quote{font-size:20px;font-weight:500;line-height:1.4;overflow-wrap:anywhere}
 .lh-review__meta{margin-top:auto;font-size:14px;color:#5E574E;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}
 .lh-review__meta b{color:#1C1A17}
 .lh-review__meta a{font-weight:600}
@@ -205,7 +205,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
  .lh-page h1{font-size:40px}
  .lh-page .lh-review{padding:20px}
  .lh-page .lh-more{align-self:stretch}
- body.lh .esmeralda-mobile-cta.lh-bar{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #EAE2D4;box-shadow:0 -6px 18px rgba(28,26,23,.08)}
+ body.lh .esmeralda-mobile-cta.lh-bar{display:grid!important;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #EAE2D4;box-shadow:0 -6px 18px rgba(28,26,23,.08)}
  body.lh .lh-bar .lh-btn{width:100%;min-height:50px;font-family:inherit!important}
 }
 @media (prefers-reduced-motion:reduce){.lh-reviews .lh-grid{scroll-behavior:auto}}
@@ -213,7 +213,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
 /* Product and campaign pages (src/lib/website-light-products.ts) */
 .lh-crumbs{display:flex;flex-wrap:wrap;gap:8px;padding-top:24px;font-size:14px;color:#5E574E}
 .lh-root .lh-crumbs a{color:#5E574E}
-.lh-root .lh-serif span{font-family:"Lh Fraunces",Georgia,"Times New Roman",serif!important}
+.lh-root .lh-serif span{font-family:"Lh Oswald","Arial Narrow",sans-serif!important}
 .lh-hero--product{padding-top:32px}
 .lh-hero--product .lh-hero__media img{aspect-ratio:3/2;object-fit:contain;background:#fff;border:1px solid #EAE2D4;padding:16px}
 .lh-hero--product .lh-hero__media img[width="1100"]{aspect-ratio:1/1;background:transparent;border:0;padding:0}
@@ -293,7 +293,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
 .lh-info-sec--end{padding-top:0;padding-bottom:80px}
 .lh-info-intro{display:flex;flex-direction:column;gap:14px;max-width:720px;margin-bottom:40px}
 .lh-info-intro:last-child,.lh-split__text .lh-info-intro,.lh-page .lh-info-intro{margin-bottom:0}
-.lh-root :is(.lh-info-h1,.lh-info-intro h1,.lh-prose :is(h1,h2,h3),.lh-faq h2){font-family:"Lh Fraunces",Georgia,"Times New Roman",serif!important;font-weight:700;letter-spacing:-.01em}
+.lh-root :is(.lh-info-h1,.lh-info-intro h1,.lh-prose :is(h1,h2,h3),.lh-faq h2){font-family:"Lh Oswald","Arial Narrow",sans-serif!important;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
 .lh-info-h1,.lh-info-intro h1{font-size:56px;line-height:1.05;overflow-wrap:anywhere}
 .lh-info-intro>p:not(.lh-kicker){font-size:19px;color:#5E574E}
 .lh-info-dark .lh-info-intro>p:not(.lh-kicker){color:#E4DED4}
@@ -359,14 +359,13 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
 
 /* Booking page (src/lib/website-light-booking.ts). The flow's markup and the dark booking styles in the
    pinned head are unchanged; these rules restyle it. #esmeralda-direct-booking keeps the head rules'
-   ID specificity, so every rule here is prefixed with .lh-book to win. The pinned head hides the mobile
-   bar on this page (as before), so the body needs no room for it. */
-body.lh:has(.lh-book){padding-bottom:0}
+   ID specificity, so every rule here is prefixed with .lh-book to win. The pinned head hides the old mobile
+   bar on this page with !important, so the light bar overrides it with !important (see the mobile rules). */
 .lh-book #esmeralda-direct-booking{display:block;margin:0;padding:0;color:#1C1A17;background:transparent;font-family:inherit;font-style:normal;text-align:left}
 .lh-book #esmeralda-direct-booking>.padding-section-medium{padding:56px 0 96px;background:transparent}
 .lh-book #esmeralda-direct-booking .container-large{max-width:1240px;margin:0 auto;padding:0 24px}
-.lh-book :is(label,input,select,textarea,legend,dt,dd){font-family:"Lh Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;font-style:normal}
-.lh-book :is(h1,h2,h3){font-family:"Lh Fraunces",Georgia,"Times New Roman",serif!important;font-weight:700;letter-spacing:-.01em;text-transform:none;color:#1C1A17}
+.lh-book :is(label,input,select,textarea,legend,dt,dd){font-family:"Lh Figtree",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;font-style:normal}
+.lh-book :is(h1,h2,h3){font-family:"Lh Oswald","Arial Narrow",sans-serif!important;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:#1C1A17}
 .lh-book #esmeralda-direct-booking .eb-intro{max-width:760px;margin-bottom:40px;display:flex;flex-direction:column;gap:12px}
 .lh-book #esmeralda-direct-booking .eb-intro h1{margin:0;font-size:56px;line-height:1.05}
 .lh-book #esmeralda-direct-booking .eb-intro .text-size-regular{font-size:18px;color:#5E574E}
