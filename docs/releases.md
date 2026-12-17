@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.20.0 | 2026-12-17 | PR #983 | A new, light design for the Esmeralda homepage and a new reviews page can be seen on the test site web.orderfly.dk, with customer reviews near the top, a sticky header and, on mobile, sticky "Book bord" and "Bestil her" buttons; www.esmeraldapizza.dk is unchanged until the owner approves it. |
 | 1.19.2 | 2026-12-17 | #982 | The Club mark from release 1.19.1 now actually reaches the newsletter system: it was rejected for every member who already received the newsletter, so it is sent again for them, their newsletter sign-up still left as it was. |
 | 1.19.1 | 2026-12-17 | #977 | Every Esmeralda Club member is now marked as a Club member in the newsletter system, also members who already received the newsletter before they joined, so Club e-mails such as the welcome mail reach all members; their existing newsletter sign-up is left as it was. |
 | 1.19.0 | 2026-12-16 | #980, PR #981 | Staff can mark a product "Udsolgt i dag" (sold out today) for their own location, so customers see it greyed out and cannot order it, not even for a later pickup, until the marking resets by itself at the next opening or staff remove it. |

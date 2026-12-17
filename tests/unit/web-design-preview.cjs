@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const {loadTs} = require('../helpers/load-ts.cjs');
 const manifest = require('../../preview/esmeralda/manifest.json');
 // / is served with the review section inserted at response time (src/lib/website-reviews-section.ts).
-const expectedSha = require('../helpers/website-served-sha.cjs').servedSha(manifest);
+const expectedSha = require('../helpers/website-served-sha.cjs').servedSha(manifest,{light:true});
 const {WEBSITE_REDIRECTS}=require('../helpers/website-redirects.cjs');
 const lib = loadTs('src/lib/web-design-preview.ts');
 const server = loadTs('src/lib/web-design-preview-server.ts', {'../../preview/esmeralda/production-discovery.json':{default:require('../../preview/esmeralda/production-discovery.json')},'../../preview/esmeralda/manifest.json':{default:manifest}});
