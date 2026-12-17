@@ -192,7 +192,7 @@ export function lightShell(source: string, main: string): string {
     + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
 }
 
-/** The light page for `path` (isLightRoute), built from the pinned HTML of lightSource(path). */
+/** The light page for `path` (isLightRoute), built from the pinned HTML of the same path. */
 export function lightPage(path: string, source: string): string {
   if (path === '/') return lightShell(source, home);
   const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
