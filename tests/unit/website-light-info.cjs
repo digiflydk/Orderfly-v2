@@ -1,5 +1,5 @@
 // Light design info pages (src/lib/website-light-info.ts): every text and link of the pinned pages is kept on the
-// test host, the newsletter sign-up mount and consent fallback stay byte for byte, production serves the pinned pages.
+// test host, the newsletter sign-up mount and consent fallback stay byte for byte, production serves the same light pages.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {lightPage}=loadTs('src/lib/website-light-design.ts');
@@ -23,7 +23,7 @@ const text=html=>html.replace(/<!--.*?-->/gs,'').replace(/<[^>]+>/g,' ').replace
 const links=html=>[...html.matchAll(/<a\b[^>]*\shref="([^"]*)"/g)].map(m=>m[1]);
 const main=html=>{const at=html.indexOf('<main id="lh-main"');return html.slice(at,html.indexOf('</main>',at));};
 
-for(const [path,region] of Object.entries(REGIONS))test(`${path}: light page on the test host keeps all text and links; production is the pinned page`,async()=>{
+for(const [path,region] of Object.entries(REGIONS))test(`${path}: light page keeps all text and links on both hosts`,async()=>{
  const r=await server.webDesignPreviewResponse(req(path,'web.orderfly.dk'));assert.equal(r.status,200);
  const html=await r.text(),old=region(pinned(path)),now=main(html);
  assert.ok(html.includes('class="lh-root"')&&html.includes('/_light/site.css'),'light frame');
@@ -34,7 +34,7 @@ for(const [path,region] of Object.entries(REGIONS))test(`${path}: light page on 
  const head=pinned(path).slice(0,pinned(path).indexOf('<body'));
  assert.ok(html.startsWith(head.slice(0,head.indexOf('</head>'))),'pinned head kept');
  const prod=await live(path);assert.equal(prod.status,200);
- assert.equal(Buffer.from(await prod.arrayBuffer()).toString(),pinned(path),'production unchanged');
+ assert.equal(await prod.text(),html,'production serves the same light page');
 });
 
 test('the newsletter mount and consent fallback, the FAQ questions as headings and the contact anchor are kept',()=>{

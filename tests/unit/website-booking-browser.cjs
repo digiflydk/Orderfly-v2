@@ -63,7 +63,7 @@ for(const width of [390,1440])test(`booking URLs, VIP and uncertain recovery at 
   await page.reload();
   await expect(page).toHaveURL(/\/bordbooking\/bekr%C3%A6ftelse\?utm_campaign=synthetic-904$/);
   await expect(page.locator('#eb-success-step')).toBeVisible();
-  await expect(page.locator('.esmeralda-mobile-cta')).toHaveCount(0);
+  await expect(page.locator('.esmeralda-mobile-cta')).toHaveCount(1);await expect(page.locator('.esmeralda-mobile-cta.lh-bar')).toHaveCount(1); // only the light bar, no old one added
   assert.equal(confirmations.length,1);
   await page.goBack();await expect(page.locator('#eb-success-step')).toBeVisible();
   await page.reload();await expect(page.locator('#eb-success-step')).toBeVisible();

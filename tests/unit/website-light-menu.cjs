@@ -1,6 +1,6 @@
 // Light menu pages (src/lib/website-light-menu.ts): every owned page keeps its head, text, links and
-// closing scripts on the test host; production serves the pinned bytes; a changed source fails closed.
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib'),crypto=require('node:crypto');
+// closing scripts; production serves the same light pages; a changed source fails closed.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
@@ -57,12 +57,13 @@ test('/menu keeps the category filter markup the pinned Finsweet script and inli
  assert.match(html,/fs-cmsfilter-element="list" role="list" class="w-dyn-items/);
 });
 
-test('production serves the pinned menu pages unchanged',async()=>{
+test('production serves the same light menu pages as the test host',async()=>{
  process.env.ESMERALDA_PUBLIC_ENABLED='true';
  try{
   for(const route of ['/pages/menukort','/menu','/menu/pizza','/dishes/1-margherita-v']){
-   const bytes=Buffer.from(await (await server.webDesignPreviewResponse(req(route,'www.esmeraldapizza.dk'))).arrayBuffer());
-   assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),manifest.routes[route].sha256,route);
+   const html=await (await server.webDesignPreviewResponse(req(route,'www.esmeraldapizza.dk'))).text();
+   assert.ok(html.includes('class="lh-root"'),route);
+   assert.equal(html,await (await server.webDesignPreviewResponse(req(route,'web.orderfly.dk'))).text(),route);
   }
  }finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}
 });

@@ -1,8 +1,6 @@
 import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-routes';
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
-import { insertWebsiteReviews } from '@/lib/website-reviews-section';
-import { insertCampaignBanner, CAMPAIGN_IMAGES } from '@/lib/website-campaign-banner';
-import { LIGHT_DESIGN_PUBLIC, LIGHT_FILES, isLightRoute, lightPage } from '@/lib/website-light-design';
+import { CAMPAIGN_IMAGES, LIGHT_FILES, isLightRoute, lightPage } from '@/lib/website-light-design';
 import { FROST_SOURCE, FROST_PAGES, FROST_ROUTES, FROST_IMAGES, FROST_URLS, frostPage } from '@/lib/website-frost-products';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
@@ -52,8 +50,6 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
   }
   // Use the incoming handler URL without another parse/serialization of its query.
   // Next may already have normalized encoding; HTTP tests verify ordered decoded values.
-  // The light design: always on the test host, on www.esmeraldapizza.dk once LIGHT_DESIGN_PUBLIC is set.
-  const light = isLightRoute(path) && (!production || LIGHT_DESIGN_PUBLIC);
   const rawSearch = request.url.includes('?') ? request.url.slice(request.url.indexOf('?')).split('#')[0] : '';
   if (production) {
     const legacyTarget = resolveLegacyMpanelRedirect(path, rawSearch);
@@ -101,11 +97,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
       return Response.json({reviews:await esmeraldaWebsiteReviews()},{headers:{'Cache-Control':'no-store'}});
     } catch {return Response.json({reviews:[]},{status:503,headers:{'Cache-Control':'no-store'}});}
   }
-  if(path === '/_reviews/rotation.js') {
-    const script=await readFile(join(process.cwd(),'preview/esmeralda/adapters/website-reviews.js'));
-    return new Response(request.method==='HEAD'?null:script,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=300'}});
-  }
-  if ((!production || LIGHT_DESIGN_PUBLIC) && Object.hasOwn(LIGHT_FILES, path)) {
+  if (Object.hasOwn(LIGHT_FILES, path)) {
     const {file, type} = LIGHT_FILES[path];
     const bytes = await readFile(join(process.cwd(), 'preview/esmeralda/light', file));
     headers.set('Content-Type', type);
@@ -149,8 +141,8 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     if (bytes.length !== expected.size || sha(bytes) !== expected.sha256) throw new Error('Preview entry integrity mismatch');
     if(path==='/bordbooking') bytes=Buffer.from(insertWebsiteBooking(bytes.toString('utf8')));
     if(FROST_ROUTES.has(path)) bytes=Buffer.from(frostPage(path,bytes.toString('utf8')));
-    if(light) bytes=Buffer.from(lightPage(path,bytes.toString('utf8')));
-    else if(path==='/') bytes=Buffer.from(insertWebsiteReviews(insertCampaignBanner(bytes.toString('utf8'))));
+    // The light design (website-light-design.ts) replaces the visible body of every page.
+    if(isLightRoute(path)) bytes=Buffer.from(lightPage(path,bytes.toString('utf8')));
     headers.set('Content-Type', mime[expected.file.split('.').pop()!] ?? 'application/octet-stream');
     headers.set('Content-Length', String(bytes.length));
     const encoded = encodeWebsiteResponse(bytes, headers, request);

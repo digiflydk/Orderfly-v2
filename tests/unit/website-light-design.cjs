@@ -1,15 +1,14 @@
-// Light design (src/lib/website-light-design.ts): test host only until LIGHT_DESIGN_PUBLIC, kept consent/SEO/scripts, own assets.
+// Light design (src/lib/website-light-design.ts): live on both hosts, kept consent/SEO/scripts, own assets.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {LIGHT_DESIGN_PUBLIC,LIGHT_FILES,isLightRoute,lightPage}=loadTs('src/lib/website-light-design.ts');
+const {LIGHT_FILES,isLightRoute,lightPage}=loadTs('src/lib/website-light-design.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
 const preview=p=>server.webDesignPreviewResponse(req(p,'web.orderfly.dk'));
 const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return await server.webDesignPreviewResponse(req(p,'www.esmeraldapizza.dk'));}finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}};
 
-test('the test host shows the light homepage with rotating reviews and no reviews page; production keeps the current site',async()=>{
- assert.equal(LIGHT_DESIGN_PUBLIC,false,'go-live is a separate release');
+test('both hosts show the light homepage with rotating reviews and no reviews page',async()=>{
  const home=await (await preview('/')).text();
  assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=3')&&home.includes('/_light/site.js?v=3'));
  assert.match(home,/<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant<\/h1>/);
@@ -20,16 +19,20 @@ test('the test host shows the light homepage with rotating reviews and no review
  assert.doesNotMatch(home.slice(home.indexOf('<body')),/class="section_footer|id="es-customer-reviews/,'old body is replaced, not duplicated');
  assert.equal((await preview('/anmeldelser')).status,404);
 
- const prod=await (await live('/')).text();
- assert.ok(!prod.includes('body class="body lh"')&&!prod.includes('/_light/'),'production homepage is unchanged');
+ const prod=await live('/');assert.equal(prod.status,200);
+ assert.equal(await prod.text(),home,'production serves the same light page');
+ assert.equal(prod.headers.get('x-robots-tag'),null,'production stays indexable');
+ assert.doesNotMatch(home,/id="es-campaign"|_reviews\/rotation\.js/,'the old homepage insertions are gone');
  assert.equal((await live('/anmeldelser')).status,404);
+ assert.equal((await live('/_reviews/rotation.js')).status,404);
  assert.ok(!(await (await live('/sitemap.xml')).text()).includes('/anmeldelser'));
- for(const path of Object.keys(LIGHT_FILES))assert.equal((await live(path)).status,404,path);
+ for(const path of Object.keys(LIGHT_FILES))assert.equal((await live(path)).status,200,path);
 });
 
-test('every light page has exactly one sticky mobile bar',async()=>{
- const paths=Object.keys(manifest.routes).filter(isLightRoute);assert.ok(paths.length>100);
- for(const path of paths){const r=await preview(path);if(r.status===308)continue;assert.equal(r.status,200,path);const html=await r.text();assert.equal(html.split('class="esmeralda-mobile-cta lh-bar"').length,2,path);}
+test('every page on both hosts is light and has exactly one sticky mobile bar',async()=>{
+ const pages=Object.entries(manifest.routes).filter(([,entry])=>entry.file.endsWith('.html')).map(([path])=>path);
+ assert.ok(pages.length>100);assert.deepEqual(pages.filter(path=>!isLightRoute(path)),['/book-bord'],'every page is light (/book-bord redirects)');
+ for(const path of pages)for(const get of [preview,live]){const r=await get(path);if(r.status===307||r.status===308)continue;assert.equal(r.status,200,path);const html=await r.text();assert.equal(html.split('class="esmeralda-mobile-cta lh-bar"').length,2,path);}
 });
 
 test('light assets are served with their own type, and a changed source page fails closed',async()=>{

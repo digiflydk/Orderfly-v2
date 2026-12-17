@@ -41,7 +41,9 @@ Source responses were read on2026-10-28 without subscribing a contact. The publi
 
 The earlier source inventory/release-gate notes describe the initial policy work. Google container access/category configuration, broader provider event delivery, and contact activation remain separate unresolved work.
 
-## Follow-up: homepage review avatars, 2026-11-10
+## Follow-up: homepage review avatars, 2026-11-10 (removed in 1.23.0)
+
+Since the light design went live (1.23.0) the homepage reviews show no photos, so the Google photo hosts below are no longer in the CSP; the text is kept as history.
 
 The homepage review section (#859) shows Google reviewer photos. Its earlier CSP addition `https://*.googleusercontent.com` was a wildcard, which this policy and `tests/unit/esmeralda-public-host.cjs` / `tests/unit/website-tracking-policy.cjs` forbid. It is replaced by the exact Google profile-photo hosts `lh3`–`lh6.googleusercontent.com` (`REVIEW_PHOTO_HOSTS` in `src/lib/esmeralda-public-host.ts`), still only on `/`. All live review photos read on 2026-11-10 use `lh3`. `preview/esmeralda/adapters/website-reviews.js` renders a photo only from these hosts; any other photo URL falls back to the initials avatar, so the page never requests a blocked image.
 

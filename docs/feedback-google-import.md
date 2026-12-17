@@ -31,7 +31,9 @@ Run `npm run typecheck`, `node --test tests/unit/feedback-google-client.cjs test
 Reference: https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/list
 Storage: https://developers.google.com/my-business/content/policies
 
-## Homepage carousel (follow-up in this PR)
+## Homepage carousel (follow-up in this PR; replaced in 1.23.0)
+
+Since the light design went live (1.23.0, `docs/website-light-design.md`) the homepage shows the approved reviews in the light design's own rotating row; the dark carousel below, its adapter and its test are deleted. The text is kept as history.
 
 The existing Orderfly website response inserts a scoped section immediately after the recommendation section, after verifying the original payload hash. Original packed assets and page inventory stay unchanged. The client adapter is included in standalone file tracing and served at the exact `/_reviews/rotation.js` route. `/_reviews/customer-reviews.json` returns a public projection of approved five-star Esmeralda/Amager feedback (up to 1,000); imported Google content is additionally opt-in through server environment `GOOGLE_FEEDBACK_PUBLIC_ENABLED=true`. This flag must stay unset until API access, public-display conditions, attribution and retention have been verified. No internal notes, customer contacts or OAuth credentials are exposed. The page hides the section on empty data or an unavailable feed.
 

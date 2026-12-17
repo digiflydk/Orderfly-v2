@@ -1,8 +1,11 @@
 // Light design for the product and campaign pages (src/lib/website-light-products.ts): every text and
-// link of the old page body is kept on the test host, production is unchanged, and a changed source fails closed.
-const {test}=require('node:test'),assert=require('node:assert/strict');
+// link of the old page body is kept, production serves the same pages, and a changed source fails closed.
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {lightPage}=loadTs('src/lib/website-light-design.ts');
+const {lightPage}=loadTs('src/lib/website-light-design.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts');
+const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
+// The page the light design is built from: the pinned page with the frost cards inserted.
+const source=path=>{const html=Buffer.from(payload[Object.hasOwn(FROST_PAGES,path)?FROST_SOURCE:path].data,'base64').toString();return FROST_ROUTES.has(path)?frostPage(path,html):html;};
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
@@ -17,9 +20,10 @@ const flat=html=>decode(html.replace(/<br\/?>/g,' ').replace(/<[^>]+>/g,' ')).re
 const oldBody=html=>html.slice(html.indexOf('<main'),html.indexOf('<section class="section_footer">'));
 const newBody=html=>html.slice(html.indexOf('<main id="lh-main"'),html.indexOf('</main>',html.indexOf('<main id="lh-main"')));
 
-test('the test host shows every product and campaign page in the light design with all texts and links kept',async()=>{
+test('every product and campaign page is in the light design with all texts and links kept, the same on both hosts',async()=>{
  for(const path of PAGES){
-  const [page,prod]=[await preview(path),await live(path)],before=oldBody(prod),after=newBody(page);
+  const page=await preview(path),prod=source(path),before=oldBody(prod),after=newBody(page);
+  assert.equal(await live(path),page,path+': production serves the same page');
   assert.ok(page.includes('<body class="body lh">')||page.includes('<body class="lh">'),path);
   assert.ok(after.length>1000&&!page.includes('class="section_footer"'),path+': old body replaced');
   const text=flat(after);
@@ -40,9 +44,8 @@ test('/produkter keeps the cards for all four frost pizzas and the tiramisu, and
  for(const path of PAGES.slice(1,6))assert.ok(newBody(await preview(path)).includes('id="find-forhandler"'),path);
 });
 
-test('production keeps the current pages, and a changed source page fails closed',async()=>{
- for(const path of PAGES){const html=await live(path);assert.ok(!html.includes('/_light/')&&html.includes('class="section_footer"'),path);}
- const [brunch,ramadan,tiramisu,overview]=await Promise.all(['/weekendbrunch','/ramadan','/produkter/tiramisu','/produkter'].map(live));
+test('a changed source page fails closed',()=>{
+ const [brunch,ramadan,tiramisu,overview]=['/weekendbrunch','/ramadan','/produkter/tiramisu','/produkter'].map(source);
  assert.throws(()=>lightPage('/weekendbrunch',brunch.replace('class="heading-style-h2 weekendbrunch-price"','class="heading-style-h2"')),/source changed/);
  assert.throws(()=>lightPage('/weekendbrunch',brunch.replace('<figure class="weekendbrunch-gallery-photo"><img src="/_assets/b88601b7058c1a51ff928bb9.jpeg"','<figure class="weekendbrunch-gallery-photo"><img src="/_assets/new.jpeg"')),/source changed/,'new gallery photos need a place');
  assert.throws(()=>lightPage('/ramadan',ramadan.replace('<div class="w-dyn-empty"><div>No items found.</div></div>','<div role="list"></div>')),/source changed/,'menus with items need a place');
