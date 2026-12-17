@@ -7,7 +7,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const manifest=require('../../preview/esmeralda/manifest.json');
 // / is served with the review section inserted at response time (src/lib/website-reviews-section.ts).
-const expectedSha=require('../helpers/website-served-sha.cjs').servedSha(manifest);
+const expectedSha=require('../helpers/website-served-sha.cjs').servedSha(manifest,{light:true});
 const {WEBSITE_REDIRECTS}=require('../helpers/website-redirects.cjs');
 
 test('real Next middleware-to-handler flow serves pinned paths, never client path query',async()=>{

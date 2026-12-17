@@ -1,0 +1,211 @@
+/* Light Esmeralda design (src/lib/website-light-design.ts). Scoped to .lh-root so the pinned
+   Webflow styles in the page head keep serving the cookie banner and Club popup. Webflow forces its
+   fonts on p, li, buttons and headings with !important, so the fonts here are !important too;
+   :where() keeps the element resets as weak as Webflow's own, so every class below still wins. */
+@font-face{font-family:"Lh Fraunces";src:url(/_light/fraunces.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Lh Inter";src:url(/_light/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+body.lh{margin:0;background:#FBF7F0}
+body.lh [hidden]{display:none!important}
+.lh-root{color:#1C1A17;font-family:"Lh Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.lh-root *,.lh-root *::before,.lh-root *::after{box-sizing:border-box}
+.lh-root img{max-width:100%;height:auto}
+.lh-root :is(p,li,a,span,b,small,strong,button,h1,h2,h3){font-family:"Lh Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important;font-style:normal}
+.lh-root :is(.lh-serif,.lh-quote,.lh-badge strong){font-family:"Lh Fraunces",Georgia,"Times New Roman",serif!important}
+:where(.lh-root) :is(h1,h2,h3,p,ul,ol,li){margin:0;color:inherit;text-transform:none;line-height:inherit}
+:where(.lh-root) :is(h1,h2,h3){font-weight:700}
+.lh-root a{color:#1C1A17}
+.lh-root a:hover{color:#8A5A00}
+.lh-root :focus-visible{outline:3px solid #8A5A00;outline-offset:2px}
+:where(.lh-root) :is(ul,ol){padding:0;list-style:none}
+.lh-skip{position:absolute;left:-9999px;top:0}
+.lh-skip:focus{left:16px;top:8px;z-index:100;background:#fff;padding:8px 12px;border-radius:8px}
+.lh-wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+.lh-serif{font-weight:700;letter-spacing:-.01em}
+.lh-kicker{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#8A5A00}
+.lh-muted{color:#5E574E}
+.lh-h2{font-size:44px;line-height:1.1}
+.lh-section{padding:80px 0}
+
+/* Buttons */
+.lh-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid #1C1A17;background:transparent;white-space:nowrap}
+.lh-root .lh-btn--accent{background:#F5AA24;border-color:#F5AA24;color:#1C1A17;font-weight:700}
+.lh-root .lh-btn--accent:hover{background:#E79A10;border-color:#E79A10;color:#1C1A17}
+.lh-root .lh-btn--dark{background:#1C1A17;border-color:#1C1A17;color:#fff}
+.lh-root .lh-btn--dark:hover{color:#F5AA24}
+.lh-btn--lg{min-height:52px;padding:0 28px;font-size:17px}
+.lh-actions{display:flex;flex-wrap:wrap;gap:12px}
+.lh-link{font-weight:600}
+
+/* Campaign strip and header */
+.lh-strip{background:#1C1A17;color:#fff;font-size:14px;line-height:1.4;padding:10px 16px;text-align:center}
+.lh-root .lh-strip a{color:#F5AA24;font-weight:600}
+.lh-header{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #EAE2D4}
+.lh-header__in{display:flex;align-items:center;gap:16px 32px;min-height:84px}
+.lh-logo{display:flex;flex-direction:column;align-items:center;gap:7px;text-decoration:none;flex:none}
+.lh-logo img{display:block;width:170px;height:auto}
+.lh-logo span{font-size:10px;font-weight:600;letter-spacing:.32em;margin-right:-.32em;line-height:1;color:#1C1A17}
+.lh-nav{display:flex;flex-wrap:wrap;gap:8px 24px;flex:1;font-size:15px;font-weight:500}
+.lh-root .lh-nav a{text-decoration:none;padding:8px 0}
+.lh-root .lh-nav a:hover{text-decoration:underline}
+.lh-header__cta{display:flex;gap:12px}
+.lh-header__cta .lh-btn{min-height:44px;padding:0 20px}
+.lh-menu-btn{display:none;width:44px;height:44px;margin-left:auto;border:1.5px solid #1C1A17;border-radius:999px;background:#fff;align-items:center;justify-content:center;padding:0;cursor:pointer;color:#1C1A17}
+
+/* Hero */
+.lh-hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:48px;align-items:center;padding-top:72px;padding-bottom:64px}
+.lh-hero__text{display:flex;flex-direction:column;gap:24px}
+.lh-hero h1{font-size:64px;line-height:1.05}
+.lh-hero__lead{font-size:19px;max-width:540px}
+.lh-hero__media{position:relative}
+.lh-hero__media img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:24px}
+.lh-badge{position:absolute;left:20px;bottom:20px;background:#fff;border-radius:16px;padding:12px 18px;box-shadow:0 8px 24px rgba(28,26,23,.12);text-decoration:none}
+.lh-badge small{display:block;font-size:13px;color:#5E574E}
+.lh-badge strong{font-size:22px}
+
+/* Cards */
+.lh-grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.lh-card{background:#fff;border:1px solid #EAE2D4;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.lh-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.lh-card__body{padding:24px;display:flex;flex-direction:column;gap:8px;flex:1}
+.lh-card__title{font-size:26px;line-height:1.2}
+.lh-card__body .lh-link{margin-top:auto;padding-top:8px}
+.lh-card--accent{background:#F5AA24;border-color:#F5AA24;padding:32px;justify-content:space-between;gap:24px}
+.lh-card--accent .lh-kicker{color:#1C1A17}
+.lh-card--accent .lh-btn{align-self:flex-start}
+.lh-offers{padding-bottom:80px}
+
+/* Section heads */
+.lh-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:32px}
+.lh-head p{font-size:18px;margin-top:8px}
+
+/* Reviews */
+.lh-reviews{padding-bottom:80px}
+.lh-review{background:#fff;border:1px solid #EAE2D4;border-radius:20px;padding:28px;display:flex;flex-direction:column;gap:14px}
+.lh-stars{color:#B87400;font-size:20px;letter-spacing:2px;line-height:1}
+.lh-quote{font-size:21px;line-height:1.4;overflow-wrap:anywhere}
+.lh-review__meta{margin-top:auto;font-size:14px;color:#5E574E;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between}
+.lh-review__meta b{color:#1C1A17}
+.lh-review__meta a{font-weight:600}
+.lh-review-list{display:flex;flex-direction:column;gap:16px}
+.lh-status{background:#fff;border:1px solid #EAE2D4;border-radius:20px;padding:24px}
+
+/* Recommended dishes */
+.lh-band{background:#fff;border-top:1px solid #EAE2D4;border-bottom:1px solid #EAE2D4}
+.lh-dishes{display:grid;gap:32px 24px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.lh-dish{display:flex;flex-direction:column;gap:10px}
+.lh-dish img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:16px}
+.lh-dish h3{font-size:22px;line-height:1.25}
+.lh-dish p{font-size:15px;color:#5E574E}
+.lh-dish__foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto}
+.lh-price{font-weight:700;font-size:18px}
+.lh-dish .lh-btn{min-height:44px;padding:0 18px}
+
+/* Club */
+.lh-club{background:#1C1A17;color:#fff;border-radius:28px;overflow:hidden;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))}
+.lh-club__text{padding:56px 48px;display:flex;flex-direction:column;gap:18px}
+.lh-root .lh-club a{color:#fff}
+.lh-club .lh-kicker{color:#F5AA24}
+.lh-club h2{font-size:48px;line-height:1.05}
+.lh-club__lead{font-size:18px;color:#E4DED4}
+.lh-steps{display:flex;flex-direction:column;gap:12px}
+.lh-steps li{display:flex;gap:14px;align-items:flex-start}
+.lh-steps span{flex:0 0 32px;height:32px;border-radius:50%;background:#F5AA24;color:#1C1A17;font-weight:700;display:flex;align-items:center;justify-content:center}
+.lh-steps b{display:block}
+.lh-steps small{display:block;color:#E4DED4;font-size:14px}
+.lh-fine{font-size:13px;color:#CFC7BB}
+.lh-root .lh-club .lh-btn--accent{color:#1C1A17;align-self:flex-start}
+.lh-club img{display:block;width:100%;height:100%;min-height:360px;object-fit:cover}
+
+/* Split sections */
+.lh-split{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:48px;align-items:center}
+.lh-split__text{display:flex;flex-direction:column;gap:18px}
+.lh-split__text>p{font-size:18px}
+.lh-frost img{display:block;width:100%;max-width:520px;aspect-ratio:1/1;object-fit:contain;justify-self:center}
+.lh-sand{background:#F3ECE0}
+.lh-about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:24px 48px}
+.lh-about p{color:#3F3A34}
+.lh-about ul{display:flex;flex-direction:column;gap:10px}
+.lh-contact{display:flex;flex-direction:column;gap:12px;font-size:17px}
+.lh-contact li{display:flex;gap:12px;align-items:center}
+.lh-contact svg{flex:none}
+.lh-visit img{display:block;width:100%;aspect-ratio:1/1;max-height:520px;object-fit:cover;border-radius:24px}
+
+/* Reviews page */
+.lh-page{max-width:880px;margin:0 auto;padding:56px 24px 96px;display:flex;flex-direction:column;gap:32px}
+.lh-page h1{font-size:56px;line-height:1.05}
+.lh-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;text-decoration:none;align-self:flex-start}
+.lh-more{align-self:center}
+
+/* Footer */
+.lh-footer{background:#1C1A17;color:#E4DED4;padding:56px 0 40px;font-size:15px}
+.lh-root .lh-footer a{color:#fff;text-decoration:none}
+.lh-root .lh-footer a:hover{text-decoration:underline;color:#fff}
+.lh-footer__grid{display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+.lh-footer h2{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#F5AA24;margin-bottom:12px}
+.lh-footer ul{display:flex;flex-direction:column;gap:6px}
+.lh-footer .lh-logo{align-items:flex-start}
+.lh-footer .lh-logo img{width:150px}
+.lh-footer .lh-logo span{color:#E4DED4;font-size:9px}
+.lh-social{display:flex;gap:12px;margin-top:16px}
+.lh-social img{width:24px;height:24px}
+.lh-social a{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid #4A443C;border-radius:50%}
+.lh-legal{margin-top:40px;padding-top:24px;border-top:1px solid #3A352F;display:flex;flex-wrap:wrap;gap:8px 24px;font-size:14px}
+.lh-legal button{font:inherit;color:#fff;background:none;border:0;padding:0;cursor:pointer}
+.lh-legal button:hover{text-decoration:underline}
+
+/* Mobile bottom bar: hidden on wide screens; the pinned inline script adds none because this one exists. */
+body.lh .esmeralda-mobile-cta.lh-bar{display:none}
+
+@media (max-width:991px){
+ .lh-nav,.lh-header__cta{display:none}
+ .lh-menu-btn{display:flex}
+ .lh-header__in{flex-wrap:wrap;min-height:72px;gap:12px}
+ .lh-nav.is-open{display:flex;flex-direction:column;flex-basis:100%;gap:0;padding:8px 0 16px;font-size:17px}
+ .lh-root .lh-nav.is-open a{padding:12px 0;border-top:1px solid #EAE2D4}
+}
+@media (max-width:767px){
+ body.lh{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ .lh-wrap{padding:0 16px}
+ .lh-strip{font-size:13px}
+ .lh-logo img{width:126px}
+ .lh-logo span{font-size:8px;gap:5px}
+ .lh-section{padding:40px 0}
+ .lh-h2{font-size:30px}
+ .lh-head{margin-bottom:20px}
+ .lh-head p{font-size:16px}
+ .lh-hero{padding-top:16px;padding-bottom:40px;gap:16px}
+ .lh-hero__media{order:-1}
+ .lh-hero__media img{border-radius:20px}
+ .lh-hero h1{font-size:40px;line-height:1.08}
+ .lh-hero__lead{font-size:17px}
+ .lh-hero__text{gap:16px}
+ .lh-hero .lh-actions{flex-direction:column}
+ .lh-hero .lh-btn{width:100%}
+ .lh-badge{left:12px;bottom:12px;padding:8px 12px}
+ .lh-badge strong{font-size:17px}
+ .lh-offers,.lh-reviews{padding-bottom:40px}
+ .lh-card__title{font-size:24px}
+ .lh-card--accent{padding:24px}
+ .lh-reviews .lh-grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;gap:12px}
+ .lh-reviews .lh-review{flex:0 0 280px;scroll-snap-align:start;padding:20px}
+ .lh-quote{font-size:19px}
+ .lh-dishes{grid-template-columns:1fr 1fr;gap:20px 12px}
+ .lh-dish img{aspect-ratio:1/1;border-radius:14px}
+ .lh-dish h3{font-size:17px}
+ .lh-dish p{display:none}
+ .lh-dish__foot{flex-direction:column;align-items:stretch;gap:8px}
+ .lh-club{border-radius:24px}
+ .lh-club__text{padding:28px 24px}
+ .lh-club h2{font-size:36px}
+ .lh-club img{order:-1;min-height:0;aspect-ratio:3/2}
+ .lh-root .lh-club .lh-btn--accent{align-self:stretch}
+ .lh-frost img{max-width:300px}
+ .lh-split{gap:24px}
+ .lh-page{padding:24px 16px 56px;gap:24px}
+ .lh-page h1{font-size:40px}
+ .lh-page .lh-review{padding:20px}
+ .lh-page .lh-more{align-self:stretch}
+ body.lh .esmeralda-mobile-cta.lh-bar{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;grid-template-columns:1fr 1fr;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #EAE2D4;box-shadow:0 -6px 18px rgba(28,26,23,.08)}
+ body.lh .lh-bar .lh-btn{width:100%;min-height:50px;font-family:inherit!important}
+}
+@media (prefers-reduced-motion:reduce){.lh-reviews .lh-grid{scroll-behavior:auto}}
