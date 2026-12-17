@@ -9,12 +9,13 @@
 import { lightBooking } from '@/lib/website-light-booking';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
+import { menuPages } from '@/lib/website-light-menu';
 
 export const LIGHT_DESIGN_PUBLIC = false;
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
 export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }
-const LIGHT_GROUPS: readonly LightGroup[] = [LIGHT_PRODUCTS, infoPages, lightBooking];
+const LIGHT_GROUPS: readonly LightGroup[] = [menuPages, LIGHT_PRODUCTS, infoPages, lightBooking];
 
 /** Light pages served from another pinned page. */
 const ALIAS: Readonly<Record<string, string>> = {'/anmeldelser': '/'};
