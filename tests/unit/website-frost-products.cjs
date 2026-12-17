@@ -26,11 +26,11 @@ test('Sucuk and Kebab product pages are served with their own name, toppings, im
 
 test('/produkter names all four varieties and lists the Sucuk and Kebab cards after Pepperoni',async()=>{
  const html=await(await get('/produkter')).text();
- assert.ok(html.includes('<img src="/_frost/produkter-hero.webp" loading="lazy" alt="Esmeralda halal frostpizza: Kylling, Pepperoni, Sucuk og Kebab"'),'hero shows all four pizzas');
+ assert.ok(html.includes('<img src="/_frost/produkter-hero.webp" alt="Esmeralda halal frostpizza: Kylling, Pepperoni, Sucuk og Kebab"'),'hero shows all four pizzas');
  assert.ok(!html.includes('d52e8d371c3dc2422e85a6c0'),'old Pepperoni + Kylling hero is gone');
  assert.ok(html.includes('i fire varianter – Kylling, Pepperoni, Sucuk og Kebab – samt'));
  assert.ok(html.includes('halal frostpizza med kylling, pepperoni, sucuk og kebab samt tiramisu'),'meta description');
- const at=href=>html.indexOf(`<a href="${href}" data-wf-mark="product-card-link"`);
+ const at=href=>html.indexOf(`<a class="lh-product-card" href="${href}">`);
  assert.ok(at('/produkter/halal-pepperoni-frostpizza')>0&&at('/produkter/halal-pepperoni-frostpizza')<at('/produkter/halal-sucuk-frostpizza')&&at('/produkter/halal-sucuk-frostpizza')<at('/produkter/halal-kebab-frostpizza'));
 });
 

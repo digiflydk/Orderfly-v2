@@ -5,14 +5,18 @@
 // Styles, fonts, logos and the script live in preview/esmeralda/light and
 // are served at /_light/* (see web-design-preview-server.ts). Subpage groups are separate modules
 // that build their <main> from the pinned page (LIGHT_GROUPS).
-// The test host web.orderfly.dk always shows it; www.esmeraldapizza.dk only once LIGHT_DESIGN_PUBLIC is true.
+// Live on www.esmeraldapizza.dk and the test host web.orderfly.dk since 1.23.0.
 import { lightBooking } from '@/lib/website-light-booking';
 import { sourceChanged } from '@/lib/website-light-shared';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
 
-export const LIGHT_DESIGN_PUBLIC = false;
+/** The homepage campaign card's images, served from preview/esmeralda/campaign. */
+export const CAMPAIGN_IMAGES: Readonly<Record<string, string>> = {
+  '/_campaign/3-retter-149-640.webp': '3-retter-149-640.webp',
+  '/_campaign/3-retter-149-1200.webp': '3-retter-149-1200.webp',
+};
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
 export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }

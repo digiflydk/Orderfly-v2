@@ -1,6 +1,6 @@
-# Esmeralda website: light design (test environment)
+# Esmeralda website: light design
 
-A new, light design for the Esmeralda homepage and subpages. It is shown on the test host **https://web.orderfly.dk/** (noindex) only. www.esmeraldapizza.dk keeps the current site until the owner approves go-live.
+The light design for the Esmeralda homepage and every subpage. It is live on **https://www.esmeraldapizza.dk/** since release 1.23.0 (owner go-live 2026-12-17) and on the test host **https://web.orderfly.dk/** (noindex), which serves the same pages.
 
 ## How it works
 
@@ -25,7 +25,7 @@ A new, light design for the Esmeralda homepage and subpages. It is shown on the 
 
 ## Switch
 
-`LIGHT_DESIGN_PUBLIC` in `src/lib/website-light-design.ts` is `false`. The design then shows on the test host only. Go-live is a separate release: set it to `true` and delete the old homepage insertions (campaign banner and review rotation on `/`), because nothing uses them any more.
+Go-live (1.23.0) removed the `LIGHT_DESIGN_PUBLIC` switch: every page (`isLightRoute`) is built in the light design on both hosts. It also deleted the old homepage insertions that only the dark design used: the campaign hero slide (`website-campaign-banner.ts`; its two images, `CAMPAIGN_IMAGES`, now live in `website-light-design.ts` for the homepage campaign card) and the dark review rotation (`website-reviews-section.ts`, `/_reviews/rotation.js` and the Google photo hosts in the homepage CSP). `/_reviews/customer-reviews.json` stays: the light reviews read it. To go back, revert the go-live release.
 
 ## Tests
 

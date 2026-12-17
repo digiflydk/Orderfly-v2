@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.23.0 | 2026-12-17 | PR #TBD | The new light design is live on www.esmeraldapizza.dk on every page (homepage, menu, products, booking and information pages); the old dark homepage banner and review carousel are removed. |
 | 1.22.0 | 2026-12-17 | PR #985 | On the test site web.orderfly.dk the reviews page and its menu links are removed; the homepage now shows up to ten customer reviews that rotate on their own and can be paused. |
 | 1.21.0 | 2026-12-17 | PR #984 | On the test site web.orderfly.dk the light Esmeralda design now uses free fonts close to the brand (Oswald headings in capitals, Figtree text), and the sticky "Book bord / Bestil her" bar shows on every page on mobile, also the table booking page. |
 | 1.20.0 | 2026-12-17 | PR #983 | A new, light design for the Esmeralda homepage and a new reviews page can be seen on the test site web.orderfly.dk, with customer reviews near the top, a sticky header and, on mobile, sticky "Book bord" and "Bestil her" buttons; www.esmeraldapizza.dk is unchanged until the owner approves it. |

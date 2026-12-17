@@ -1,5 +1,5 @@
 // Light /bordbooking (src/lib/website-light-booking.ts): the inserted booking flow moves into the light page
-// unchanged on the test host; production keeps today's page byte for byte.
+// unchanged; production serves the same light page as the test host.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts'),{lightBooking}=loadTs('src/lib/website-light-booking.ts');
@@ -30,9 +30,9 @@ test('all three step URLs serve the light page with the booking flow moved uncha
  assert.equal(redirect.status,307);assert.equal(redirect.headers.get('location'),'/bordbooking?x=1');
 });
 
-test('production keeps the current booking page',async()=>{
+test('production serves the same light booking page as the test host',async()=>{
  process.env.ESMERALDA_PUBLIC_ENABLED='true';
- try{for(const path of STEPS)assert.equal(await (await server.webDesignPreviewResponse(req(path,'www.esmeraldapizza.dk'))).text(),inserted,path);}
+ try{for(const path of STEPS)assert.equal(await (await server.webDesignPreviewResponse(req(path,'www.esmeraldapizza.dk'))).text(),lightPage('/bordbooking',inserted),path);}
  finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}
 });
 
