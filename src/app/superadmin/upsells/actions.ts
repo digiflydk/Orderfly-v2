@@ -21,6 +21,7 @@ import type { Upsell, Product, Category, CartItem, ProductForMenu, Brand, Locati
 import { z, type ZodIssue } from 'zod';
 import { redirect } from 'next/navigation';
 import { orderableOnline } from '@/lib/online-product';
+import { readSoldOutProductIds } from '@/lib/server/sold-out';
 
 const activeTimeSlotSchema = z.object({
   start: z.string(),
@@ -353,9 +354,10 @@ export async function getActiveUpsellForCart({
   // One authoritative, request-local public catalog snapshot. Avoid repeating
   // location/brand/product reads for triggers, exclusions and offered products.
   const scope = {brandId, locationId, deliveryType};
-  const [catalog, discounts] = await Promise.all([
+  const [catalog, discounts, soldOut] = await Promise.all([
     upsellRead(`products/${brandId}/${locationId}`, () => publicMenuProducts(locationId, undefined, brandId)),
     upsellRead(`discounts/${brandId}/${locationId}/${deliveryType}`, () => getActiveStandardDiscounts(scope)),
+    upsellRead(`soldOut/${brandId}/${locationId}`, () => readSoldOutProductIds(brandId, locationId)),
   ]);
   const readProducts = async (ids: string[]) => {
     const wanted = new Set(ids);
@@ -389,7 +391,8 @@ export async function getActiveUpsellForCart({
               // Fetch full product details
               // Only return products that are currently public at this restaurant.
               // If an old offer has no valid products, continue to the next offer.
-              const products = (await readProducts(finalProductIds)).filter(orderableOnline);
+              // A product marked "Udsolgt i dag" at this location is never offered.
+              const products = (await readProducts(finalProductIds)).filter(product => orderableOnline(product) && !soldOut.includes(product.id));
               
               if (products.length > 0) {
                   // Read only. UI telemetry records impressions when actually visible.

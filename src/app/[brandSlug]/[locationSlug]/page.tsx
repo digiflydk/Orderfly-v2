@@ -16,6 +16,7 @@ import type { AsyncPageProps } from "@/types/next-async-props";
 import { resolveParams } from "@/lib/next/resolve-props";
 import { createMenuPayload, menuCombo, offMenuReferences } from '@/lib/server/menu-payload';
 import { storefrontRows } from '@/lib/storefront-cache';
+import { readSoldOutProductIds } from '@/lib/server/sold-out';
 
 type BrandLocationParams = {
   brandSlug: string;
@@ -56,7 +57,7 @@ export default async function Page({
   if (!brand || !location || !brandMatchesLocation || !locationOpen(location)) notFound();
 
   try {
-    const [menu, activeCombos, options, activeStandardDiscounts] = await Promise.all([
+    const [menu, activeCombos, options, activeStandardDiscounts, soldOutProductIds] = await Promise.all([
       getMenuForRender({
         brandId: brand.id,
         locationId: location.id,
@@ -68,6 +69,8 @@ export default async function Page({
         locationId: location.id,
         deliveryType: initialDeliveryType,
       }),
+      // "Udsolgt i dag" is read fresh per request, outside the shared menu cache.
+      readSoldOutProductIds(brand.id, location.id),
     ]);
 
     return (
@@ -81,6 +84,7 @@ export default async function Page({
         menu={createMenuPayload(menu, offMenuReferences(activeCombos, options))}
         activeCombos={activeCombos.map(menuCombo)}
         activeStandardDiscounts={activeStandardDiscounts}
+        soldOutProductIds={soldOutProductIds}
       />
       </>
     );

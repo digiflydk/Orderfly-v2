@@ -75,13 +75,13 @@ test('apply stops when the membership, contact or job changed after the preview'
 });
 
 test('waits until the membership-aware release serves, so an older worker cannot consume the backfill',async()=>{
- for(const [version,ok] of [['1.18.0',false],['1.9.9',false],[null,false],['1.18.1',true],['1.19.0',true],['2.0.0',true]]){
+ for(const [version,ok] of [['1.19.0',false],['1.9.9',false],[null,false],['1.19.1',true],['1.20.0',true],['2.0.0',true]]){
   const {m,db}=await fixture();let waits=0;m.live.version=async()=>version;m.live.wait=async()=>{waits++;};
   if(ok){assert.equal((await m.plan(db)).length,3);assert.equal(waits,0);}
   else{await assert.rejects(m.plan(db),/re-run once release/);assert.equal(waits,40);}
  }
  // The release starts serving while the run waits.
- const {m,db}=await fixture();const served=['1.18.0',null,'1.18.1'];let waits=0;
+ const {m,db}=await fixture();const served=['1.19.0',null,'1.19.1'];let waits=0;
  m.live.version=async()=>{if(!served.length)throw new Error('down');return served.shift();};m.live.wait=async()=>{waits++;};
  assert.equal((await m.plan(db)).length,3);assert.equal(waits,2);
 });

@@ -40,8 +40,8 @@ test('settings reject invalid, foreign, revoked and conflicting changes without 
 });
 test('settings HTTP routes bind source, reject unsafe requests and sanitize failures',async()=>{
  for(const source of ['kds','terminal']){
-  let calls=0,error;class KdsSettingsError extends Error{constructor(status){super('private');this.status=status;}}
-  const {POST}=loadTs(`src/app/api/${source}/orders/settings/route.ts`,{'@/lib/access/authority':{AuthorityError},'@/lib/url':{getOrigin:async()=>'https://esmeralda.orderfly.dk'},'@/lib/orders/kds-settings-server':{KdsSettingsError,saveKdsSettings:async(input,kind)=>{calls++;assert.equal(kind,source);if(error)throw error;return {success:true,revision:1};}}});
+  let calls=0,error;const {KdsSettingsError,kdsSettingsErrors}=fixture();
+  const {POST}=loadTs(`src/app/api/${source}/orders/settings/route.ts`,{'server-only':{},'@/lib/access/authority':{AuthorityError},'@/lib/url':{getOrigin:async()=>'https://esmeralda.orderfly.dk'},'@/lib/orders/kds-settings-server':{kdsSettingsErrors,saveKdsSettings:async(input,kind)=>{calls++;assert.equal(kind,source);if(error)throw error;return {success:true,revision:1};}}});
   const req=(body='{}',headers={},search='')=>new Request(`https://esmeralda.orderfly.dk/api/${source}/orders/settings${search}`,{method:'POST',headers:{origin:'https://esmeralda.orderfly.dk','content-type':'application/json',...headers},body});
   for(const request of [req('{}',{origin:'https://evil.example'}),req('{}',{'sec-fetch-site':'cross-site'}),req('x'.repeat(5000)),req('{bad'),req('{}',{'content-encoding':'gzip'}),req('{}',{},'?brandId=other')])assert.ok([400,403].includes((await POST(request)).status));
   assert.equal(calls,0);assert.equal((await POST(req())).status,200);

@@ -6,6 +6,7 @@ import { KdsMenu } from './kds-menu';
 import { MobileKdsBoard, MobileKdsBottomNav } from './mobile-kds-board';
 import type { MobileKdsStage, MobileReadyLane } from '@/lib/orders/mobile-kds';
 import { KdsSettingsForm } from './kds-settings-form';
+import { SoldOutPanel, useSoldOut } from './sold-out-panel';
 import { parseKdsSettings, isKitchenPreorder, kitchenIsOpen, kitchenReleaseAt } from '@/lib/orders/kds-settings';
 import { TERMINAL_SOUNDS } from '@/lib/orders/terminal-sounds';
 import { kitchenDay, kitchenDeadline, kitchenOverdue } from '@/lib/orders/kitchen-clock';
@@ -53,7 +54,7 @@ export function TerminalClient({ kitchenMode = false, fixedScope, apiBase = '/ap
   const live = !kitchenMode || automatic && !sleeping;
   useEffect(() => { onAutomaticChange?.(live); }, [live, onAutomaticChange]);
   const [immersive, setImmersive] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false), [soldOutOpen, setSoldOutOpen] = useState(false);
   const offset = useRef(0), alarmed = useRef(new Map<string, number>());
   const day = chosenDate || automaticDay;
   useEffect(() => { if (live) setAutomaticDay(kitchenDay(now)); }, [live, now]);
@@ -92,6 +93,8 @@ export function TerminalClient({ kitchenMode = false, fixedScope, apiBase = '/ap
   const otherFeed = useTerminalFeed(query, (view === 'history' || !kitchenMode && view === 'preorders') && scopeResolved, apiBase, false, false, live);
   useEffect(() => { if ((view === 'history' || !kitchenMode && view === 'preorders') && boardFeed.changeRevision > 0) otherFeed.refresh(); }, [boardFeed.changeRevision, view, otherFeed.refresh]);
   const feed = view === 'board' || kitchenMode && view === 'preorders' ? boardFeed : otherFeed;
+  const canEditLocation = !!boardFeed.data?.canEdit;
+  const soldOut = useSoldOut(`${apiBase}/sold-out`, scope.brandId, scope.locationId, canEditLocation && (kitchenMode ? menuOpen : soldOutOpen));
   const settingsKey = JSON.stringify(boardFeed.data?.kitchenSettings ?? {});
   const settings = useMemo(() => parseKdsSettings(JSON.parse(settingsKey)), [settingsKey]);
   const overdueMinutes = settings.overdueMinutes;
@@ -192,6 +195,7 @@ export function TerminalClient({ kitchenMode = false, fixedScope, apiBase = '/ap
       <div className="ml-auto text-right text-sm"><span role="status">{status}</span>{feed.lastUpdated && <span className="ml-2 text-slate-500">{' '}{t("Senest")}{' '}{new Date(feed.lastUpdated).toLocaleTimeString('da-DK',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</span>}</div>
     </header>
     {kitchenMode ? <KdsMenu open={menuOpen} onOpenChange={setMenuOpen} openingHours={boardFeed.data?.openingHours}
+      soldOut={canEditLocation ? { page: <SoldOutPanel soldOut={soldOut} />, count: soldOut.count } : undefined}
       mobileNavigation={<div className="space-y-4">
         <p className="flex items-center gap-2 text-lg font-bold"><Store aria-hidden="true" className="h-6 w-6" />{mobileLocationName}</p>
         {!fixedScope && !pinnedLocation && locations.length > 1 && <label className="block text-sm font-semibold">{t('Lokation')}
@@ -239,7 +243,10 @@ export function TerminalClient({ kitchenMode = false, fixedScope, apiBase = '/ap
         </label>
         <p className="text-sm text-slate-600">{' '}{t("Melodi på 3,6 sekunder. Enhedens egen lydstyrke gælder også.")}{' '}</p>
       </div>
-    </details></>)}
+    </details>{canEditLocation && <details className="rounded-xl border bg-slate-50 p-3" onToggle={event => setSoldOutOpen(event.currentTarget.open)}>
+      <summary className="min-h-10 cursor-pointer font-semibold">{t('Udsolgt i dag')}{soldOut.count ? ` · ${soldOut.count}` : ''}</summary>
+      <div className="pt-2"><SoldOutPanel soldOut={soldOut} /></div>
+    </details>}</>)}
 
     <div className={kitchenMode ? "hidden flex-wrap items-center justify-between gap-3 border-b pb-3 lg:flex" : "flex flex-wrap items-center justify-between gap-3 border-b pb-3"}>
       {kitchenMode && view === 'board' && <div className="flex flex-wrap items-center gap-3"><label className="text-sm font-semibold">{' '}{t("Ordredato")}{' '}<input aria-label={t("Ordredato")} type="date" value={day} onChange={event => setChosenDate(event.target.value)} className="ml-2 min-h-12 w-40 rounded-lg border p-2 text-base" /></label><button className="min-h-12 rounded-lg border px-4 font-semibold" onClick={() => setChosenDate('')}>{' '}{t("I dag")}{' '}</button></div>}

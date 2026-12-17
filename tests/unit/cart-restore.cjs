@@ -65,7 +65,7 @@ test('restore action verifies native restaurant ownership and bounds selectors b
   const db = { collection: name => ({ doc: id => ({ get: async () => { reads++; return { exists: true, data: () => ({ brandId: 'other' }) }; } }) }) };
   const { restoreCartAction } = loadTs('src/app/cart-actions.ts', {
     '@/lib/firebase-admin': { getAdminDb: () => db },
-    '@/app/superadmin/standard-discounts/actions': {},
+    '@/app/superadmin/standard-discounts/actions': {}, '@/lib/server/sold-out': {},
   });
   await assert.rejects(restoreCartAction({ ...f.scope, choices: [f.choice] }), /context is invalid/);
   assert.equal(reads, 2);
@@ -88,4 +88,45 @@ test('follow-up discount survives refresh and requires the accepted parent to re
  assert.equal(restore([f.choice,{...soda,upsellId:undefined},dessert],catalog).items[2].price,50);
  catalog.upsells[0].isActive=false;
  assert.equal(restore([f.choice,soda,dessert],catalog).items[2].price,50);
+});
+
+// "Udsolgt i dag" (docs/udsolgt-i-dag-analyse-og-plan.md): restore and checkout share one rule.
+test('a sold-out product is removed as item, combo component and linked option; other products are kept', () => {
+  const { validateCheckoutItems, checkoutItems } = loadTs('src/lib/checkout-items.ts');
+  const catalog = f.catalog();
+  catalog.products.push({ ...f.product, id: 'cola', productName: 'Cola', price: 20, toppingGroupIds: [] });
+  catalog.toppings.push({ id: 'linked', toppingName: 'Cola', price: 0, isActive: true, groupId: 'g', locationIds: ['l'], productId: 'cola' });
+  const linked = { ...f.choice, cartItemId: 'linked-line', toppings: ['linked'], toppingIds: ['linked'], toppingQuantities: [1] };
+  const fresh = restore([f.choice, f.comboChoice, linked], catalog);
+  assert.equal(fresh.removed, 0);
+  const wire = checkoutItems(fresh.items);
+  assert.equal(validateCheckoutItems(wire, catalog, f.scope).items.length, 3);
+  const pizzaSoldOut = { ...catalog, soldOutProductIds: ['pizza'] };
+  assert.equal(restore([f.choice], pizzaSoldOut).removed, 1, 'item');
+  assert.equal(restore([f.comboChoice], pizzaSoldOut).removed, 1, 'combo component');
+  assert.throws(() => validateCheckoutItems([wire[1]], pizzaSoldOut, f.scope), /no longer available/);
+  const colaSoldOut = { ...catalog, soldOutProductIds: ['cola'] };
+  const result = restore([f.choice, linked], colaSoldOut);
+  assert.equal(result.removed, 1, 'linked option'); assert.equal(result.items[0].cartItemId, 'line');
+  assert.throws(() => validateCheckoutItems([wire[2]], colaSoldOut, f.scope), /no longer available/);
+  assert.equal(validateCheckoutItems([wire[0], wire[1]], colaSoldOut, f.scope).items.length, 2, 'another product\'s marking does not apply');
+});
+
+test('cart restore reads sold-out markings strictly and fails closed when they cannot be read', async () => {
+  const query = { where: () => query, get: async () => ({ docs: [] }) };
+  const db = { collection: name => ({ where: () => query, doc: () => ({ get: async () => ({ exists: true, data: () => (name === 'locations' ? { brandId: 'b', isActive: true } : {}) }) }) }),
+    getAll: async (...refs) => refs.map(() => ({ exists: true, id: 'pizza', data: () => structuredClone(f.product) })) };
+  let marking = ['pizza'], calls = [];
+  const { restoreCartAction } = loadTs('src/app/cart-actions.ts', {
+    '@/lib/firebase-admin': { getAdminDb: () => db },
+    '@/app/superadmin/standard-discounts/actions': { getActiveStandardDiscounts: async () => [] },
+    '@/lib/server/sold-out': { readSoldOutProductIds: async (...args) => { calls.push(args); if (marking instanceof Error) throw marking; return marking; } },
+  });
+  const choice = { ...f.choice, toppings: [] };
+  assert.equal((await restoreCartAction({ ...f.scope, choices: [choice] })).removed, 1);
+  assert.deepEqual(calls[0], ['b', 'l', { strict: true }]);
+  marking = [];
+  assert.equal((await restoreCartAction({ ...f.scope, choices: [choice] })).removed, 0);
+  marking = Error('private database failure');
+  await assert.rejects(restoreCartAction({ ...f.scope, choices: [choice] }), /private database failure/);
 });

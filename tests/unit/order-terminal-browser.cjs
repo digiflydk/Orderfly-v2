@@ -92,12 +92,23 @@ async function fixture(t, width = 1024, height = 768, extra = {}) {
     };
   });
   if (!extra.defaultManual) await page.addInitScript(value => localStorage.setItem('orderfly.kds.automatic',value), extra.manual ? 'false' : 'true');
-  const state = { kitchenSettings:{preorderMinutes:30,warningMinutes:5,overdueMinutes:5,sleepWhenClosed:true}, kitchenSettingsRevision:0, orders: [order('ORD-NEW'), order('ORD-COOK', { status: 'In Progress' }), order('ORD-READY', { status: 'Ready' }), order('ORD-UNPAID', { status: 'Ready', paymentStatus: 'Pending', paymentMethod: 'PayAtPickup' }), order('ORD-HISTORY', { status: 'Completed' }), order('ORD-FUTURE', { fulfillmentAt: '2026-10-26T12:15:00.000Z' })], readStatus: 200, statusError: null, canEdit: true, emptyPage: false, ...extra };
+  const state = { kitchenSettings:{preorderMinutes:30,warningMinutes:5,overdueMinutes:5,sleepWhenClosed:true}, kitchenSettingsRevision:0, orders: [order('ORD-NEW'), order('ORD-COOK', { status: 'In Progress' }), order('ORD-READY', { status: 'Ready' }), order('ORD-UNPAID', { status: 'Ready', paymentStatus: 'Pending', paymentMethod: 'PayAtPickup' }), order('ORD-HISTORY', { status: 'Completed' }), order('ORD-FUTURE', { fulfillmentAt: '2026-10-26T12:15:00.000Z' })], readStatus: 200, statusError: null, canEdit: true, emptyPage: false,
+    soldOut: { products: [{id:'p1',name:'Margherita',categoryName:'Pizza'},{id:'p2',name:'Pepperoni',categoryName:'Pizza'},{id:'d1',name:'Cola',categoryName:'Drikke'}], items: {}, revision: 0 }, ...extra };
   await page.exposeFunction('__registerPayment', async (id, method) => { calls.push({ kind: 'payment', id, method }); state.orders.find(o => o.id === id).paymentStatus = 'Paid'; return { success: true, message: 'Betalingen er registreret.' }; });
   if (extra.kitchenMode) await page.addInitScript(() => { window.__kitchenMode = true; });
   if (extra.kds) await page.addInitScript(({kitchenMode}) => { window.__kdsProps = { kitchenMode, initialLocations:[{brandId:'brand-a',locationId:'loc-a',brandName:'Esmeralda',locationName:'Amager'}], apiBase:'/api/kds/orders', actionApiBase:'/api/merchant/orders' }; }, {kitchenMode: !!extra.kitchenMode});
   await page.route(/\/api\/(merchant|kds)\/orders/,  async route => {
     const req = route.request(), url = new URL(req.url());
+    if (/^\/api\/(kds|merchant)\/orders\/sold-out$/.test(url.pathname)) {
+      const soldOut=state.soldOut;
+      if (req.method()==='GET') {calls.push({kind:'sold-out-read',path:url.pathname,query:Object.fromEntries(url.searchParams)});return route.fulfill({json:{success:true,...soldOut}});}
+      const body=req.postDataJSON();calls.push({kind:'sold-out',path:url.pathname,body});
+      // Another device marks Cola first: the stale revision is rejected and the page must reload.
+      if (state.soldOutConflict) {state.soldOutConflict=false;soldOut.items.d1={until:Date.parse('2026-10-26T09:00:00.000Z'),markedAt:0,markedBy:'other'};soldOut.revision++;return route.fulfill({status:409,json:{success:false,error:'sold_out_conflict',message:'Listen er lige blevet ændret. Den er opdateret, prøv igen.'}});}
+      assert.equal(body.expectedRevision,soldOut.revision);
+      if (body.soldOut) soldOut.items[body.productId]={until:Date.parse('2026-10-26T09:00:00.000Z'),markedAt:0,markedBy:'kds'}; else delete soldOut.items[body.productId];
+      soldOut.revision++;return route.fulfill({json:{success:true,items:soldOut.items,revision:soldOut.revision}});
+    }
     if (url.pathname === '/api/kds/orders/settings') {const body=req.postDataJSON();calls.push({kind:'settings',body});assert.equal(body.expectedRevision,state.kitchenSettingsRevision);state.kitchenSettings=body.settings;state.kitchenSettingsRevision++;return route.fulfill({json:{success:true,revision:state.kitchenSettingsRevision}});}
     if (url.pathname === '/api/merchant/orders/ready-time') {
       const command = req.postDataJSON(); calls.push({kind:'ready-time',command});
@@ -960,4 +971,95 @@ test('iPad media volume is encoded in WAV and sound changes reuse the unlocked e
  await expect(page.getByRole('dialog').getByText('Lydstyrken er 0 %. Skru op og tryk på Test lyd igen.',{exact:true})).toBeVisible();
  assert.equal(await page.evaluate(()=>window.__mediaPlayers[0].paused),true);
  assert.equal(await page.evaluate(()=>window.__mediaPlays),3);
+});
+
+test('KDS "Udsolgt i dag" marks and unmarks a product with the expected revision and a fresh request id', async t => {
+  const {page,calls,errors}=await fixture(t,1024,768,{kds:true,kitchenMode:true});
+  await page.getByRole('button',{name:'Menu',exact:true}).click();
+  const drawer=page.getByRole('dialog');
+  await drawer.getByRole('button',{name:'Udsolgt i dag',exact:true}).click();
+  await expect(drawer.getByRole('heading',{name:'Pizza',exact:true})).toBeVisible();
+  await expect(drawer.getByRole('heading',{name:'Drikke',exact:true})).toBeVisible();
+  assert.deepEqual(calls.find(c=>c.kind==='sold-out-read'),{kind:'sold-out-read',path:'/api/kds/orders/sold-out',query:{brandId:'brand-a',locationId:'loc-a'}});
+  await drawer.getByRole('searchbox',{name:'Søg vare',exact:true}).fill('cola');
+  await expect(drawer.getByRole('button',{name:'Udsolgt: Margherita',exact:true})).toHaveCount(0);
+  await expect(drawer.getByRole('button',{name:'Udsolgt: Cola',exact:true})).toBeVisible();
+  await drawer.getByRole('searchbox',{name:'Søg vare',exact:true}).fill('');
+  await drawer.getByRole('button',{name:'Udsolgt: Margherita',exact:true}).click();
+  await expect(drawer.getByRole('status').filter({hasText:'Margherita er markeret som udsolgt.'})).toBeVisible();
+  await expect(drawer.getByText(/^Udsolgt til /)).toBeVisible();
+  await expect(drawer.getByText('1 vare er udsolgt',{exact:true})).toBeVisible();
+  const marked=calls.find(c=>c.kind==='sold-out').body;
+  assert.deepEqual({...marked,requestId:undefined},{brandId:'brand-a',locationId:'loc-a',productId:'p1',soldOut:true,expectedRevision:0,requestId:undefined});
+  assert.match(marked.requestId,/^[0-9a-f-]{36}$/);
+  await drawer.getByRole('button',{name:'Tilbage til menu',exact:true}).click();
+  await expect(drawer.getByRole('button',{name:'Udsolgt i dag',exact:true})).toContainText('1 vare er udsolgt');
+  await drawer.getByRole('button',{name:'Udsolgt i dag',exact:true}).click();
+  await drawer.getByRole('button',{name:'Tilgængelig igen: Margherita',exact:true}).click();
+  await expect(drawer.getByRole('status').filter({hasText:'Margherita er tilgængelig igen.'})).toBeVisible();
+  await expect(drawer.getByText('Ingen varer er udsolgt',{exact:true})).toBeVisible();
+  const unmarked=calls.filter(c=>c.kind==='sold-out').at(-1).body;
+  assert.equal(unmarked.soldOut,false);assert.equal(unmarked.expectedRevision,1);assert.notEqual(unmarked.requestId,marked.requestId);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.deepEqual(errors,[]);
+});
+
+test('KDS "Udsolgt i dag" reloads after a concurrent change and the retry succeeds on the new revision', async t => {
+  const {page,state,calls}=await fixture(t,390,844,{kds:true,kitchenMode:true,soldOutConflict:true});
+  await page.getByRole('button',{name:'Åbn menu',exact:true}).click();
+  const drawer=page.getByRole('dialog');
+  await drawer.getByRole('button',{name:'Indstillinger',exact:true}).click();
+  await drawer.getByRole('button',{name:'Udsolgt i dag',exact:true}).click();
+  await drawer.getByRole('button',{name:'Udsolgt: Pepperoni',exact:true}).click();
+  await expect(drawer.getByRole('status').filter({hasText:'Listen er lige blevet ændret'})).toBeVisible();
+  await expect(drawer.getByRole('button',{name:'Tilgængelig igen: Cola',exact:true})).toBeVisible();
+  assert.equal(calls.filter(c=>c.kind==='sold-out-read').length,2,'the conflict reloads the list');
+  await drawer.getByRole('button',{name:'Udsolgt: Pepperoni',exact:true}).click();
+  await expect(drawer.getByRole('button',{name:'Tilgængelig igen: Pepperoni',exact:true})).toBeVisible();
+  assert.equal(calls.filter(c=>c.kind==='sold-out').at(-1).body.expectedRevision,1);
+  assert.deepEqual(Object.keys(state.soldOut.items).sort(),['d1','p2']);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+});
+
+test('"Udsolgt i dag" drops a pending answer from the previous location after a location switch', async t => {
+  const {page}=await fixture(t);
+  const lists={'loc-a':{products:[{id:'p1',name:'Margherita',categoryName:'Pizza'}],items:{},revision:7},'loc-b':{products:[{id:'d1',name:'Cola',categoryName:'Drikke'}],items:{},revision:2}};
+  const posts=[];let releaseA;const heldA=new Promise(resolve=>{releaseA=resolve;});
+  // Registered after the fixture, so it answers the sold-out route: per-location lists, and location A's mark is held back.
+  await page.route(/\/api\/merchant\/orders\/sold-out(\?|$)/,async route=>{
+    const req=route.request();
+    if (req.method()==='GET') return route.fulfill({json:{success:true,...lists[new URL(req.url()).searchParams.get('locationId')]}});
+    const body=req.postDataJSON();posts.push(body);
+    if (body.locationId==='loc-a') {await heldA;return route.fulfill({json:{success:true,items:{p1:{until:Date.parse('2026-10-26T09:00:00.000Z'),markedAt:0,markedBy:'kds'}},revision:8}});}
+    lists['loc-b'].items[body.productId]={until:Date.parse('2026-10-26T09:00:00.000Z'),markedAt:0,markedBy:'kds'};lists['loc-b'].revision++;
+    return route.fulfill({json:{success:true,items:lists['loc-b'].items,revision:lists['loc-b'].revision}});
+  });
+  await page.getByText('Udsolgt i dag',{exact:true}).click();
+  await page.getByRole('button',{name:'Udsolgt: Margherita',exact:true}).click();
+  await expect.poll(()=>posts.length).toBe(1);
+  await page.getByRole('combobox',{name:'Restaurant',exact:true}).selectOption('brand-b/loc-b');
+  const cola=page.getByRole('button',{name:'Udsolgt: Cola',exact:true});
+  if (!await cola.isVisible()) await page.getByText('Udsolgt i dag',{exact:true}).click();
+  const answerA=page.waitForResponse(response=>response.request().method()==='POST'&&response.request().postDataJSON().locationId==='loc-a');
+  try {await expect(cola).toBeEnabled();} finally {releaseA();}
+  await answerA;
+  await expect(page.getByText('Ingen varer er udsolgt',{exact:true})).toBeVisible();
+  await cola.click();
+  await expect(page.getByRole('status').filter({hasText:'Cola er markeret som udsolgt.'})).toBeVisible();
+  assert.deepEqual(posts.map(post=>[post.locationId,post.expectedRevision]),[['loc-a',7],['loc-b',2]]);
+  await expect(page.getByText('1 vare er udsolgt',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Margherita/)).toHaveCount(0);
+});
+
+test('"Udsolgt i dag" is hidden from staff who cannot edit, and merchant uses its own route', async t => {
+  const viewer=await fixture(t,1024,768,{kds:true,kitchenMode:true,canEdit:false});
+  await viewer.page.getByRole('button',{name:'Menu',exact:true}).click();
+  await expect(viewer.page.getByRole('dialog').getByRole('button',{name:'Ordreindstillinger',exact:true})).toBeVisible();
+  await expect(viewer.page.getByRole('dialog').getByRole('button',{name:'Udsolgt i dag',exact:true})).toHaveCount(0);
+  assert.equal(viewer.calls.some(c=>c.kind==='sold-out-read'),false);
+  const merchant=await fixture(t);
+  await merchant.page.getByText('Udsolgt i dag',{exact:true}).click();
+  await merchant.page.getByRole('button',{name:'Udsolgt: Cola',exact:true}).click();
+  await expect(merchant.page.getByText('Udsolgt i dag · 1',{exact:true})).toBeVisible();
+  assert.equal(merchant.calls.find(c=>c.kind==='sold-out').path,'/api/merchant/orders/sold-out');
 });
