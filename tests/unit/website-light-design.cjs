@@ -27,6 +27,7 @@ test('the test host shows the light homepage and reviews page; production keeps 
  assert.ok(!prod.includes('body class="body lh"')&&!prod.includes('/_light/'),'production homepage is unchanged');
  assert.equal((await live('/anmeldelser')).status,404);
  assert.ok(!(await (await live('/sitemap.xml')).text()).includes('/anmeldelser'));
+ for(const path of Object.keys(LIGHT_FILES))assert.equal((await live(path)).status,404,path);
 });
 
 test('light assets are served with their own type, and a changed source page fails closed',async()=>{

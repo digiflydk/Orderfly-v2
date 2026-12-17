@@ -63,7 +63,7 @@
     .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then(function (data) {
       reviews = (data.reviews || []).filter(function (r) {
-        return r && r.rating === 5 && typeof r.displayName === 'string' && typeof r.receivedAt === 'string';
+        return r && r.rating === 5 && typeof r.displayName === 'string' && typeof r.receivedAt === 'string' && (r.comment == null || typeof r.comment === 'string');
       });
       // Newest first; the homepage shows the newest reviews that have words in them first.
       reviews.sort(function (a, b) {

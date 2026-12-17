@@ -4,28 +4,28 @@
 // pinned HTML (texts, facts, prices, images and links), so nothing is copied here. If a page no longer
 // has what is read from it, it throws instead of serving a half page (see website-light-design.ts).
 import type { LightGroup } from '@/lib/website-light-design';
+import { sourceChanged } from '@/lib/website-light-shared';
 
 const PRODUCTS = ['halal-kylling-frostpizza', 'halal-pepperoni-frostpizza', 'halal-sucuk-frostpizza', 'halal-kebab-frostpizza', 'tiramisu'].map(slug => `/produkter/${slug}`);
 const PATHS = new Set(['/produkter', '/ramadan', '/weekendbrunch', ...PRODUCTS]);
 
-const fail = (what: string): never => { throw new Error(`Light design source changed: ${what}`); };
 /** Every match of the global `re`; at least `min`, or exactly as many as `marker` occurs when given. */
 function all(html: string, re: RegExp, what: string, marker?: string) {
   const found = [...html.matchAll(re)];
-  if (!found.length || (marker !== undefined && found.length !== html.split(marker).length - 1)) fail(what);
+  if (!found.length || (marker !== undefined && found.length !== html.split(marker).length - 1)) sourceChanged(what);
   return found;
 }
 /** The single match of the global `re`. */
 function one(html: string, re: RegExp, what: string) {
   const found = all(html, re, what);
-  return found.length === 1 ? found[0] : fail(what);
+  return found.length === 1 ? found[0] : sourceChanged(what);
 }
 /** The content of the <div> opened by `open` (occurring once), which must not hold another <div>. */
 function inner(html: string, open: string) {
   const parts = html.split(open);
-  if (parts.length !== 2) fail(open);
+  if (parts.length !== 2) sourceChanged(open);
   const content = parts[1].slice(0, parts[1].indexOf('</div>'));
-  return content.includes('<div') ? fail(open) : content;
+  return content.includes('<div') ? sourceChanged(open) : content;
 }
 const sentence = (text: string) => text.charAt(0) + text.slice(1).toLowerCase();
 /** Rich text with lists of only bold items shown as chips (100 % halal, Dybfrost, weight). */
@@ -39,9 +39,9 @@ function product(html: string) {
   const name = bound('h1', 'h1'), promise = bound('brand-promise', 'p');
   const media = inner(html, '<div class="fmcg-hero-media">');
   const image = /^<img src="([^"]+)" loading="lazy" alt="([^"]*)" class="fmcg-hero-image"\/>$/.exec(media);
-  if (!image && media !== '<p class="fmcg-image-fallback">Produktbillede ikke tilgængeligt</p>') fail('product image');
+  if (!image && media !== '<p class="fmcg-image-fallback">Produktbillede ikke tilgængeligt</p>') sourceChanged('product image');
   const [lead, ...facts] = inner(html, '<div data-fmcg-bind="body-content-rich" class="fmcg-rich-text w-richtext">').split('<h2>').slice(1).map(section => section.split('</h2>'));
-  if (!facts.length || [lead, ...facts].some(section => section.length !== 2)) fail('product body');
+  if (!facts.length || [lead, ...facts].some(section => section.length !== 2)) sourceChanged('product body');
   return `<main id="lh-main">
 <nav class="lh-wrap lh-crumbs" aria-label="Brødkrumme"><a href="/produkter">Produkter</a><span aria-hidden="true">/</span><span aria-current="page">${name}</span></nav>
 <section class="lh-wrap lh-hero lh-hero--product">
@@ -106,7 +106,7 @@ ${listOpen} class="lh-retailers">${retailers.map(([, chain, city, address, href,
 
 /** /ramadan: the campaign text, booking and the visit card. The menu lists are empty in the pinned page. */
 function ramadan(html: string) {
-  if (all(html, /<div class="dish-collection w-dyn-list"><div class="w-dyn-empty">/g, 'menus', 'class="dish-collection').length !== 2) fail('menus');
+  if (all(html, /<div class="dish-collection w-dyn-list"><div class="w-dyn-empty">/g, 'menus', 'class="dish-collection').length !== 2) sourceChanged('menus');
   const text = inner(html, '<div class="faq-text w-richtext">').replace('<h1>', '<h1 class="lh-serif">').replace('<p>\u200d</p>', '');
   const [, bookingText, booking] = one(html, /<h3 class="faq-text">([^<]*)<\/h3><div class="code-embed-2 w-embed w-script"><!-- resOS Booking widget v3 script START -->\s*<a class="resos-booking-widget" href="([^"]+)"/g, 'booking');
   const [, title, lead, maps, action] = one(html, /<div class="heading-style-h3">([^<]*)<\/div><p class="paragraph-121">([^<]*)<\/p><a [^>]*href="([^"]+)"[^>]*><div>([^<]*)<\/div><\/a>/g, 'visit card');
@@ -132,7 +132,7 @@ function brunch(html: string) {
   const [, bookTitle, bookText, book, bookLabel] = one(html, /<div class="weekendbrunch-booking"><h2[^>]*>([^<]*)<\/h2><p[^>]*>([^<]*)<\/p><div class="weekendbrunch-actions"><a href="([^"]+)" class="contact-sunset-button">([^<]*)<\/a><\/div><\/div>/g, 'booking');
   const [[, heroBook, heroLabel]] = all(html, /<div class="weekendbrunch-actions"><a href="([^"]+)" class="contact-sunset-button">([^<]*)<\/a><\/div>/g, 'actions', 'class="weekendbrunch-actions"');
   // The gallery repeats the hero photo; new photos there would need a place on this page.
-  if (all(html, /<figure class="weekendbrunch-gallery-photo"><img src="([^"]+)"/g, 'gallery', 'weekendbrunch-gallery-photo').some(([, src]) => src !== photo)) fail('gallery');
+  if (all(html, /<figure class="weekendbrunch-gallery-photo"><img src="([^"]+)"/g, 'gallery', 'weekendbrunch-gallery-photo').some(([, src]) => src !== photo)) sourceChanged('gallery');
   const cards = all(html, /<article class="contact-sunset-card"><p class="contact-sunset-number">([^<]*)<\/p><h3[^>]*>([^<]*)<\/h3><p[^>]*>([^<]*)<\/p><ul[^>]*>((?:<li class="weekendbrunch-menu-item">[^<]*<\/li>)+)<\/ul><\/article>/g, 'plate', '<article class="contact-sunset-card">');
   const details = all(html, /<div><p class="contact-sunset-detail-label">([^<]*)<\/p>(<(p|a)[^>]*>[\s\S]*?<\/\3>)<\/div>/g, 'details', 'contact-sunset-detail-label');
   return `<main id="lh-main">

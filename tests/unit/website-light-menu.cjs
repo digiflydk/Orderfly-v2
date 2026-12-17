@@ -50,7 +50,7 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
 test('/menu keeps the category filter markup the pinned Finsweet script and inline script use',async()=>{
  const html=await (await server.webDesignPreviewResponse(req('/menu','web.orderfly.dk'))).text();
  assert.ok(html.includes('<script async src="/_assets/8ed03d6313b46c7ca3d10f33.js"></script>'));
- assert.match(html,/<div class="w-form lh-chips"><form fs-cmsfilter-element="filters"/);
+ assert.match(html,/<div class="w-form lh-mchips"><form fs-cmsfilter-element="filters"/);
  assert.match(html,/<button type="button" class="all-text-wrapper lh-chip" fs-cmsfilter-element="clear">/);
  assert.equal((html.match(/<label class="w-radio lh-chip"><input type="radio"/g)||[]).length,11);
  assert.equal((html.match(/<div role="listitem" class="w-dyn-item">/g)||[]).length,75);

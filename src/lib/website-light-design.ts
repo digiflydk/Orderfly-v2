@@ -7,6 +7,7 @@
 // that build their <main> from the pinned page (LIGHT_GROUPS).
 // The test host web.orderfly.dk always shows it; www.esmeraldapizza.dk only once LIGHT_DESIGN_PUBLIC is true.
 import { lightBooking } from '@/lib/website-light-booking';
+import { sourceChanged, backLink } from '@/lib/website-light-shared';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
@@ -165,7 +166,7 @@ const home = `<main id="lh-main">
 </main>`;
 
 const reviews = `<main id="lh-main" class="lh-page">
-<a class="lh-back" href="/"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Til forsiden</a>
+${backLink('/', 'Til forsiden')}
 <div style="display:flex;flex-direction:column;gap:12px"><p class="lh-kicker">Esmeralda Pizza &amp; Restaurant</p><h1 class="lh-serif">Anmeldelser</h1>
 <p class="lh-muted" style="font-size:18px">Her vises anmeldelser, som restauranten har godkendt til offentlig visning.</p></div>
 <p class="lh-status" role="status" data-lh-status hidden></p>
@@ -179,7 +180,7 @@ const REVIEWS_DESCRIPTION = 'Læs hvad gæsterne siger om Esmeralda Pizza &amp; 
 /** Replaces every occurrence of `from`, which must occur exactly `count` times. */
 function swap(html: string, from: string, to: string, count = 1) {
   const parts = html.split(from);
-  if (parts.length - 1 !== count) throw new Error(`Light design source changed: "${from.slice(0, 60)}"`);
+  if (parts.length - 1 !== count) sourceChanged(`"${from.slice(0, 60)}"`);
   return parts.join(to);
 }
 /** The complete element starting at `start`, which must open a <div>. */
@@ -191,7 +192,7 @@ function divAt(html: string, start: number) {
     depth += m[0][1] === '/' ? -1 : 1;
     if (depth === 0) return html.slice(start, tag.lastIndex);
   }
-  throw new Error('Light design source changed: unbalanced consent fragment');
+  return sourceChanged('unbalanced consent fragment');
 }
 
 /** Keeps the pinned head (plus the light stylesheet), consent fragment and closing scripts around a new body. */
@@ -201,7 +202,7 @@ export function lightShell(source: string, main: string, head: (head: string) =>
   const consent = consentAt < 0 ? '' : divAt(source, consentAt);
   // The closing scripts follow the consent fragment (and the old mobile button on the pages that have one).
   const tailAt = consent ? source.indexOf('<script', consentAt + consent.length) : -1;
-  if (!body || tailAt < 0 || source.lastIndexOf('<body') !== body.index) throw new Error('Light design source changed: page structure');
+  if (!body || tailAt < 0 || source.lastIndexOf('<body') !== body.index) return sourceChanged('page structure');
   const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
   return head(pinnedHead) + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
     + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);

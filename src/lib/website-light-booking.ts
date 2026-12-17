@@ -1,4 +1,5 @@
 import type { LightGroup } from '@/lib/website-light-design';
+import { sourceChanged } from '@/lib/website-light-shared';
 
 // Light `/bordbooking` (all three step URLs are served from it). The server inserts the booking flow
 // first (website-booking-page.ts); this moves its mount, with every attribute, form field and status
@@ -13,7 +14,7 @@ export const lightBooking: LightGroup = {
   main(_path, html) {
     const start = html.indexOf(MOUNT);
     const end = html.indexOf('</main>', start);
-    if (start < 0 || end < 0 || html.split('<main').length !== 2 || html.split(FLOW).length !== 2) throw new Error('Light design source changed: booking flow');
+    if (start < 0 || end < 0 || html.split('<main').length !== 2 || html.split(FLOW).length !== 2) sourceChanged('booking flow');
     return `<main id="lh-main" class="lh-book">\n<div${html.slice(start + '<main'.length, end)}</div>\n</main>`;
   },
 };

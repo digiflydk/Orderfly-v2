@@ -105,7 +105,7 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     const script=await readFile(join(process.cwd(),'preview/esmeralda/adapters/website-reviews.js'));
     return new Response(request.method==='HEAD'?null:script,{headers:{'Content-Type':'application/javascript; charset=utf-8','Cache-Control':'public, max-age=300'}});
   }
-  if (Object.hasOwn(LIGHT_FILES, path)) {
+  if ((!production || LIGHT_DESIGN_PUBLIC) && Object.hasOwn(LIGHT_FILES, path)) {
     const {file, type} = LIGHT_FILES[path];
     const bytes = await readFile(join(process.cwd(), 'preview/esmeralda/light', file));
     headers.set('Content-Type', type);

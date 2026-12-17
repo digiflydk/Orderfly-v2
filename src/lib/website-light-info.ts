@@ -6,23 +6,23 @@
 // fallback byte for byte (website-consent.js finds them by id and attribute). Anything missing
 // from a pinned page throws, so a changed source never serves half a page.
 import type { LightGroup } from '@/lib/website-light-design';
+import { sourceChanged } from '@/lib/website-light-shared';
 
 const PROSE = new Set(['/nyhedsbrev', '/handelsbetingelser', '/privatlivspolitik', '/pages/spin-og-vind-med-esmeralda']);
 const PATHS = new Set([...PROSE, '/om-esmeralda-pizza', '/kontakt', '/faq']);
 
-const changed = (what: string): never => { throw new Error(`Light design source changed: ${what}`); };
 /** The pinned markup from `from` (which must occur once) up to the first `to` after it. */
 function part(html: string, from: string, to: string) {
   const start = html.indexOf(from), end = html.indexOf(to, start + from.length);
-  if (start < 0 || end < 0 || html.lastIndexOf(from) !== start) changed(from.slice(0, 60));
+  if (start < 0 || end < 0 || html.lastIndexOf(from) !== start) sourceChanged(from.slice(0, 60));
   return html.slice(start, end);
 }
 /** The inner markup of the page's only rich-text block, which holds no nested <div>. */
 function richText(html: string) {
   const open = html.match(/<div class="[^"]*\bw-richtext">/g);
-  if (open?.length !== 1) changed('rich text');
+  if (open?.length !== 1) sourceChanged('rich text');
   const inner = part(html, open![0], '</div>').slice(open![0].length);
-  if (inner.includes('<div')) changed('rich text');
+  if (inner.includes('<div')) sourceChanged('rich text');
   // Webflow classes and <code> only styled the old design; spacer paragraphs hold a lone zero-width joiner.
   return inner.replace(/ class="[^"]*"/g, '').replace(/<\/?code>/g, '').replace(/<p>(?:<strong>)?\u200d(?:<\/strong>)?<\/p>/g, '');
 }
@@ -50,12 +50,12 @@ const CLASSES: Readonly<Record<string, string>> = {
   'form_block contact-direct': 'lh-actions', 'contact-form-submit': 'lh-btn lh-btn--accent lh-btn--lg', 'contact-map-card w-embed w-iframe': 'lh-info-map',
 };
 const reclass = (html: string) => html.replace(/ class="([^"]*)"/g, (_, name: string) =>
-  Object.hasOwn(CLASSES, name) ? (CLASSES[name] ? ` class="${CLASSES[name]}"` : '') : changed(`class ${name}`));
+  Object.hasOwn(CLASSES, name) ? (CLASSES[name] ? ` class="${CLASSES[name]}"` : '') : sourceChanged(`class ${name}`));
 
 function faq(html: string) {
   const text = richText(html), at = text.indexOf('<h2>'), contactAt = text.lastIndexOf('<p><strong>Esmeralda Pizza ');
   const items = text.slice(at, contactAt).split('<h2>').slice(1).map(item => item.split('</h2>'));
-  if (at < 0 || contactAt < at || items.length < 20 || items.some(item => item.length !== 2)) changed('FAQ');
+  if (at < 0 || contactAt < at || items.length < 20 || items.some(item => item.length !== 2)) sourceChanged('FAQ');
   return `<main id="lh-main" class="lh-page lh-info">
 <div class="lh-info-intro">${text.slice(0, at)}</div>
 <div class="lh-faq">${items.map(([question, answer]) => `
@@ -72,7 +72,7 @@ export const infoPages: LightGroup = {
     if (path === '/om-esmeralda-pizza') return `<main id="lh-main" class="lh-info">${reclass(part(html, '<main class="about-esmeralda-page">', '</main>').slice('<main class="about-esmeralda-page">'.length))}</main>`;
     if (path === '/kontakt') return `<main id="lh-main" class="lh-info">${reclass(part(html, '<section class="contact-sunset-section">', '<section class="section_policy contact-old-hidden">')
       + part(html, '<section class="contact-integrated-section">', '<section class="section_footer">'))}</main>`;
-    if (!PROSE.has(path)) changed(path);
+    if (!PROSE.has(path)) sourceChanged(path);
     const signup = path === '/nyhedsbrev' ? `<div class="lh-card lh-card__body lh-info-signup">${part(html, '<div class="w-embed"><div id="omnisend-embedded-v2-', '</p></div>')}</p></div></div>` : '';
     return `<main id="lh-main" class="lh-page lh-info"><article class="lh-prose">${richText(html)}</article>${signup}</main>`;
   },

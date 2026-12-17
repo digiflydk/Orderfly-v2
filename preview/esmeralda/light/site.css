@@ -456,9 +456,9 @@ body.lh:has(.lh-book){padding-bottom:0}
 .lh-mhero .lh-mhead{margin-bottom:0}
 .lh-mhero h1{font-size:48px}
 .lh-mhero>img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:24px}
-.lh-chips{position:sticky;top:85px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;margin:0 -24px 24px;padding:12px 24px;background:#FBF7F0;scrollbar-width:none}
-.lh-chips::-webkit-scrollbar{display:none}
-.lh-chips form{display:contents}
+.lh-mchips{position:sticky;top:85px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;overflow-x:auto;margin:0 -24px 24px;padding:12px 24px;background:#FBF7F0;scrollbar-width:none}
+.lh-mchips::-webkit-scrollbar{display:none}
+.lh-mchips form{display:contents}
 .lh-root .lh-chip{position:relative;flex:none;display:inline-flex;align-items:center;min-height:44px;margin:0;padding:0 14px;border:1.5px solid #EAE2D4;border-radius:999px;background:#fff;font-size:15px;font-weight:600;color:#1C1A17;cursor:pointer;white-space:nowrap}
 .lh-chip input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
 .lh-root .lh-chip:hover{border-color:#1C1A17}
@@ -484,7 +484,7 @@ a.lh-mitem:hover{border-color:#1C1A17}
 .lh-mrecs{display:grid;gap:20px;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
 .lh-mrec{display:flex;flex-direction:column;gap:12px;font-size:20px}
 .lh-mrec .lh-mimg{aspect-ratio:3/2;border-radius:16px}
-@media (max-width:991px){.lh-chips{top:73px}}
+@media (max-width:991px){.lh-mchips{top:73px}}
 @media (max-width:767px){
  .lh-menu{padding-top:24px;padding-bottom:56px}
  .lh-mhead{margin-bottom:24px}
@@ -493,7 +493,7 @@ a.lh-mitem:hover{border-color:#1C1A17}
  .lh-mcats{grid-template-columns:1fr 1fr;gap:12px}
  .lh-mcat h2{font-size:20px;padding:32px 12px 12px}
  .lh-mhero>img{order:-1;border-radius:20px;aspect-ratio:3/2}
- .lh-chips{flex-wrap:nowrap;margin:0 -16px 16px;padding:10px 16px}
+ .lh-mchips{flex-wrap:nowrap;margin:0 -16px 16px;padding:10px 16px}
  .lh-mgrid{gap:12px}
  .lh-root .lh-mitem{flex-direction:row;border-radius:16px}
  .lh-mitem .lh-mimg{flex:0 0 108px;aspect-ratio:auto;min-height:120px}

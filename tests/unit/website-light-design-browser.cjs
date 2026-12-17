@@ -5,6 +5,7 @@ const {loadTs}=require('../helpers/load-ts.cjs');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const reviews=Array.from({length:13},(_,i)=>({id:String(i),displayName:'Gæst '+i,comment:i===0?'':'<img src=x onerror=alert(1)> god mad '+i,rating:5,receivedAt:`2026-10-${String(i+10).padStart(2,'0')}T12:00:00Z`,source:i===1?'google':'esmeralda',reviewUrl:i===1?'https://www.google.com/maps/reviews/x':i===2?'https://evil.example/':null,dateApproximate:false}));
+reviews.push({id:'bad',displayName:'Ugyldig',comment:{text:'x'},rating:5,receivedAt:'2026-10-29T12:00:00Z',source:'esmeralda'});
 reviews.push({id:'x',displayName:'Fire stjerner',comment:'skjult',rating:4,receivedAt:'2026-10-30T12:00:00Z',source:'esmeralda'});
 
 async function open(viewport,feed){
