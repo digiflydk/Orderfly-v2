@@ -36,13 +36,15 @@ export async function fetchGoogleReviews(parent: string, token: string, request:
 export async function listGoogleLocations(token: string, request: typeof fetch = fetch) {
   const {accounts} = accountsSchema.parse(await getJson(new URL('https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20'), token, request));
   const result: GoogleLocation[] = [];
+  let denied = 0;
   for (const account of accounts) {
     const url = new URL(`https://mybusinessbusinessinformation.googleapis.com/v1/${account.name}/locations`);
     url.searchParams.set('readMask','name,title'); url.searchParams.set('pageSize','100');
     // An account where the user has no location role answers 403; the others still count.
-    const listed = await getJson(url, token, request).catch(error => { if (accounts.length > 1 && error instanceof Error && error.message === 'GOOGLE_ACCESS') return {}; throw error; });
+    const listed = await getJson(url, token, request).catch(error => { if (accounts.length > 1 && error instanceof Error && error.message === 'GOOGLE_ACCESS') { denied++; return {}; } throw error; });
     const {locations} = locationsSchema.parse(listed);
     for (const location of locations) result.push({parent:`${account.name}/${location.name}`, title:location.title});
   }
+  if (denied && denied === accounts.length) throw new Error('GOOGLE_ACCESS');
   return result;
 }
