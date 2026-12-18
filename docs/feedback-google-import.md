@@ -29,7 +29,7 @@ Before relying on TTL, configure Firestore TTL for `googleFeedbackImports.expire
 
 ## Website: Danish only
 
-`/_reviews/customer-reviews.json` (`src/lib/feedback/website-reviews.ts`) adds Google reviews after the restaurant's own five-star feedback when `showPublicly` is on and the import has not expired. Google may append a machine translation; only the reviewer's own text is used (the text after "(Original)", otherwise the text before "(Translated by Google)"). A review is shown when it has no text, or when its text contains at least one characteristically Danish word (or a lower-case word with æ/ø, so names such as Ørestad or Søren do not count) and no common word of English, German, Dutch, French, Spanish, Italian or Swedish. The rule fails closed: short or mixed texts such as "Super!" or "Nice pizza og god service" are skipped. Norwegian shares many Danish words and can pass. Foreign-language reviews are skipped, never translated.
+`/_reviews/customer-reviews.json` (`src/lib/feedback/website-reviews.ts`) adds Google reviews after the restaurant's own five-star feedback when `showPublicly` is on and the import has not expired. Google may append a machine translation; only the reviewer's own text is used (the text after "(Original)", otherwise the text before "(Translated by Google)"). A review is shown when it has no text, or when its text uses only Danish letters (a–z, æ, ø, å, é; any ä, ö, ü, ñ, à and similar skips it), contains at least one typically Danish word (or a lower-case word with æ/ø, so names such as Ørestad or Søren do not count) and no common word of English, German, Dutch, French, Spanish, Italian or Swedish. The rule fails closed: short or mixed texts such as "Super!" or "Nice pizza og god service" are skipped. Norwegian shares many Danish words and can pass. Foreign-language reviews are skipped, never translated.
 
 ## Verification
 
@@ -60,7 +60,7 @@ Validation at release: TypeScript passed; 14 targeted unit tests passed; browser
 ### Live contrast verification
 Review paragraphs explicitly use dark text inside the light review cards. The browser regression test includes the site's global white paragraph styling and checks the resulting computed text colour.
 
-### Danish website presentation
+### Danish website presentation (history, replaced in 1.23.0/1.24.0)
 The 44 approved 2025–2026 Google reviews have reviewed Danish display text; 14 foreign-language comments are translated and visibly labelled. Original imported text remains unchanged. New Google IDs require Danish text review before appearing. Native Danish comments are shuffled before translations, then ratings without text, without repeating any review until the round finishes. Pause button removed; hover/focus, hidden-page and reduced-motion safeguards remain.
 
 ### Source icons and explanation

@@ -31,17 +31,18 @@ export function originalGoogleText(comment:string){
  const parts=comment.split(/\(Original\)/i);
  return (parts.length>1?parts[parts.length-1]:comment.split(/\(Translated by Google\)/i)[0]).trim();
 }
-// Words that in reviews are characteristically Danish (none is a common word in English, German,
-// Dutch, French, Spanish, Italian or Swedish). Norwegian shares many of them and may pass.
-const DANISH=new Set('og det ikke meget god godt gode rigtig rigtigt lækker lækre lækkert altid anbefale anbefales anbefaler stedet venlig venligt venlige personalet hyggelig hyggeligt bedste dejlig dejligt også fantastisk fantastiske smagte hurtig hurtigt pizzaen pizzaerne betjening skøn skønt kæmpe sød søde frisk friske fremragende flinke mums kanon tak jeg vi blev maden altså virkelig'.split(' '));
+// Words that in reviews are typically Danish. Some are shared with Swedish or Norwegian; the
+// letter check and OTHER below reject those languages' common texts, Norwegian may still pass.
+const DANISH=new Set('og det ikke meget god godt gode rigtig rigtigt lækker lækre lækkert altid anbefale anbefales anbefaler stedet venlig venligt venlige personalet hyggelig hyggeligt bedste dejlig dejligt også fantastisk fantastiske smagte hurtig hurtigt pizzaen pizzaerne betjening skøn skønt kæmpe sød søde frisk friske fremragende flinke mums kanon tak jeg blev maden altså virkelig elsker deres verdensklasse tilbage anbefalet pizzaer begge'.split(' '));
 // Common words of other languages; one of them is enough to skip the review (fail closed).
 const OTHER=new Set(('the and was is very great good food we with for this it to of in place staff nice amazing best delicious really definitely recommend friendly my oh wow lovely awesome excellent thanks thank you near at tasty perfect love loved our had '
  +'und die das ist sehr gut gute war nicht alles einfach perfekt lecker essen freundlich toll lekker heerlijk het een zeer echt goede '
  +'le la très bon et parfait parfaits délicieux délicieuses avec el muy bueno y mejor con riquísima buenísima molto buono di ottima ottimo personale gentile gentilissimo buonissima '
- +'och mycket bra trevlig personal veldig kjempe kjempegod ikkje').split(' '));
-/** Website shows only Danish Google text: at least one Danish word (or a lower-case word with æ/ø) and no word from another language. */
+ +'och mycket bra trevlig personal riktigt otroligt tillbaka mat gott jag rekommenderas rekommenderar supergod veldig kjempe kjempegod ikkje consiglio questa').split(' '));
+/** Website shows only Danish Google text: only Danish letters (a–z, æ, ø, å, é), at least one Danish word (or a lower-case
+ * word with æ/ø, so names do not count) and no common word of another language. Fails closed. */
 export function isDanish(text:string){
  const words=text.toLowerCase().match(/[\p{L}]+/gu)||[];
  const lower=text.match(/(?<![\p{L}])[\p{Ll}]*[æø][\p{L}]*/gu)||[];
- return !words.some(w=>OTHER.has(w)) && (words.some(w=>DANISH.has(w)) || lower.length>0);
+ return !words.some(w=>/[^a-zæøåé]/.test(w) || OTHER.has(w)) && (words.some(w=>DANISH.has(w)) || lower.length>0);
 }
