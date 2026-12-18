@@ -23,13 +23,13 @@ GET v4 accounts.locations.reviews.list, 50 rows per page, updateTime descending.
 
 `googleFeedbackImports/{locationId}` stores a separate private snapshot, status, actor (`system` for the daily run), attempt and import timestamps, expiry and the publication choice. A transaction lease prevents overlapping imports for 30 minutes. Success atomically replaces the snapshot, removing reviews no longer in the selected source set. A failed attempt retains the original content and expiry. Fresh content expires after 29 days and expired content is never returned. Existing Firestore rules deny direct client access to all three collections.
 
-**Daily refresh.** The authenticated worker heartbeat `/api/internal/feedback/send` runs `runGoogleReviewSync`: a connected location is imported again when its last successful import is more than 20 hours old; after a failure it is retried at most once an hour. The content therefore never reaches the 29-day expiry while Google access works, which stays within Google's 30-day caching limit.
+**Daily refresh.** The authenticated worker heartbeat `/api/internal/feedback/send` runs `runGoogleReviewSync`: a connected location is imported again when its last successful import is more than 20 hours old; after a failure it is retried at most once an hour. A connection whose brand or location is no longer active is recorded as status `FORBIDDEN` (only on that brand's own import document) and makes no Google call. The content therefore never reaches the 29-day expiry while Google access works, which stays within Google's 30-day caching limit.
 
 Before relying on TTL, configure Firestore TTL for `googleFeedbackImports.expiresAt` in data project `orderfly-39325` and exclude this transient collection from durable exports/backups. Read-time expiry is enforced regardless.
 
 ## Website: Danish only
 
-`/_reviews/customer-reviews.json` (`src/lib/feedback/website-reviews.ts`) adds Google reviews after the restaurant's own five-star feedback when `showPublicly` is on and the import has not expired. Google may append a machine translation; only the reviewer's own text is used (the text after "(Original)", otherwise the text before "(Translated by Google)"). A review is shown when it has no text or when the text contains more Danish than other-language common words (æ/ø count as Danish). Foreign-language reviews are skipped, never translated.
+`/_reviews/customer-reviews.json` (`src/lib/feedback/website-reviews.ts`) adds Google reviews after the restaurant's own five-star feedback when `showPublicly` is on and the import has not expired. Google may append a machine translation; only the reviewer's own text is used (the text after "(Original)", otherwise the text before "(Translated by Google)"). A review is shown when it has no text or when the text contains more Danish than other-language common words (æ/ø count as Danish; "god", which is also English, counts only when no other-language word appears). Short texts without any recognised Danish word (for example "Super!") are skipped. Foreign-language reviews are skipped, never translated.
 
 ## Verification
 

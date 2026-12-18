@@ -53,7 +53,7 @@ export async function runGoogleReviewSync(db:Db=getAdminDb()) {
     const last=(await importRef(db,connection.id).get()).data(), now=Date.now();
     if(last?.status==='success' ? last.importedAt?.toMillis()>now-20*HOUR : last?.attemptedAt?.toMillis()>now-HOUR) continue;
     // One location's failure never stops the others.
-    try { await assertOwnedLocation(db,brandId,connection.id); } catch { failed++; await importRef(db,connection.id).set({status:'FORBIDDEN',attemptedAt:new Date(now)},{merge:true}).catch(()=>{}); continue; }
+    try { await assertOwnedLocation(db,brandId,connection.id); } catch { failed++; await db.runTransaction(async tx=>{const ref=importRef(db,connection.id),data=(await tx.get(ref)).data();if(!data||data.brandId===brandId)tx.set(ref,{brandId,locationId:connection.id,status:'FORBIDDEN',attemptedAt:new Date(now)},{merge:true});}).catch(()=>{}); continue; }
     try { if((await sync(db,brandId,connection.id,'system')).ok) imported++; else failed++; } catch { failed++; }
   }
   return {imported,failed};
