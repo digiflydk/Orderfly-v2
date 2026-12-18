@@ -29,7 +29,7 @@ Before relying on TTL, configure Firestore TTL for `googleFeedbackImports.expire
 
 ## Website: Danish only
 
-`/_reviews/customer-reviews.json` (`src/lib/feedback/website-reviews.ts`) adds Google reviews after the restaurant's own five-star feedback when `showPublicly` is on and the import has not expired. Google may append a machine translation; only the reviewer's own text is used (the text after "(Original)", otherwise the text before "(Translated by Google)"). A review is shown when it has no text or when the text contains more Danish than other-language common words (æ/ø count as Danish; "god", which is also English, counts only when no other-language word appears). Short texts without any recognised Danish word (for example "Super!") are skipped. Foreign-language reviews are skipped, never translated.
+`/_reviews/customer-reviews.json` (`src/lib/feedback/website-reviews.ts`) adds Google reviews after the restaurant's own five-star feedback when `showPublicly` is on and the import has not expired. Google may append a machine translation; only the reviewer's own text is used (the text after "(Original)", otherwise the text before "(Translated by Google)"). A review is shown when it has no text, or when its text contains at least one characteristically Danish word (or a lower-case word with æ/ø, so names such as Ørestad or Søren do not count) and no common word of English, German, Dutch, French, Spanish, Italian or Swedish. The rule fails closed: short or mixed texts such as "Super!" or "Nice pizza og god service" are skipped. Norwegian shares many Danish words and can pass. Foreign-language reviews are skipped, never translated.
 
 ## Verification
 
