@@ -3,6 +3,7 @@ import { processWorldlineStaleCheckouts } from '@/lib/payments/worldline-stale-h
 import { processWorldlineJobs } from '@/lib/payments/worldline-reconcile';
 import { timingSafeEqual } from 'node:crypto';
 import { runDullyFeedbackWorker } from '@/lib/feedback/dully-worker';
+import { runGoogleReviewSync } from '@/lib/feedback/google-import';
 import { runFeedbackMailWorker } from '@/lib/feedback/mail-worker';
 import { runOrderNotificationWorker } from '@/lib/notifications/order-worker';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -30,12 +31,12 @@ export async function POST(request: Request) {
     processDueNativeFreeCheckouts().catch(()=>({state:'failed'})),
   ]);
   try {
-    const [feedback, orders, games, contacts, loyalty, qr, delivery, dully, winback] = await Promise.all([runFeedbackMailWorker(), runOrderNotificationWorker(), runGameOutbox(getAdminDb()), runMarketingWorker(getAdminDb()),
+    const [feedback, orders, games, contacts, loyalty, qr, delivery, dully, winback, googleReviews] = await Promise.all([runFeedbackMailWorker(), runOrderNotificationWorker(), runGameOutbox(getAdminDb()), runMarketingWorker(getAdminDb()),
       runLoyaltyWorker(getAdminDb()).catch(() => ({ failed: true })),
       runQrRetentionWorker(getAdminDb).catch(() => ({ state: 'failed' })), runDeliveryDispatchWorker().catch(() => ({ state: 'failed' })), runDullyFeedbackWorker().catch(() => ({ state: 'failed' })),
-      runWinbackWorker(getAdminDb()).catch(() => ({ state: 'failed' }))]);
+      runWinbackWorker(getAdminDb()).catch(() => ({ state: 'failed' })), runGoogleReviewSync().catch(() => ({ state: 'failed' }))]);
     const [worldline,worldlineStale,freeCheckouts] = await paymentRecovery;
-    return Response.json({ feedback, orders, games, contacts, loyalty, qr, delivery, dully, winback, worldline, worldlineStale, freeCheckouts }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ feedback, orders, games, contacts, loyalty, qr, delivery, dully, winback, googleReviews, worldline, worldlineStale, freeCheckouts }, { headers: { 'Cache-Control': 'no-store' } });
   }
   catch { await paymentRecovery; return Response.json({ error: 'Feedback worker unavailable' }, { status: 503, headers: { 'Cache-Control': 'no-store' } }); }
 }

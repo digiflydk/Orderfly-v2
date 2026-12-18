@@ -31,6 +31,8 @@ All counter endpoints are `POST`, JSON only and same-origin (`Origin` must match
 
 The authenticated worker heartbeat `/api/internal/feedback/send` also runs `runLoyaltyExpiry`. It expires idle cards and old rewards in separate transactions and logs each expiry. Its failure is reported as `loyalty: {failed: true}` without failing the other workers. It also runs the win-back worker, reported as `winback` ([marketing-winback.md](marketing-winback.md)).
 
+The same heartbeat runs `runGoogleReviewSync` (1.24.0): every Google-connected location is re-imported about once a day, see `docs/feedback-google-import.md`. Google returns to the Superadmin route `/superadmin/feedback/google/callback` after consent.
+
 `/api/superadmin/marketing/winback-codes` (verified superadmin; POST also same origin): `GET ?brandId=` returns `{enabled, free: {1,2,3}}`; `POST {brandId, csv}` imports a Mealo code list once and returns `{added, free}`. Invalid files return 400 and import nothing ([marketing-winback.md](marketing-winback.md)).
 
 

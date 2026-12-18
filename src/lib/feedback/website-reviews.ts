@@ -15,13 +15,27 @@ export async function esmeraldaWebsiteReviews(){
  const own=[...page.reviews];
  for(let i=0;page.next && i<49;i++){const next=await readPublicReviews(brand.id,location.id,page.next);if(!next)break;page=next;own.push(...page.reviews);}
  const result=own.filter(r=>r.rating===5).map(r=>({...r,id:'feedback:'+r.id,source:'esmeralda',photoUrl:null as string|null,reviewUrl:null as string|null,dateApproximate:false}));
- // Explicit activation after source permissions/retention are verified; import alone never publishes.
+ // Google content is shown only after an editor turns on publication for this location's import.
  const data=(await db.collection('googleFeedbackImports').doc(location.id).get()).data();
- if(process.env.GOOGLE_FEEDBACK_PUBLIC_ENABLED!=='true' && data?.showPublicly!==true)return result;
- if(data?.brandId!==brand.id || data?.expiresAt?.toMillis()<=Date.now() || !data?.expiresAt)return result;
+ if(data?.showPublicly!==true || data.brandId!==brand.id || !(data.expiresAt?.toMillis()>Date.now()))return result;
  for(const r of (data.reviews||[]) as GoogleReview[]){
-  if(r.starRating!=='FIVE')continue;
-  result.push({id:'google:'+r.reviewId,displayName:r.reviewer.isAnonymous?'Anonym Google-bruger':r.reviewer.displayName||'Google-bruger',comment:r.comment||'',rating:5,receivedAt:r.createTime,source:'google',reviewUrl:r.reviewUrl||null,dateApproximate:r.dateApproximate===true,photoUrl:r.reviewer.isAnonymous?null:r.reviewer.profilePhotoUrl||null});
+  const comment=originalGoogleText(r.comment||'');
+  if(r.starRating!=='FIVE' || (comment && !isDanish(comment)))continue;
+  result.push({id:'google:'+r.reviewId,displayName:r.reviewer.isAnonymous?'Anonym Google-bruger':r.reviewer.displayName||'Google-bruger',comment,rating:5,receivedAt:r.createTime,source:'google',reviewUrl:r.reviewUrl||null,dateApproximate:r.dateApproximate===true,photoUrl:r.reviewer.isAnonymous?null:r.reviewer.profilePhotoUrl||null});
  }
  return result;
+}
+// Google appends machine translations to a review: the reviewer's own text follows "(Original)",
+// otherwise it precedes "(Translated by Google)". Only the original is ever shown.
+export function originalGoogleText(comment:string){
+ const parts=comment.split(/\(Original\)/i);
+ return (parts.length>1?parts[parts.length-1]:comment.split(/\(Translated by Google\)/i)[0]).trim();
+}
+const DANISH=new Set('og det er en et til med på var jeg vi de har ikke meget god godt gode mad rigtig rigtigt super lækker lækre lækkert altid kan anbefale anbefales anbefaler sted stedet tak venlig venligt venlige personale personalet hyggelig hyggeligt bedste dejlig dejligt også så af som men der fantastisk fantastiske fik smagte her hurtig hurtigt pizzaen pizzaerne betjening skøn skønt kæmpe sød søde frisk friske'.split(' '));
+const OTHER=new Set('the and was is very great good food we with for this it to of place staff nice amazing best delicious really definitely recommend friendly und die das ist sehr gut le la très bon el muy bueno y molto buono di och mycket bra'.split(' '));
+/** Website shows only Danish Google text: more Danish than other-language function words (æ/ø count as Danish). */
+export function isDanish(text:string){
+ const words=text.toLowerCase().match(/[\p{L}]+/gu)||[];
+ const danish=words.filter(w=>DANISH.has(w)).length+(/[æø]/i.test(text)?2:0), other=words.filter(w=>OTHER.has(w)).length;
+ return danish>0 && danish>other;
 }
