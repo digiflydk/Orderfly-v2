@@ -1,5 +1,6 @@
 import 'server-only';
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { sealSecret, unsealSecret } from '@/lib/sealed-secret';
 import type { Firestore } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { AuthorityError, executeAuthority, type VerifiedIdentity } from './authority';
@@ -16,18 +17,6 @@ function key() {
   const secret=process.env.MPANEL_PLATFORM_ADMIN_SECRET;
   if(!secret || secret.length<32)throw new AuthorityError('service_unavailable',503);
   return createHmac('sha256',secret).update('orderfly-mpanel-launch:v1').digest();
-}
-function seal(token:string, slot:string) {
-  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(),iv);
-  cipher.setAAD(Buffer.from(slot));
-  const data=Buffer.concat([cipher.update(token,'utf8'),cipher.final()]);
-  return Buffer.concat([iv,cipher.getAuthTag(),data]).toString('base64url');
-}
-function unseal(value:string,slot:string) {
-  const bytes=Buffer.from(value,'base64url');
-  const cipher=createDecipheriv('aes-256-gcm',key(),bytes.subarray(0,12));
-  cipher.setAAD(Buffer.from(slot));cipher.setAuthTag(bytes.subarray(12,28));
-  return Buffer.concat([cipher.update(bytes.subarray(28)),cipher.final()]).toString('utf8');
 }
 const destinations=[
   ['orderfly.orders:view','/superadmin/sales/orders'],
@@ -85,7 +74,7 @@ export async function issueLaunch(db:Firestore,token:string,challenge:string) {
   const slot=digest(JSON.stringify(native.identity)),secret=randomBytes(32).toString('hex');
   await db.collection('platformAdminControl').doc('mpanel-launch-'+slot).set({
     codeHash:digest(secret),challengeHash:digest(challenge),
-    sealedToken:seal(token,slot),expires:Date.now()+lifetime,
+    sealedToken:sealSecret(key(),token,slot),expires:Date.now()+lifetime,
   });
   return {code:slot+'.'+secret};
 }
@@ -102,7 +91,7 @@ export async function redeemLaunch(db:Firestore,code:string,challenge:string) {
        data.challengeHash!==digest(challenge) || typeof data.sealedToken!=='string')throw new AuthorityError('forbidden');
     tx.delete(ref);return data.sealedToken;
   });
-  const token=unseal(encrypted,slot),{native,path}=await checkLaunchAccess(db,token);
+  const token=unsealSecret(key(),encrypted,slot),{native,path}=await checkLaunchAccess(db,token);
   return {cookie:createOpsflyCookie(token,native.expires_at),path};
 }
 

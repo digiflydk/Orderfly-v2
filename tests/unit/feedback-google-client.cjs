@@ -16,3 +16,15 @@ test('Google errors are sanitized and malformed pages fail closed',async()=>{
  await assert.rejects(fetchGoogleReviews('accounts/1/locations/2','token',async()=>Response.json({reviews:[{starRating:'FIVE'}]})));
 });
 test('repeated pagination token fails instead of committing incomplete data',async()=>{await assert.rejects(fetchGoogleReviews('accounts/1/locations/2','token',async()=>Response.json({reviews:[],nextPageToken:'same'})),/GOOGLE_PAGINATION/);});
+test('lists managed locations as review parents; provider errors stay sanitized',async()=>{
+ const {listGoogleLocations}=loadTs('src/lib/feedback/google-client.ts'),seen=[];
+ const rows=await listGoogleLocations('token',async(url,opts)=>{seen.push(url.origin+url.pathname);assert.equal(opts.headers.Authorization,'Bearer token');
+  return Response.json(url.hostname.startsWith('mybusinessaccountmanagement')?{accounts:[{name:'accounts/1'}]}:{locations:[{name:'locations/2',title:'Esmeralda'}]});});
+ assert.deepEqual(rows,[{parent:'accounts/1/locations/2',title:'Esmeralda'}]);
+ assert.deepEqual(seen,['https://mybusinessaccountmanagement.googleapis.com/v1/accounts','https://mybusinessbusinessinformation.googleapis.com/v1/accounts/1/locations']);
+ const partial=await listGoogleLocations('token',async url=>url.hostname.startsWith('mybusinessaccountmanagement')?Response.json({accounts:[{name:'accounts/1'},{name:'accounts/2'}]}):url.pathname.includes('accounts/1/')?new Response('denied',{status:403}):Response.json({locations:[{name:'locations/3',title:'B'}]}));
+ assert.deepEqual(partial,[{parent:'accounts/2/locations/3',title:'B'}]);
+ await assert.rejects(listGoogleLocations('token',async url=>url.hostname.startsWith('mybusinessaccountmanagement')?Response.json({accounts:[{name:'accounts/1'},{name:'accounts/2'}]}):new Response('denied',{status:403})),/GOOGLE_ACCESS/);
+ await assert.rejects(listGoogleLocations('token',async()=>new Response('provider detail',{status:403})),/GOOGLE_ACCESS/);
+ await assert.rejects(listGoogleLocations('token',async()=>Response.json({accounts:[{name:'accounts/1/../x'}]})));
+});
