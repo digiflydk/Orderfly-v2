@@ -14,8 +14,11 @@ export async function readGoogleImport(brandId:string, locationId:string) {
 }
 async function sync(db:Db,brandId:string,locationId:string,actor:string) {
   const credentials=await googleCredentials(db,brandId,locationId);
-  if(!credentials) return {ok:false,message:'Google-forbindelsen mangler. Forbind Google-profilen først.'};
   const ref=importRef(db,locationId), now=Date.now(), runId=crypto.randomUUID();
+  if(!credentials) {
+    await db.runTransaction(async tx=>{if((await tx.get(ref)).data()?.leaseUntil?.toMillis()>now)return;tx.set(ref,{brandId,locationId,status:'GOOGLE_AUTH',attemptedAt:new Date(now)},{merge:true});});
+    return {ok:false,message:'Google-forbindelsen mangler. Forbind Google-profilen først.'};
+  }
   const locked=await db.runTransaction(async tx=>{
     const current=(await tx.get(ref)).data();
     if(current?.leaseUntil?.toMillis()>now) return false;
@@ -49,8 +52,9 @@ export async function runGoogleReviewSync(db:Db=getAdminDb()) {
     if(typeof brandId!=='string' || typeof parent!=='string') continue;
     const last=(await importRef(db,connection.id).get()).data(), now=Date.now();
     if(last?.status==='success' ? last.importedAt?.toMillis()>now-20*HOUR : last?.attemptedAt?.toMillis()>now-HOUR) continue;
-    try { await assertOwnedLocation(db,brandId,connection.id); } catch { failed++; continue; }
-    if((await sync(db,brandId,connection.id,'system')).ok) imported++; else failed++;
+    // One location's failure never stops the others.
+    try { await assertOwnedLocation(db,brandId,connection.id); if((await sync(db,brandId,connection.id,'system')).ok) imported++; else failed++; }
+    catch { failed++; }
   }
   return {imported,failed};
 }

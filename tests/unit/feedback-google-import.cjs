@@ -70,8 +70,8 @@ test('heartbeat refreshes connected locations daily and retries failures after a
  f.docs.get('googleFeedbackImports/l').importedAt=ago(21);f.state.fail=true;
  assert.deepEqual(await f.mod.runGoogleReviewSync(),{imported:0,failed:1});
  assert.deepEqual(await f.mod.runGoogleReviewSync(),{imported:0,failed:0});
- f.docs.get('googleFeedbackImports/l').attemptedAt=ago(2);f.state.fail=false;
- assert.deepEqual(await f.mod.runGoogleReviewSync(),{imported:1,failed:0});
+ f.docs.get('googleFeedbackImports/l').attemptedAt=ago(2);f.state.fail=false;f.docs.set('googleFeedbackConnections/x',{brandId:'b',parent:'accounts/1/locations/2'});
+ assert.deepEqual(await f.mod.runGoogleReviewSync(),{imported:1,failed:1});f.docs.delete('googleFeedbackConnections/x');
  f.docs.set('brands/b',{status:'inactive'});f.docs.get('googleFeedbackImports/l').importedAt=ago(21);
  const requests=f.state.requests;assert.deepEqual(await f.mod.runGoogleReviewSync(),{imported:0,failed:1});assert.equal(f.state.requests,requests);
 });
@@ -84,5 +84,8 @@ test('website shows only Danish or text-free Google reviews, in the reviewer\'s 
  const load=()=>loadTs('src/lib/feedback/website-reviews.ts',{'server-only':{},'@/lib/firebase-admin':{getAdminDb:()=>db},'./public-reviews':{readPublicReviews:async()=>({reviews:[{id:'own',rating:5,comment:'Tak'}]})}});
  const shown=await load().esmeraldaWebsiteReviews();
  assert.deepEqual(shown.map(r=>[r.id,r.comment]),[['feedback:own','Tak'],['google:da','Rigtig god pizza og venligt personale'],['google:none',''],['google:orig','Dejligt sted, kommer igen']]);
+ const {isDanish}=load();
+ for(const text of ['Perfekt','Kanon pizza','Super lækker mad','Hyggeligt sted med god betjening'])assert.equal(isDanish(text),true,text);
+ for(const text of ['Sehr gute Pizza, der Service war super','Super lekker, de pizza is heerlijk','Oh my god','Amazing pizza'])assert.equal(isDanish(text),false,text);
  docs['googleFeedbackImports/l'].showPublicly=false;assert.deepEqual((await load().esmeraldaWebsiteReviews()).map(r=>r.id),['feedback:own']);
 });

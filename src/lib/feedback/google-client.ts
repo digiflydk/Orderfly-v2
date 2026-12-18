@@ -39,7 +39,9 @@ export async function listGoogleLocations(token: string, request: typeof fetch =
   for (const account of accounts) {
     const url = new URL(`https://mybusinessbusinessinformation.googleapis.com/v1/${account.name}/locations`);
     url.searchParams.set('readMask','name,title'); url.searchParams.set('pageSize','100');
-    const {locations} = locationsSchema.parse(await getJson(url, token, request));
+    // An account where the user has no location role answers 403; the others still count.
+    const listed = await getJson(url, token, request).catch(error => { if (accounts.length > 1 && error instanceof Error && error.message === 'GOOGLE_ACCESS') return {}; throw error; });
+    const {locations} = locationsSchema.parse(listed);
     for (const location of locations) result.push({parent:`${account.name}/${location.name}`, title:location.title});
   }
   return result;

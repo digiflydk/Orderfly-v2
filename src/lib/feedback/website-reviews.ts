@@ -31,8 +31,8 @@ export function originalGoogleText(comment:string){
  const parts=comment.split(/\(Original\)/i);
  return (parts.length>1?parts[parts.length-1]:comment.split(/\(Translated by Google\)/i)[0]).trim();
 }
-const DANISH=new Set('og det er en et til med på var jeg vi de har ikke meget god godt gode mad rigtig rigtigt super lækker lækre lækkert altid kan anbefale anbefales anbefaler sted stedet tak venlig venligt venlige personale personalet hyggelig hyggeligt bedste dejlig dejligt også så af som men der fantastisk fantastiske fik smagte her hurtig hurtigt pizzaen pizzaerne betjening skøn skønt kæmpe sød søde frisk friske'.split(' '));
-const OTHER=new Set('the and was is very great good food we with for this it to of place staff nice amazing best delicious really definitely recommend friendly und die das ist sehr gut le la très bon el muy bueno y molto buono di och mycket bra'.split(' '));
+const DANISH=new Set('og det er et til med på var jeg vi har ikke meget godt gode mad rigtig rigtigt lækker lækre lækkert altid kan anbefale anbefales anbefaler sted stedet tak venlig venligt venlige personale personalet hyggelig hyggeligt bedste dejlig dejligt også så af som men fantastisk fantastiske fik smagte her hurtig hurtigt pizzaen pizzaerne betjening skøn skønt kæmpe sød søde frisk friske perfekt kanon fremragende flinke mums'.split(' '));
+const OTHER=new Set('the and was is very great good food we with for this it to of place staff nice amazing best delicious really definitely recommend friendly und die das ist sehr gut le la très bon el muy bueno y molto buono di och mycket bra war gute nicht lekker heerlijk het een zeer echt veldig'.split(' '));
 /** Website shows only Danish Google text: more Danish than other-language function words (æ/ø count as Danish). */
 export function isDanish(text:string){
  const words=text.toLowerCase().match(/[\p{L}]+/gu)||[];

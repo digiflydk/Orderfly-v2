@@ -22,6 +22,8 @@ test('lists managed locations as review parents; provider errors stay sanitized'
   return Response.json(url.hostname.startsWith('mybusinessaccountmanagement')?{accounts:[{name:'accounts/1'}]}:{locations:[{name:'locations/2',title:'Esmeralda'}]});});
  assert.deepEqual(rows,[{parent:'accounts/1/locations/2',title:'Esmeralda'}]);
  assert.deepEqual(seen,['https://mybusinessaccountmanagement.googleapis.com/v1/accounts','https://mybusinessbusinessinformation.googleapis.com/v1/accounts/1/locations']);
+ const partial=await listGoogleLocations('token',async url=>url.hostname.startsWith('mybusinessaccountmanagement')?Response.json({accounts:[{name:'accounts/1'},{name:'accounts/2'}]}):url.pathname.includes('accounts/1/')?new Response('denied',{status:403}):Response.json({locations:[{name:'locations/3',title:'B'}]}));
+ assert.deepEqual(partial,[{parent:'accounts/2/locations/3',title:'B'}]);
  await assert.rejects(listGoogleLocations('token',async()=>new Response('provider detail',{status:403})),/GOOGLE_ACCESS/);
  await assert.rejects(listGoogleLocations('token',async()=>Response.json({accounts:[{name:'accounts/1/../x'}]})));
 });
