@@ -157,3 +157,32 @@ test('only a verified superadmin from the same origin can import codes; a bad fi
  assert.deepEqual(await response.json(),{added:1,free:{1:1,2:0,3:0}});
  assert.deepEqual(await (await route.GET(new Request('https://example.test/x?brandId=b'))).json(),{enabled:true,free:{1:1,2:0,3:0}});
 });
+
+test('a superadmin test sends all six mails to one subscribed contact with a dummy code and touches no code or job',async()=>{
+ const {sendWinbackTest}=loadTs('src/lib/marketing/winback-worker.ts',mocks);
+ const sent=[],status={value:'subscribed'};
+ const make=()=>({contact:async email=>({identifiers:[{type:'email',id:email,channels:{email:{status:status.value}}}]}),sendEvent:async e=>{sent.push(e);}});
+ await sendWinbackTest('b',' Owner@Example.test ',make);
+ assert.deepEqual(sent.map(e=>[e.properties.stage,e.properties.member]),[[1,true],[1,false],[2,true],[2,false],[3,true],[3,false]]);
+ assert.ok(sent.every(e=>e.eventName==='win-back'&&e.contact.email==='owner@example.test'&&e.properties.code==='TESTKODE'&&e.properties.expires===rules.codeExpiry(Date.parse(e.eventTime))));
+ assert.equal(new Set(sent.map(e=>e.eventID)).size,6);
+ status.value='unsubscribed';
+ await assert.rejects(sendWinbackTest('b','owner@example.test',make),/not_subscribed/);
+ await assert.rejects(sendWinbackTest('b','not-an-email',make),/not_subscribed/);
+ await assert.rejects(sendWinbackTest('other','owner@example.test',make),/winback_disabled/);
+ assert.equal(sent.length,6);
+});
+
+test('only a verified superadmin from the same origin can send win-back test mails',async()=>{
+ let admin=false;const calls=[];
+ const route=loadTs('src/app/api/superadmin/marketing/winback-test/route.ts',{...mocks,'@/lib/marketing/auth':{marketingAdminAuthorized:async()=>admin},'@/lib/url':{getOrigin:async()=>'https://example.test'},
+  '@/lib/marketing/winback-worker':{sendWinbackTest:async(brandId,email)=>{calls.push([brandId,email]);if(email==='unsub@example.test')throw new MarketingError('not_subscribed',false);}}});
+ const post=(body,origin='https://example.test')=>route.POST(new Request('https://example.test/api/superadmin/marketing/winback-test',{method:'POST',headers:{origin},body:JSON.stringify(body)}));
+ assert.equal((await post({brandId:'b',email:'owner@example.test'})).status,403);
+ admin=true;
+ assert.equal((await post({brandId:'b',email:'owner@example.test'},'https://evil.test')).status,403);
+ assert.equal((await post({brandId:'b'})).status,400);
+ assert.equal((await post({brandId:'b',email:'unsub@example.test'})).status,400);
+ assert.deepEqual(await (await post({brandId:'b',email:'owner@example.test'})).json(),{sent:6});
+ assert.deepEqual(calls,[['b','unsub@example.test'],['b','owner@example.test']]);
+});

@@ -20,16 +20,19 @@ const configurationErrors: Record<string, string> = {
 };
 const stages: Record<string, string> = { 1: 'Gratis tiramisu (3 uger)', 2: '15 % (6 uger)', 3: '25 % (9 uger)' };
 function WinbackCodes({ brandId }: { brandId: string }) {
-    const [free, setFree] = useState<Record<string, number> | null>(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
-    async function call(init?: RequestInit) {
+    const [free, setFree] = useState<Record<string, number> | null>(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [email, setEmail] = useState('');
+    async function call(init?: RequestInit, path = 'winback-codes') {
         setBusy(true);
         setMessage('');
         try {
-            const response = await fetch(init ? '/api/superadmin/marketing/winback-codes' : `/api/superadmin/marketing/winback-codes?${new URLSearchParams({ brandId })}`, { cache: 'no-store', ...init }), data = await response.json();
+            const response = await fetch(init ? `/api/superadmin/marketing/${path}` : `/api/superadmin/marketing/winback-codes?${new URLSearchParams({ brandId })}`, { cache: 'no-store', ...init }), data = await response.json();
             if (!response.ok)
                 throw new Error(data.error || 'Koderne kunne ikke indlæses.');
-            setFree(data.free);
-            if (init)
+            if (data.sent)
+                setMessage(`${data.sent} testmails sendt til ${email}.`);
+            else
+                setFree(data.free);
+            if (data.added !== undefined)
                 setMessage(`${data.added} nye koder importeret.`);
         }
         catch (e) {
@@ -44,6 +47,7 @@ function WinbackCodes({ brandId }: { brandId: string }) {
     }
     return <section className="space-y-3"><h2 className="text-xl font-semibold">Win-back-rabatkoder</h2><p>Engangskoder fra Mealo. Hver kunde får sin egen kode i win-back-mailen. Importér Mealos kodeliste (CSV med code,tier); koder, der allerede findes, ændres ikke.</p>
     <div className="flex gap-3 items-end"><Button variant="outline" disabled={busy} onClick={() => call()}>Vis lager</Button><label>Kodeliste (CSV)<Input type="file" accept=".csv,text/csv" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = ''; }}/></label></div>
+    <div className="flex gap-3 items-end"><label>Testmodtager (tilmeldt i Omnisend)<Input type="email" value={email} disabled={busy} onChange={e => setEmail(e.target.value)}/></label><Button variant="outline" disabled={busy || !email} onClick={() => call({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ brandId, email }) }, 'winback-test')}>Send 6 testmails</Button></div>
     {message && <p role="status">{message}</p>}
     {free && <ul className="text-sm">{Object.entries(stages).map(([stage, label]) => <li key={stage}>{label}: {free[stage] ?? 0} ledige koder</li>)}</ul>}
   </section>;
