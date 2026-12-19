@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.24.1 | 2026-12-19 | PR #989 | The website now shows weekend opening hours of 11.00–22.00 and weekend brunch from 11.00–14.30 on every page. |
 | 1.24.0 | 2026-12-18 | PR #987 | Google reviews can be fetched automatically every day: connect the Google profile once in Superadmin, and Danish five-star Google reviews then appear on the website when display is turned on. |
 | 1.23.0 | 2026-12-17 | PR #986 | The new light design is live on www.esmeraldapizza.dk on every page (homepage, menu, products, booking and information pages); the old dark homepage banner and review carousel are removed. |
 | 1.22.0 | 2026-12-17 | PR #985 | On the test site web.orderfly.dk the reviews page and its menu links are removed; the homepage now shows up to ten customer reviews that rotate on their own and can be paused. |

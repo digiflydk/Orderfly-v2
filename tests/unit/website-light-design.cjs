@@ -48,3 +48,13 @@ test('review cards are built from text only and links only go to Google Maps',()
  assert.doesNotMatch(js,/innerHTML|insertAdjacentHTML|document\.write/);
  assert.match(js,/\^https:\\\/\\\/www\\\.google\\\.com\\\/maps\\\//);
 });
+test('weekend opening is 11.00–22.00 and weekend brunch 11.00–14.30 on every page, in text and structured data',async()=>{
+ for(const path of ['/','/kontakt','/faq','/om-esmeralda-pizza','/weekendbrunch','/bordbooking','/menu']){
+  const html=await (await live(path)).text();
+  assert.doesNotMatch(html,/10\.00–(22|14)|"opens":\s*"10:00"|10:00-22:00/,path);
+ }
+ const contact=await (await live('/kontakt')).text();
+ assert.match(contact,/Lørdag–søndag: 11\.00–22\.00/);assert.match(contact,/Mandag–fredag: 11\.00–22\.00/);assert.match(contact,/"opens":\s*"11:00"/);
+ assert.match(await (await live('/weekendbrunch')).text(),/lørdag og søndag kl\. 11\.00–14\.30/);
+ assert.match(await (await live('/menu')).text(),/Sa-Su 11:00-22:00/);
+});

@@ -197,8 +197,15 @@ export function lightShell(source: string, main: string): string {
 
 /** The light page for `path` (isLightRoute), built from the pinned HTML of the same path. */
 export function lightPage(path: string, source: string): string {
-  if (path === '/') return lightShell(source, home);
+  if (path === '/') return currentHours(lightShell(source, home));
   const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
   if (!group) throw new Error(`Light design: no light page for ${path}`);
-  return lightShell(source, group.main(path, source));
+  return currentHours(lightShell(source, group.main(path, source)));
+}
+
+// The pinned pages still carry the old weekend opening (10.00). Since 2026-12-19 Esmeralda opens
+// at 11 on Saturday and Sunday (11.00–22.00) and serves weekend brunch 11.00–14.30; weekdays are unchanged.
+function currentHours(html: string): string {
+  return html.replaceAll('10.00–22.00', '11.00–22.00').replaceAll('10.00–14.30', '11.00–14.30')
+    .replace(/"opens":(\s*)"10:00"/g, '"opens":$1"11:00"').replaceAll('Sa-Su 10:00-22:00', 'Sa-Su 11:00-22:00');
 }
