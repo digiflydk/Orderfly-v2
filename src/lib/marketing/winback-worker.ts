@@ -147,6 +147,7 @@ export async function sendWinbackTest(brandId: string, address: string, makeProv
   const config = winbackBrands().includes(brandId) ? marketingConfig(brandId) : null, email = normalizedEmail(address);
   if (!config) throw new MarketingError('winback_disabled', false);
   const provider = makeProvider(config);
+  await provider.verifyBrand();
   if (!email || emailChannel(await provider.contact(email), email)?.status !== 'subscribed') throw new MarketingError('not_subscribed', false);
   const sentAt = Date.now();
   for (const { stage, weeks } of WINBACK_STAGES) for (const member of [true, false])

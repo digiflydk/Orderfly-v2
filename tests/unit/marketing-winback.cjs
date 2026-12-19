@@ -161,7 +161,8 @@ test('only a verified superadmin from the same origin can import codes; a bad fi
 test('a superadmin test sends all six mails to one subscribed contact with a dummy code and touches no code or job',async()=>{
  const {sendWinbackTest}=loadTs('src/lib/marketing/winback-worker.ts',mocks);
  const sent=[],status={value:'subscribed'};
- const make=()=>({contact:async email=>({identifiers:[{type:'email',id:email,channels:{email:{status:status.value}}}]}),sendEvent:async e=>{sent.push(e);}});
+ let brandOk=true;
+ const make=()=>({verifyBrand:async()=>{if(!brandOk)throw new MarketingError('provider_brand_mismatch',false);},contact:async email=>({identifiers:[{type:'email',id:email,channels:{email:{status:status.value}}}]}),sendEvent:async e=>{sent.push(e);}});
  await sendWinbackTest('b',' Owner@Example.test ',make);
  assert.deepEqual(sent.map(e=>[e.properties.stage,e.properties.member]),[[1,true],[1,false],[2,true],[2,false],[3,true],[3,false]]);
  assert.ok(sent.every(e=>e.eventName==='win-back'&&e.contact.email==='owner@example.test'&&e.properties.code==='TESTKODE'&&e.properties.expires===rules.codeExpiry(Date.parse(e.eventTime))));
@@ -170,6 +171,8 @@ test('a superadmin test sends all six mails to one subscribed contact with a dum
  await assert.rejects(sendWinbackTest('b','owner@example.test',make),/not_subscribed/);
  await assert.rejects(sendWinbackTest('b','not-an-email',make),/not_subscribed/);
  await assert.rejects(sendWinbackTest('other','owner@example.test',make),/winback_disabled/);
+ status.value='subscribed';brandOk=false;
+ await assert.rejects(sendWinbackTest('b','owner@example.test',make),/provider_brand_mismatch/);
  assert.equal(sent.length,6);
 });
 
