@@ -2,7 +2,7 @@
 // unchanged; production serves the same light page as the test host.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts'),{lightBooking}=loadTs('src/lib/website-light-booking.ts');
+const {insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{lightPage,isLightRoute,currentHours}=loadTs('src/lib/website-light-design.ts'),{lightBooking}=loadTs('src/lib/website-light-booking.ts');
 const server=loadTs('src/lib/web-design-preview-server.ts');
 const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
 const inserted=insertWebsiteBooking(Buffer.from(payload['/bordbooking'].data,'base64').toString());
@@ -14,7 +14,7 @@ test('all three step URLs serve the light page with the booking flow moved uncha
  assert.ok(isLightRoute('/bordbooking')&&!isLightRoute('/book-bord'));
  const expected=lightPage('/bordbooking',inserted),body=expected.slice(expected.indexOf('<body'));
  assert.ok(body.startsWith('<body class="lh">'));
- assert.ok(expected.includes('<main id="lh-main" class="lh-book">\n<div'+mount(inserted)+'</div>\n</main>'),'mount, fields and status regions keep their exact bytes');
+ assert.ok(expected.includes('<main id="lh-main" class="lh-book">\n<div'+currentHours(mount(inserted))+'</div>\n</main>'),'mount, fields and status regions keep their exact bytes (only the opening hours are current)');
  assert.equal(body.split('<main').length,2,'one main landmark');
  assert.equal(expected.split('<script src="/_booking/flow.js" defer></script>').length,2,'flow script kept once');
  assert.ok(expected.endsWith(inserted.slice(inserted.indexOf('<script',inserted.indexOf('flowappz-cookie-consent-container')+1))),'closing scripts kept byte for byte');

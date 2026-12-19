@@ -29,10 +29,10 @@ test('both hosts show the light homepage with rotating reviews and no reviews pa
  for(const path of Object.keys(LIGHT_FILES))assert.equal((await live(path)).status,200,path);
 });
 
-test('every page on both hosts is light and has exactly one sticky mobile bar',async()=>{
+test('every page on both hosts is light, has exactly one sticky mobile bar and no old weekend opening time',async()=>{
  const pages=Object.entries(manifest.routes).filter(([,entry])=>entry.file.endsWith('.html')).map(([path])=>path);
  assert.ok(pages.length>100);assert.deepEqual(pages.filter(path=>!isLightRoute(path)),['/book-bord'],'every page is light (/book-bord redirects)');
- for(const path of pages)for(const get of [preview,live]){const r=await get(path);if(r.status===307||r.status===308)continue;assert.equal(r.status,200,path);const html=await r.text();assert.equal(html.split('class="esmeralda-mobile-cta lh-bar"').length,2,path);}
+ for(const path of pages)for(const get of [preview,live]){const r=await get(path);if(r.status===307||r.status===308)continue;assert.equal(r.status,200,path);const html=await r.text();assert.equal(html.split('class="esmeralda-mobile-cta lh-bar"').length,2,path);assert.doesNotMatch(html,/10\.00 ?[–-] ?(22|14)|"opens":\s*"10:00"|10:00-22:00|kl\. 10\b/,path);}
 });
 
 test('light assets are served with their own type, and a changed source page fails closed',async()=>{
@@ -47,4 +47,10 @@ test('review cards are built from text only and links only go to Google Maps',()
  const js=fs.readFileSync('preview/esmeralda/light/site.js','utf8');
  assert.doesNotMatch(js,/innerHTML|insertAdjacentHTML|document\.write/);
  assert.match(js,/\^https:\\\/\\\/www\\\.google\\\.com\\\/maps\\\//);
+});
+test('weekend opening shows 11.00–22.00 and weekend brunch 11.00–14.30, in text and structured data',async()=>{
+ const contact=await (await live('/kontakt')).text();
+ assert.match(contact,/Lørdag–søndag: 11\.00–22\.00/);assert.match(contact,/Mandag–fredag: 11\.00–22\.00/);assert.match(contact,/"opens":\s*"11:00"/);
+ assert.match(await (await live('/weekendbrunch')).text(),/lørdag og søndag kl\. 11\.00–14\.30/);
+ assert.match(await (await live('/menu')).text(),/Sa-Su 11:00-22:00/);
 });

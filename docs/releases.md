@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.25.1 | 2026-12-19 | PR #989 | Weekend opening is now 11.00–22.00 everywhere: the website (with weekend brunch from 11.00–14.30) and Esmeralda Amager online ordering on Saturday and Sunday (migration `esmeralda-weekend-hours-2026-12-19`). |
 | 1.25.0 | 2026-12-19 | #978 | Superadmin can send the six win-back mails as test mails to one address before the discount codes are imported. |
 | 1.24.0 | 2026-12-18 | PR #987 | Google reviews can be fetched automatically every day: connect the Google profile once in Superadmin, and Danish five-star Google reviews then appear on the website when display is turned on. |
 | 1.23.0 | 2026-12-17 | PR #986 | The new light design is live on www.esmeraldapizza.dk on every page (homepage, menu, products, booking and information pages); the old dark homepage banner and review carousel are removed. |

@@ -2,11 +2,12 @@
 // closing scripts; production serves the same light pages; a changed source fails closed.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts');
+const {lightPage,isLightRoute,currentHours}=loadTs('src/lib/website-light-design.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
-const pinned=route=>Buffer.from(payload[route].data,'base64').toString('utf8');
+// The pinned page with today's opening hours (currentHours is the light design's only text change).
+const pinned=route=>currentHours(Buffer.from(payload[route].data,'base64').toString('utf8'));
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
 const {WEBSITE_REDIRECTS}=loadTs('src/lib/website-redirects.ts');
 const routes=Object.keys(manifest.routes).filter(r=>/^\/(pages\/menukort|menu|menu\/[^/]+|dishes\/[^/]+)$/.test(r));

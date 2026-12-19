@@ -2,11 +2,12 @@
 // test host, the newsletter sign-up mount and consent fallback stay byte for byte, production serves the same light pages.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {lightPage}=loadTs('src/lib/website-light-design.ts');
+const {lightPage,currentHours}=loadTs('src/lib/website-light-design.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
-const pinned=p=>Buffer.from(payload[p].data,'base64').toString();
+// The pinned page with today's opening hours (currentHours is the light design's only text change).
+const pinned=p=>currentHours(Buffer.from(payload[p].data,'base64').toString());
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
 const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return await server.webDesignPreviewResponse(req(p,'www.esmeraldapizza.dk'));}finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}};
 const between=(html,from,to)=>{const a=html.indexOf(from);assert.ok(a>=0,from);return html.slice(a,html.indexOf(to,a));};

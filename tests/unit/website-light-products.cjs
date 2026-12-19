@@ -2,10 +2,10 @@
 // link of the old page body is kept, production serves the same pages, and a changed source fails closed.
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {lightPage}=loadTs('src/lib/website-light-design.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts');
+const {lightPage,currentHours}=loadTs('src/lib/website-light-design.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts');
 const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
 // The page the light design is built from: the pinned page with the frost cards inserted.
-const source=path=>{const html=Buffer.from(payload[Object.hasOwn(FROST_PAGES,path)?FROST_SOURCE:path].data,'base64').toString();return FROST_ROUTES.has(path)?frostPage(path,html):html;};
+const source=path=>{const html=Buffer.from(payload[Object.hasOwn(FROST_PAGES,path)?FROST_SOURCE:path].data,'base64').toString();return currentHours(FROST_ROUTES.has(path)?frostPage(path,html):html);};
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
