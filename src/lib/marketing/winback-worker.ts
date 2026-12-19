@@ -1,8 +1,9 @@
 import 'server-only';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Firestore } from 'firebase-admin/firestore';
 import { copenhagenDay } from '@/lib/loyalty/stamp-card/day';
 import { marketingConfig } from './config';
+import { emailChannel } from './consent';
 import { normalizedEmail } from './order-event';
 import { MarketingError, Omnisend } from './provider';
 import { contactKey } from './store';
@@ -139,6 +140,20 @@ async function dispatch(db: Firestore, brandId: string, now: number, makeProvide
 }
 
 const defaultProvider = (config: NonNullable<ReturnType<typeof marketingConfig>>) => new Omnisend(config);
+
+// Superadmin test: the six mails (each stage, member and not) to one subscribed
+// Omnisend contact, with a dummy code, so no Mealo code is used and no job is touched.
+export async function sendWinbackTest(brandId: string, address: string, makeProvider = defaultProvider) {
+  const config = winbackBrands().includes(brandId) ? marketingConfig(brandId) : null, email = normalizedEmail(address);
+  if (!config) throw new MarketingError('winback_disabled', false);
+  const provider = makeProvider(config);
+  await provider.verifyBrand();
+  if (!email || emailChannel(await provider.contact(email), email)?.status !== 'subscribed') throw new MarketingError('not_subscribed', false);
+  const sentAt = Date.now();
+  for (const { stage, weeks } of WINBACK_STAGES) for (const member of [true, false])
+    await provider.sendEvent({ eventName: 'win-back', origin: 'api', eventID: randomUUID(), eventTime: new Date(sentAt).toISOString(),
+      contact: { email }, properties: { stage, weeks, member, code: 'TESTKODE', expires: codeExpiry(sentAt) } });
+}
 
 export async function runWinbackWorker(db: Firestore, now = Date.now(), makeProvider = defaultProvider, deadline = Date.now() + 45_000) {
   const result: Record<string, unknown> = {};

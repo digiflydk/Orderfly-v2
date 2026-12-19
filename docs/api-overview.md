@@ -35,6 +35,8 @@ The same heartbeat runs `runGoogleReviewSync` (1.24.0): every Google-connected l
 
 `/api/superadmin/marketing/winback-codes` (verified superadmin; POST also same origin): `GET ?brandId=` returns `{enabled, free: {1,2,3}}`; `POST {brandId, csv}` imports a Mealo code list once and returns `{added, free}`. Invalid files return 400 and import nothing ([marketing-winback.md](marketing-winback.md)).
 
+`/api/superadmin/marketing/winback-test` (verified superadmin, same origin): `POST {brandId, email}` sends the six win-back test mails to one subscribed Omnisend contact and returns `{sent: 6}`; 400 when win-back is off for the brand or the address is not subscribed ([marketing-winback.md](marketing-winback.md)).
+
 
 ## Customer stamp-card API (stempelkort phase 1, PR 3)
 
