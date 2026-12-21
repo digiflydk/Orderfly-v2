@@ -47,8 +47,8 @@ export const PRODUCTS = [
   }),
 ];
 
-/** Card sections: Dyppelse's dishes join Tilbehør under one title; Sodavand gets the new title. */
-const SECTIONS = { sides: 'smxn627vze1yt', dips: 'smxn62dv8cxx7', drinks: 'smxn62nn2f3je' };
+/** Card sections: Dyppelse's and the nemPOS "Sides" section's dishes join Tilbehør under one title; Sodavand gets the new title. */
+const SECTIONS = { sides: 'smxn627vze1yt', dips: 'smxn62dv8cxx7', extraSides: 'sides-20261214', drinks: 'smxn62nn2f3je' };
 
 const check = (ok, message) => { if (!ok) throw new Error(message); };
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
@@ -73,26 +73,30 @@ const productScope = path => data => check(data.brandId === BRAND_ID && (data.lo
 function cardChange(card) {
   check(card && card.brandId === BRAND_ID && card.locationId === LOCATION_ID && Array.isArray(card.sections), 'Esmeralda Amager menu card not found.');
   const byId = new Map(card.sections.map(section => [section.id, section]));
-  const sides = byId.get(SECTIONS.sides), dips = byId.get(SECTIONS.dips), drinks = byId.get(SECTIONS.drinks);
+  const sides = byId.get(SECTIONS.sides), drinks = byId.get(SECTIONS.drinks);
+  const merged = [SECTIONS.dips, SECTIONS.extraSides].map(id => byId.get(id)).filter(Boolean);
   check(sides && drinks, 'Menu card sections Tilbehør and Sodavand not found.');
-  if (!dips && sides.title?.da === SIDES_TITLE.da && drinks.title?.da === DRINKS_TITLE.da) return null;
-  check(dips && sides.title?.da === 'Tilbehør' && dips.title?.da === 'Dyppelse' && drinks.title?.da === 'Sodavand', 'Menu card sections are not as expected.');
-  const sections = card.sections.filter(section => section.id !== SECTIONS.dips).map(section =>
-    section.id === SECTIONS.sides ? { ...section, title: { ...SIDES_TITLE }, productIds: [...new Set([...section.productIds, ...dips.productIds])] }
+  if (!merged.length && sides.title?.da === SIDES_TITLE.da && drinks.title?.da === DRINKS_TITLE.da) return null;
+  check(sides.title?.da === 'Tilbehør' && drinks.title?.da === 'Sodavand' && (!byId.get(SECTIONS.dips) || byId.get(SECTIONS.dips).title?.da === 'Dyppelse'), 'Menu card sections are not as expected.');
+  const union = key => [...new Set([sides, ...merged].flatMap(section => section[key] || []))];
+  const gone = new Set(merged.map(section => section.id));
+  const sections = card.sections.filter(section => !gone.has(section.id)).map(section =>
+    section.id === SECTIONS.sides ? { ...section, title: { ...SIDES_TITLE }, productIds: union('productIds'), ...(union('comboIds').length || 'comboIds' in section ? { comboIds: union('comboIds') } : {}) }
       : section.id === SECTIONS.drinks ? { ...section, title: { ...DRINKS_TITLE } } : section);
   return { path: CARD_PATH, sections, cardHash: hash(card.sections) };
 }
 
 async function planned(get) {
   const items = [];
-  for (const change of CATEGORIES) {
-    const path = `categories/${change.id}`;
-    const item = documentChange(path, await read(get, path), change, categoryScope(path));
-    if (item) items.push(item);
-  }
+  // Products move before their old categories are switched off, so a stopped run never hides one.
   for (const change of PRODUCTS) {
     const path = `products/${change.id}`;
     const item = documentChange(path, await read(get, path), change, productScope(path));
+    if (item) items.push(item);
+  }
+  for (const change of CATEGORIES) {
+    const path = `categories/${change.id}`;
+    const item = documentChange(path, await read(get, path), change, categoryScope(path));
     if (item) items.push(item);
   }
   const card = cardChange(await read(get, CARD_PATH));
@@ -100,7 +104,15 @@ async function planned(get) {
   return items;
 }
 
+/** Every product still in a category that is switched off must be one this migration moves. */
+async function checkEmptied(db) {
+  const moved = new Set(PRODUCTS.filter(change => change.from.categoryId).map(change => change.id));
+  const left = (await db.collection('products').where('categoryId', 'in', [DYPPELSE, VAND]).get()).docs.map(doc => doc.id).filter(id => !moved.has(id));
+  check(!left.length, `Products not covered by the migration are in Dyppelse or Vand: ${left.join(', ')}`);
+}
+
 export async function plan(db) {
+  await checkEmptied(db);
   return planned(path => ref(db, path).get());
 }
 
