@@ -112,27 +112,27 @@ const catalogAssets: Record<string, {source: string; categoryId: string; file: s
   },
   "7d861942-aa99-45a0-a041-b0907adf50dc": {
     "source": "https://firebasestorage.googleapis.com/v0/b/studio-2819118380-ae26c.firebasestorage.app/o/brands%2FoeypKaMyYcQjIwaa1PtV%2Fproducts%2F7d861942-aa99-45a0-a041-b0907adf50dc%2Fb32424b4-5cd7-4b97-bdd4-7f8dc7286316.avif",
-    "categoryId": "3wEoIQkuOWSWiWXHwsGO",
+    "categoryId": "0wJG1wPIDV4zGkjueiwd",
     "file": "catalog-7d861942-aa99-45a0-a041-b0907adf50dc"
   },
   "ef1ece34-9522-43c3-b6eb-7adda0b4ac47": {
     "source": "https://firebasestorage.googleapis.com/v0/b/studio-2819118380-ae26c.firebasestorage.app/o/brands%2FoeypKaMyYcQjIwaa1PtV%2Fproducts%2Fef1ece34-9522-43c3-b6eb-7adda0b4ac47%2F21f9719a-ce16-4432-b1e3-9870624c83e4.avif",
-    "categoryId": "3wEoIQkuOWSWiWXHwsGO",
+    "categoryId": "0wJG1wPIDV4zGkjueiwd",
     "file": "catalog-ef1ece34-9522-43c3-b6eb-7adda0b4ac47"
   },
   "7b10d2be-136b-4d43-8ca6-bf8f94d5b19c": {
     "source": "https://firebasestorage.googleapis.com/v0/b/studio-2819118380-ae26c.firebasestorage.app/o/brands%2FoeypKaMyYcQjIwaa1PtV%2Fproducts%2F7b10d2be-136b-4d43-8ca6-bf8f94d5b19c%2F62879f48-6ef3-46bb-930a-a38c85a6732e.avif",
-    "categoryId": "3wEoIQkuOWSWiWXHwsGO",
+    "categoryId": "0wJG1wPIDV4zGkjueiwd",
     "file": "catalog-7b10d2be-136b-4d43-8ca6-bf8f94d5b19c"
   },
   "7c9be71c-01f7-4c0a-ae01-a71ea9f5e2fd": {
     "source": "https://firebasestorage.googleapis.com/v0/b/studio-2819118380-ae26c.firebasestorage.app/o/brands%2FoeypKaMyYcQjIwaa1PtV%2Fproducts%2F7c9be71c-01f7-4c0a-ae01-a71ea9f5e2fd%2F53fe7e64-fb1a-4634-a575-8092b519b04f.avif",
-    "categoryId": "3wEoIQkuOWSWiWXHwsGO",
+    "categoryId": "0wJG1wPIDV4zGkjueiwd",
     "file": "catalog-7c9be71c-01f7-4c0a-ae01-a71ea9f5e2fd"
   },
   "eb643661-bb1f-4311-b1cc-7bd65e6b46f5": {
     "source": "https://firebasestorage.googleapis.com/v0/b/studio-2819118380-ae26c.firebasestorage.app/o/brands%2FoeypKaMyYcQjIwaa1PtV%2Fproducts%2Feb643661-bb1f-4311-b1cc-7bd65e6b46f5%2F2050d999-7cc3-43c7-9440-8b0d1a834f1b.avif",
-    "categoryId": "3wEoIQkuOWSWiWXHwsGO",
+    "categoryId": "0wJG1wPIDV4zGkjueiwd",
     "file": "catalog-eb643661-bb1f-4311-b1cc-7bd65e6b46f5"
   },
   "d34ab2d4-b960-453b-a8dd-48f1253972bf": {

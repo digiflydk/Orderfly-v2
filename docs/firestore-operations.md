@@ -21,6 +21,7 @@ Each workflow has its own concurrency group (`firestore-rules`, `firestore-index
 - [test-order-cleanup-2026-10-18.md](test-order-cleanup-2026-10-18.md): sletning af testordrerne fra live-testen 2026-10-18.
 - [esmeralda-campaign-menus.md](esmeralda-campaign-menus.md): Esmeraldas kampagnemenuer i Amager (`esmeralda-campaign-menus-2026-12-14`), oprettes automatisk efter merge.
 - [esmeralda-menu-card-nempos.md](esmeralda-menu-card-nempos.md): retter og drikke fra nemPOS, der manglede på Amagers QR-menukort (`esmeralda-menu-card-nempos-2026-12-14`), oprettes som "Kun i restauranten" og lægges på kortet automatisk efter merge.
+- [esmeralda-menu-categories.md](esmeralda-menu-categories.md): Esmeraldas kategorier samles til "Tilbehør & dip" og "Vand & Sodavand", Galvanina og is slås fra, og San Pellegrino og Depanneur kan bestilles online (`esmeralda-menu-categories-2026-12-21`).
 - [combo-menu-upsell.md](combo-menu-upsell.md): sætter på Esmeraldas Pizzamenu, at den valgfrie gruppe med ekstra drikkevarer ikke tilbydes (`esmeralda-combo-excluded-drinks-2026-12-16`), køres automatisk efter merge.
 
 ## Writing a migration

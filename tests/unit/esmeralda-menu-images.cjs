@@ -73,7 +73,7 @@ const catalog=require('../fixtures/esmeralda-catalog-images.json');
 test('catalog cutouts require their exact product, category, brand and original photo',()=>{
  assert.equal(catalog.length,34,'all approved photographed catalog products are covered');
  assert.equal(new Set(catalog.map(p=>p.id)).size,34,'no duplicate product mappings');
- assert.deepEqual(catalog.reduce((counts,p)=>(counts[p.categoryId]=(counts[p.categoryId]||0)+1,counts),{}),{"RbHTbJlcCXQiQ3dgSQyw":2,"0wJG1wPIDV4zGkjueiwd":1,"3wEoIQkuOWSWiWXHwsGO":5,"9tAvGBLwUSkpPlwyI2P9":4,"7V66KNtkiLBCpEyyaKW3":2,"yVIPNyszPTt8qCnvZNsF":7,"hmzUpI5ZWzq2eeLYSL2p":12,"JWphgCCdogmHoNu9efSU":1},'approved category inventory is complete');
+ assert.deepEqual(catalog.reduce((counts,p)=>(counts[p.categoryId]=(counts[p.categoryId]||0)+1,counts),{}),{"RbHTbJlcCXQiQ3dgSQyw":2,"0wJG1wPIDV4zGkjueiwd":6,"9tAvGBLwUSkpPlwyI2P9":4,"7V66KNtkiLBCpEyyaKW3":2,"yVIPNyszPTt8qCnvZNsF":7,"hmzUpI5ZWzq2eeLYSL2p":12,"JWphgCCdogmHoNu9efSU":1},'approved category inventory is complete');
  for(const product of catalog){
   const before=JSON.stringify(product);
   const image=esmeraldaProductImage(true,product);
