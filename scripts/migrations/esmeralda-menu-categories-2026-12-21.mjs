@@ -131,6 +131,11 @@ export async function applyItem(db, item) {
     check(change, 'Unexpected migration target.');
     const expected = documentChange(item.path, data, change, (collection === 'categories' ? categoryScope : productScope)(item.path));
     check(expected && hash(expected.to) === hash(item.to), `${item.path} changed since preview; rerun preview.`);
+    if (change.to.isActive === false) {
+      // Its products moved in earlier items; one added since the preview stops the switch-off.
+      const left = (await tx.get(db.collection('products').where('categoryId', '==', id))).docs.map(doc => doc.id);
+      check(!left.length, `${item.path} still holds products: ${left.join(', ')}`);
+    }
     tx.update(ref(db, item.path), { ...change.to, updatedAt: now });
   });
 }

@@ -17,8 +17,8 @@ async function fixture(){
   {id:'smxn62nn2f3je',title:{da:'Sodavand',en:'Soft drinks'},productIds:['water','pepsi']}]});
  const ref=path=>({path,collection:c=>({doc:d=>ref(`${path}/${c}/${d}`)}),get:async()=>snap(path)});
  const snap=path=>({exists:data.has(path),data:()=>structuredClone(data.get(path))});
- const where=(c,field,op,values)=>({get:async()=>({docs:[...data].filter(([k,v])=>k.startsWith(`${c}/`)&&k.split('/').length===2&&values.includes(v[field])).map(([k])=>({id:k.split('/')[1]}))})});
- const db={collection:c=>({doc:d=>ref(`${c}/${d}`),where:(...a)=>where(c,...a)}),runTransaction:async f=>f({get:async r=>snap(r.path),update:(r,v)=>{writes.push(r.path);data.set(r.path,{...data.get(r.path),...v});}})};
+ const where=(c,field,op,values)=>({get:async()=>({docs:[...data].filter(([k,v])=>k.startsWith(`${c}/`)&&k.split('/').length===2&&(op==='in'?values:[values]).includes(v[field])).map(([k])=>({id:k.split('/')[1]}))})});
+ const db={collection:c=>({doc:d=>ref(`${c}/${d}`),where:(...a)=>where(c,...a)}),runTransaction:async f=>f({get:async r=>r.path?snap(r.path):r.get(),update:(r,v)=>{writes.push(r.path);data.set(r.path,{...data.get(r.path),...v});}})};
  return {m,data,db,writes};
 }
 
@@ -61,4 +61,11 @@ test('refuses a foreign or renamed product, an unexpected card and a change made
  data.get('products/esmeralda-sportivo-20261214').dineInOnly='maybe';
  await assert.rejects(m.applyItem(db,items.find(i=>i.path==='products/esmeralda-sportivo-20261214')));
  assert.deepEqual(writes,[]);
+ // A product added to a category after the preview stops that category's switch-off.
+ const late=await fixture(),lateItems=await late.m.plan(late.db);
+ late.data.set('products/late-water',{brandId:late.m.BRAND_ID,productName:'Danskvand',categoryId:'GIibDVJEytD2swXuEGpj',isActive:true});
+ const vand=lateItems.find(i=>i.path==='categories/GIibDVJEytD2swXuEGpj');
+ for(const item of lateItems.slice(0,lateItems.indexOf(vand)))await late.m.applyItem(late.db,item);
+ await assert.rejects(late.m.applyItem(late.db,vand),/still holds products: late-water/);
+ assert.equal(late.data.get('categories/GIibDVJEytD2swXuEGpj').isActive,true);
 });
