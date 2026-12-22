@@ -33,6 +33,7 @@ for(const path of ['/','/nyhedsbrev'])for(const width of [390,1440]) test(`captu
   assert.equal(await page.locator('[flowappz-cookie-choice="marketing"]').isChecked(),true);
   await page.locator('[flowappz-cookie-command="accept-selected"]').click();
   await page.waitForFunction(()=>document.querySelectorAll('script[src^="https://connect.facebook.net"],script[src^="https://omnisnippet1.com"],script[src^="https://www.googletagmanager.com"]').length===3);
+  for(const end=Date.now()+5000;providers.length<3&&Date.now()<end;)await page.waitForTimeout(25);
   // Marketing alone loads Meta, Omnisend and GTM-PK4J8ZFD (GTM owns Google Ads; Consent Mode gates its tags).
   assert.equal(providers.length,3);assert.equal(providers.filter(u=>u.includes('googletagmanager')).length,1);
   if(path==='/nyhedsbrev')assert.equal(await page.locator('[data-newsletter-consent-fallback]').isVisible(),true);else assert.equal(await page.locator('[data-newsletter-consent-fallback]').count(),0);
