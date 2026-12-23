@@ -30,7 +30,7 @@ test('every product and campaign page is in the light design with all texts and 
   for(const chunk of before.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g,'').split(/<[^>]+>/).map(s=>decode(s).trim()).filter(s=>/[\p{L}\d]/u.test(s)&&!DROPPED.has(s)))
    assert.ok(text.includes(chunk.replace(/\s+/g,' ').toLowerCase()),`${path}: "${chunk}"`);
   for(const [,href] of before.matchAll(/href="([^"]+)"/g))assert.ok(after.includes(`href="${href}"`),`${path}: ${href}`);
-  assert.equal(page.slice(0,page.indexOf('<body')).replace('<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?v=3">',''),prod.slice(0,prod.indexOf('<body')),path+': pinned head kept');
+  assert.equal(page.slice(0,page.indexOf('<body')).replace('<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?v=4">',''),prod.slice(0,prod.indexOf('<body')),path+': pinned head kept');
  }
 });
 

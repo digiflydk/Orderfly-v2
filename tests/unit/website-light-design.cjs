@@ -10,7 +10,7 @@ const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return awai
 
 test('both hosts show the light homepage with rotating reviews and no reviews page',async()=>{
  const home=await (await preview('/')).text();
- assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=3')&&home.includes('/_light/site.js?v=3'));
+ assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=4')&&home.includes('/_light/site.js?v=4'));
  assert.match(home,/<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant<\/h1>/);
  assert.ok(home.includes('data-lh-review-section')&&home.includes('data-lh-reviews="10"')&&home.includes('data-lh-pause'));
  assert.ok(!home.includes('/anmeldelser'),'no link to a reviews page');
