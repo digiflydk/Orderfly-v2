@@ -31,7 +31,14 @@ for(const width of [390,1440])test(`light booking steps at ${width}px`,{timeout:
    return route.fulfill({status:r.status,headers,body:Buffer.from(await r.arrayBuffer())});
   });
   await page.goto('https://web.orderfly.dk/bordbooking');
+  // The cookie choice is a slim bar along the bottom: the heading and the form's start stay free, both choices are equal.
+  const popup=page.locator('[flowappz-cookie-popup]'),[bar,accept,reject]=await Promise.all([popup,...['accept-all','reject-all'].map(c=>popup.locator(`[flowappz-cookie-command="${c}"]`))].map(l=>l.boundingBox()));
+  assert.ok(bar.x===0&&bar.width===width&&Math.round(bar.y+bar.height)===900&&bar.height<=200,'slim bar along the bottom: '+JSON.stringify(bar));
+  assert.ok(accept.height>=44&&reject.height>=44&&accept.y===reject.y&&Math.abs(accept.width-reject.width)<=2,'accept and reject are equal');
+  await expect(popup.locator('[flowappz-cookie-command="manage-settings"]')).toBeVisible();
+  assert.ok((await page.locator('#eb-party').boundingBox()).y<bar.y,'the form is not covered');
   await page.locator('[flowappz-cookie-command="reject-all"]').click();
+  await expect(popup).toBeHidden();
   await expect(page.locator('main#lh-main.lh-book #esmeralda-direct-booking')).toHaveCount(1);
   await expect(page.locator('.lh-header')).toBeVisible();
   // The sticky mobile bar shows here too (the pinned head hides the old one with !important).
