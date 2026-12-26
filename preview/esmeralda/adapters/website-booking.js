@@ -444,8 +444,7 @@
     details.addEventListener('input',() => { if (!sending && !uncertain && !restoring) remember('details'); if (!infoTracked) { infoTracked = true; track('info_started'); } });
     window.dataLayer = window.dataLayer || [];
     const oldPush = window.dataLayer.push.bind(window.dataLayer);
-    window.dataLayer.push = (...items) => { const result = oldPush(...items); if (items.some(x => x?.event === 'gtm_consent_update')) queueMicrotask(trackView); return result; };
-    addEventListener('esmeralda:consent-updated',trackView);
+    window.dataLayer.push = (...items) => { const result = oldPush(...items); if (items.some(x => x?.[0] === 'consent' && x[1] === 'update')) queueMicrotask(trackView); return result; };
     addEventListener('pageshow',event => { if (event.persisted && step === 1) { date.min = localDate(new Date()); loadSlots(); } });
     details.addEventListener('change', () => { if (!sending && !uncertain && !restoring) remember('details'); });
     addEventListener('popstate', () => {

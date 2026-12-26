@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.26.2 | 2026-12-26 | Booking page | Visits to the table booking page are now counted when a guest accepts cookies on the page itself; before, only guests who had already accepted cookies earlier were counted, so the number of visits was too low. |
 | 1.26.1 | 2026-12-23 | Booking page | The cookie choice on the table booking page is a slim bar along the bottom instead of a box over the booking form, so guests on a phone can see the form at once; the text and the three choices are the same. |
 | 1.26.0 | 2026-12-21 | PR #990 | Esmeralda Amager's menu is tidied up the same way everywhere: sides and dips are one category "Tilbehør & dip", water and soft drinks are one category "Vand & Sodavand", the Galvanina sodas and the ice cream are taken off, and the San Pellegrino and Depanneur sodas can now also be ordered online; the QR menu card follows. |
 | 1.25.1 | 2026-12-19 | PR #989 | Weekend opening is now 11.00–22.00 everywhere: the website (with weekend brunch from 11.00–14.30) and Esmeralda Amager online ordering on Saturday and Sunday (migration `esmeralda-weekend-hours-2026-12-19`). |

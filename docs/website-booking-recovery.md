@@ -20,6 +20,10 @@ Completed state retains only the key and minimal booking summary, with guest val
 
 VIP is an **optional request**, confirmed separately by staff. The existing Esmeralda/Amager field and option are disabled below six guests and revalidated on submit. The API and database independently enforce the same minimum. Reducing the guest count clears an ineligible VIP selection before disabling it, including checkbox, radio and select rendering, so an ordinary booking can still be submitted. No table or room is automatically reserved by this option.
 
+## Visit tracking
+
+`widget_view` is sent once per page load, as soon as statistics cookies are granted: at once for a saved choice, otherwise when the guest accepts on the page. `website-booking.js` detects the choice from the consent owner's `gtag('consent','update',…)` push on `dataLayer`, after the choice is saved in the cookies. Nothing is tracked before a choice or after a rejection. Visit counts before release 1.26.2 miss guests who accepted on the booking page itself.
+
 ## Coordinated release
 
 Apply mPanel migration `20261110185301_booking_atomic_responses_recovery.sql`, deploy its `booking-api` and `booking-admin`, verify read-only fields/recovery responses, then release this website change. The new API remains compatible with the previous website. Do not release the new frontend before recovery is available. Follow both repositories' normal exact-head CI/review and release gates. A merge is not deployment evidence. A website rollback may restore the old frontend while leaving the additive backend installed; do not drop the RPC while either updated API uses it.
