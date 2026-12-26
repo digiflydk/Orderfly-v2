@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.26.4 | 2026-12-26 | Menu card | Esmeralda Amager's QR menu card lists soft drinks as in the restaurant: small 0,25 l 35 kr. and large 0,5 l 49 kr., with the flavours listed below; the bottled sodas stay in the webshop only. |
 | 1.26.3 | 2026-12-26 | Menu card | Esmeralda Amager's QR menu card shows the same drink prices as the till: 0,33 l sodas and Kildevand 25 kr., 0,5 l sodas 35 kr.; webshop prices are unchanged. |
 | 1.26.2 | 2026-12-26 | Booking page | Visits to the table booking page are now counted when a guest accepts cookies on the page itself; before, only guests who had already accepted cookies earlier were counted, so the number of visits was too low. |
 | 1.26.1 | 2026-12-23 | Booking page | The cookie choice on the table booking page is a slim bar along the bottom instead of a box over the booking form, so guests on a phone can see the form at once; the text and the three choices are the same. |

@@ -22,7 +22,7 @@ Each workflow has its own concurrency group (`firestore-rules`, `firestore-index
 - [esmeralda-campaign-menus.md](esmeralda-campaign-menus.md): Esmeraldas kampagnemenuer i Amager (`esmeralda-campaign-menus-2026-12-14`), oprettes automatisk efter merge.
 - [esmeralda-menu-card-nempos.md](esmeralda-menu-card-nempos.md): retter og drikke fra nemPOS, der manglede på Amagers QR-menukort (`esmeralda-menu-card-nempos-2026-12-14`), oprettes som "Kun i restauranten" og lægges på kortet automatisk efter merge.
 - [esmeralda-menu-categories.md](esmeralda-menu-categories.md): Esmeraldas kategorier samles til "Tilbehør & dip" og "Vand & Sodavand", Galvanina og is slås fra, og San Pellegrino og Depanneur kan bestilles online (`esmeralda-menu-categories-2026-12-21`).
-- [esmeralda-menu-card-drink-prices.md](esmeralda-menu-card-drink-prices.md): QR-menukortet viser nemPOS-priserne på sodavand og kildevand (`esmeralda-menu-card-drink-prices-2026-12-26`).
+- [esmeralda-menu-card-drink-prices.md](esmeralda-menu-card-drink-prices.md): QR-menukortet viser nemPOS-priserne på sodavand og kildevand (`esmeralda-menu-card-drink-prices-2026-12-26`), og lille/stor sodavand med smage (`esmeralda-menu-card-soft-drinks-2026-12-26`).
 - [combo-menu-upsell.md](combo-menu-upsell.md): sætter på Esmeraldas Pizzamenu, at den valgfrie gruppe med ekstra drikkevarer ikke tilbydes (`esmeralda-combo-excluded-drinks-2026-12-16`), køres automatisk efter merge.
 
 ## Writing a migration
