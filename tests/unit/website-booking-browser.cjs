@@ -80,3 +80,38 @@ for(const width of [390,1440])test(`booking URLs, VIP and uncertain recovery at 
   assert.deepEqual(errors,[]);
  }finally{await browser.close();delete process.env.ESMERALDA_PUBLIC_ENABLED;}
 });
+
+// A first-time visitor chooses cookies on the booking page itself: the visit counts once accepted, exactly once.
+test('booking visit is tracked when cookies are accepted on the page',{timeout:60000},async()=>{
+ process.env.ESMERALDA_PUBLIC_ENABLED='true';
+ const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+ try{
+  for(const choice of ['accept-all','reject-all']){
+   const context=await browser.newContext(),page=await context.newPage(),tracked=[];
+   await context.route('**/*',async route=>{
+    const req=route.request(),url=new URL(req.url());
+    if(url.href==='https://bdemvarwpfcxyczunchx.supabase.co/functions/v1/booking-api'){
+     const body=req.postDataJSON();if(body.action==='track')tracked.push(body);
+     return route.fulfill({status:200,json:body.action==='availability'?{slots:[{starts_at:body.date+'T17:00:00Z',local_time:'18:00',duration_minutes:120}]}:{system_fields:[],fields:[],ok:true}});
+    }
+    if(url.origin!=='https://www.esmeraldapizza.dk'||req.method()!=='GET')return route.abort();
+    const response=await server.webDesignPreviewResponse(new Request(req.url(),{headers:{host:url.host,'x-forwarded-proto':'https'}}));
+    return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
+   });
+   await page.goto('https://www.esmeraldapizza.dk/bordbooking?fbclid=synthetic-click');
+   await expect(page.locator('[data-booking-time]').first()).toBeVisible();
+   assert.equal(tracked.length,0,'nothing is tracked before a choice');
+   await page.locator(`[flowappz-cookie-popup] [flowappz-cookie-command="${choice}"]`).click();
+   if(choice==='accept-all')await expect.poll(()=>tracked.length).toBe(1);
+   await page.locator('[data-booking-time]').first().click();
+   await expect(page.locator('#eb-details-step')).toBeVisible();
+   if(choice==='accept-all'){
+    await expect.poll(()=>tracked.map(t=>t.event_name)).toEqual(['widget_view','details_started']);
+    assert.equal(tracked[0].attribution.fbclid,'synthetic-click');
+    await page.goto('https://www.esmeraldapizza.dk/bordbooking');
+    await expect.poll(()=>tracked.filter(t=>t.event_name==='widget_view').length).toBe(2); // saved choice: one per page load
+   }else assert.deepEqual(tracked,[],'a rejection is never tracked');
+   await context.close();
+  }
+ }finally{await browser.close();delete process.env.ESMERALDA_PUBLIC_ENABLED;}
+});
