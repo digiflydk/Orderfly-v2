@@ -39,7 +39,7 @@ const logo = (src: string, width: number, height: number) =>
   `<a class="lh-logo" href="/" aria-label="Esmeralda Pizzeria Italiana – forside"><img src="${src}" alt="" width="${width}" height="${height}"><span>PIZZERIA · ITALIANA</span></a>`;
 
 const header = `<a class="lh-skip" href="#lh-main">Gå til indhold</a>
-<div class="lh-strip"><b>Fredag–søndag fra kl. 15</b> · 3 retter · 149 kr. pr. person · Spar op til 33 % · <a href="/bordbooking">Book bord</a></div>
+<div class="lh-strip"><b>Alle dage fra kl. 15</b> · 3 retter fra 149 kr. pr. person · Kun ved bordbooking · <a href="/bordbooking">Book bord</a></div>
 <header class="lh-header"><div class="lh-wrap lh-header__in">
 ${logo('/_light/logo-dark.png', 170, 37)}
 <nav id="lh-menu" class="lh-nav" aria-label="Hovedmenu"><a href="/pages/menukort">Menukort</a><a href="/produkter">Produkter</a><a href="/om-esmeralda-pizza">Om Esmeralda</a><a href="${CLUB}">Pizza Club</a><a href="/kontakt">Kontakt os</a></nav>
@@ -82,8 +82,8 @@ const home = `<main id="lh-main">
 
 <section class="lh-wrap lh-offers" aria-label="Tilbud"><div class="lh-grid">
 <article class="lh-card"><img src="/_campaign/3-retter-149-1200.webp" alt="Tomatsuppe og bruschetta, pepperonipizza og pasta, og hjemmelavet tiramisu" loading="lazy" width="1200" height="360"><div class="lh-card__body">
-<p class="lh-kicker">Fredag–søndag fra kl. 15</p><h2 class="lh-serif lh-card__title">3 retter · 149 kr. pr. person</h2>
-<p class="lh-muted">Bruschetta eller tomatsuppe, valgfri stenovnspizza eller pasta og hjemmelavet tiramisu. Spar op til 33 %. Kun i restauranten · Alt er halal.</p>
+<p class="lh-kicker">Alle dage fra kl. 15</p><h2 class="lh-serif lh-card__title">3 retter fra 149 kr. pr. person</h2>
+<p class="lh-muted">Bruschetta eller tomatsuppe, stenovnspizza eller pasta og hjemmelavet tiramisu til 149 kr. Med entrecote, pommes frites og sauce: 199 kr. Kun i restauranten ved bordbooking · Alt er halal.</p>
 <a class="lh-link" href="/bordbooking">Book bord</a></div></article>
 <article class="lh-card"><img src="${asset('a81cbf05056826018ffd101d.avif')}" alt="Stenovnspizza Margherita" loading="lazy" width="1200" height="675"><div class="lh-card__body">
 <p class="lh-kicker">Frokosttilbud</p><h2 class="lh-serif lh-card__title">Frokostpizza + sodavand til kun 70,-</h2>

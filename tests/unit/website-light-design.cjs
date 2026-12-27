@@ -13,6 +13,7 @@ test('both hosts show the light homepage with rotating reviews and no reviews pa
  assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=4')&&home.includes('/_light/site.js?v=4'));
  assert.match(home,/<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant<\/h1>/);
  assert.ok(home.includes('data-lh-review-section')&&home.includes('data-lh-reviews="10"')&&home.includes('data-lh-pause'));
+ assert.ok(home.includes('<b>Alle dage fra kl. 15</b>')&&home.includes('199 kr.')&&!home.includes('Fredag–søndag fra kl. 15'),'the three-course menus are offered every day');
  assert.ok(!home.includes('/anmeldelser'),'no link to a reviews page');
  assert.ok(home.includes('class="esmeralda-mobile-cta lh-bar"'),'own mobile bar stops the pinned script from adding the old one');
  for(const kept of ['<link href="https://www.esmeraldapizza.dk" rel="canonical"/>','flowappz-cookie-consent-container="true"','flowappz-cookie-command="manage-settings"','application/ld+json'])assert.ok(home.includes(kept),kept);
