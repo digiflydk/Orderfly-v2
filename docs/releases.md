@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.26.5 | 2026-12-27 | Website | The website shows the three-course menus as they are: every day from 15.00 (it still said Friday–Sunday), 149 kr. with pizza or pasta and 199 kr. with steak, only with a table booking. |
 | 1.26.4 | 2026-12-26 | Menu card | Esmeralda Amager's QR menu card lists soft drinks as in the restaurant: small 0,25 l 35 kr. and large 0,5 l 49 kr., with the flavours listed below; the bottled sodas stay in the webshop only. |
 | 1.26.3 | 2026-12-26 | Menu card | Esmeralda Amager's QR menu card shows the same drink prices as the till: 0,33 l sodas and Kildevand 25 kr., 0,5 l sodas 35 kr.; webshop prices are unchanged. |
 | 1.26.2 | 2026-12-26 | Booking page | Visits to the table booking page are now counted when a guest accepts cookies on the page itself; before, only guests who had already accepted cookies earlier were counted, so the number of visits was too low. |
