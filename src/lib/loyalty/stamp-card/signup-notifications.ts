@@ -95,7 +95,7 @@ const common = {
 const jobSchema = z.preprocess(value => value && typeof value === 'object' && !('kind' in value) ? { ...value, kind: 'member_joined' } : value,
   z.discriminatedUnion('kind', [
     z.object({ ...common, kind: z.literal('member_joined'), signupSource: z.enum(['qr', 'website', 'checkout']).optional() }),
-    z.object({ ...common, kind: z.literal('stamp_granted'), eventId: z.string().regex(/^[a-f0-9]{64}$/), amountOre: z.number().int().min(0).max(10_000_000),
+    z.object({ ...common, kind: z.literal('stamp_granted'), eventId: z.string().regex(/^[a-f0-9]{64}$/), amountOre: z.number().int().nonnegative(),
       channel: z.enum(['dine_in', 'takeaway', 'pickup', 'delivery']), stamps: z.number().int().min(0).max(100), stampsRequired: z.number().int().min(1).max(100),
       rewardsEarned: z.number().int().min(0).max(100) }),
   ]));
@@ -116,8 +116,10 @@ function message(job: Job, brandName: string, memberName: string) {
 export async function deliverSignupNotification(db: Firestore, id: string, now = Date.now(), client = new NotificationPlatformClient()) {
   const ref = db.collection(SIGNUP_NOTIFICATIONS.outbox).doc(id), lease = randomUUID();
   const claimed = await db.runTransaction(async tx => {
-    const parsed = jobSchema.safeParse((await tx.get(ref)).data());
-    if (!parsed.success || !['pending', 'failed'].includes(parsed.data.state) || parsed.data.nextAttemptAt > now) return null;
+    const snap = await tx.get(ref), parsed = jobSchema.safeParse(snap.data());
+    // An unreadable job can never be sent: retire it so it does not hold a slot in the due-job query.
+    if (!parsed.success) { if (snap.exists) tx.update(ref, { state: 'cancelled', lastError: 'invalid_job', nextAttemptAt: NEVER, updatedAt: now }); return null; }
+    if (!['pending', 'failed'].includes(parsed.data.state) || parsed.data.nextAttemptAt > now) return null;
     const job = parsed.data;
     const [settingsDoc, memberDoc, brandDoc, policyDoc] = await Promise.all([
       tx.get(db.collection(SIGNUP_NOTIFICATIONS.settings).doc(job.brandId)),

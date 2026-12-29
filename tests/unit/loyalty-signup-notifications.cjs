@@ -171,6 +171,12 @@ test('foreign settings and moved company cancel jobs without sending',async()=>{
   assert.equal(db.rows.get(N.outbox+'/'+id).state,'cancelled');
  }
 });
+test('an unreadable job is retired instead of staying due',async()=>{
+ const id=await queued();db.rows.get(N.outbox+'/'+id).recipientEmail='not-an-address';
+ await notifications.deliverSignupNotification(db,id,NOW,{send:async()=>assert.fail('invalid job')});
+ const job=db.rows.get(N.outbox+'/'+id);assert.equal(job.state,'cancelled');assert.equal(job.lastError,'invalid_job');assert.equal(job.nextAttemptAt,Number.MAX_SAFE_INTEGER);
+ assert.equal(await notifications.deliverSignupNotification(db,'missing',NOW,{send:async()=>assert.fail('missing job')}),null);assert.equal(db.rows.has(N.outbox+'/missing'),false);
+});
 test('definite transient failures stop after five attempts',async()=>{
  const id=await queued();let sends=0;
  for(let i=0;i<8;i++)await notifications.deliverSignupNotification(db,id,NOW+i*600000,{send:async()=>{sends++;throw new NotificationPlatformError('provider_rate_limited',false,true);}});
@@ -217,6 +223,9 @@ test('stamp mail is staged with the purchase stamp, carries name, amount and cou
  const done=[];await notifications.deliverSignupNotification(db,last.id,NOW+8,{send:async msg=>done.push(msg.variables)});
  assert.equal(done[0].stamps,'0 af 8 · 1 belønning optjent');assert.equal(done[0].member_name,'Private Name');
  assert.equal(rows(N.outbox).filter(j=>j.kind==='stamp_granted').length,full+5);
+ // Online orders have no upper amount limit, so a large paid order still sends its mail.
+ const big=rows(N.outbox).find(j=>j.kind==='stamp_granted'&&j.stamps===4);db.rows.get(N.outbox+'/'+big.id).amountOre=15_000_000;
+ const large=[];await notifications.deliverSignupNotification(db,big.id,NOW+9,{send:async msg=>large.push(msg.variables.amount)});assert.deepEqual(large,['150.000,00 kr.']);
  db.rows.get('loyaltyMembers/'+member.id).status='deleted';
  await notifications.deliverSignupNotification(db,third.id,NOW+3,{send:async()=>assert.fail('deleted member')});
  assert.equal(db.rows.get(N.outbox+'/'+third.id).state,'cancelled');
