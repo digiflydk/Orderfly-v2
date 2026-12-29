@@ -256,6 +256,8 @@ for (const mode of ['allowed', 'first-choice', 'unrelated-storage', 'consent-del
     await page.getByRole('heading', {name:'Tjek din e-mail'}).waitFor();
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0].body.qrAttribution, ['allowed','first-choice','unrelated-storage'].includes(mode) ? {receipt:TOUCH, statisticsConsent:true} : undefined);
+    // Opened from the Club QR: the admin signup mail says so whatever the statistics choice; no receipt or tracking without consent.
+    assert.equal(calls[0].body.viaQr, true);
     assert.equal(new URL(page.url()).searchParams.has('qr_touch'), false);
     assert.deepEqual(await page.evaluate(() => ({local:Object.keys(localStorage),session:Object.keys(sessionStorage),cookie:document.cookie})), {local:[],session:[],cookie:''});
   } finally {await page.close();}

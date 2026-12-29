@@ -8,6 +8,7 @@ import { principalKey, type VerifiedIdentity } from '@/lib/access/authority';
 import { consumeLimit, RateLimited } from './limits';
 import { lastPurchaseAt, purchaseStamps, winbackEnabled } from '@/lib/marketing/winback-rules';
 import { applyStamps, canRedeem, cardExpiresAt, COUNTER_CHANNELS, evaluatePurchase, removeStamps, rewardExpiresAt, stampLocation } from './rules';
+import { stageStampNotification } from './signup-notifications';
 import {
   cardIsExpired, COLLECTIONS, copenhagenDay, hashKey, maskEmail, memberIdentityKey, newCard, readProgram,
   type CardDoc, type EventSource, type EventType, type LoyaltyEvent, type MemberDoc, type RewardDoc,
@@ -241,11 +242,14 @@ export async function grantStamp(db: Firestore, actor: CounterActor, input: z.in
     const count = winback ? purchaseStamps(decision.stamps, lastPurchaseAt({ customer: customer?.brandId === input.brandId ? customer : null, member }),
       now, max === null ? null : max - stampsToday) : decision.stamps;
     const doubled = count > decision.stamps;
+    const notification = await stageStampNotification(db, tx, { brandId: input.brandId, memberId: input.memberId, programName: program.settings.name,
+      eventId, amountOre: input.amountOre, channel: input.channel, at: now });
     const outcome = addStampsToCard({ tx, db }, { companyId, brandId: input.brandId, memberId: input.memberId, member, program, entry,
       count, locationId: input.locationId, now, eventId, hash, idempotencyKey: input.idempotencyKey,
       base: { source: input.via === 'qr' ? 'counter_qr' : 'counter_search', channel: input.channel, amountOre: input.amountOre, orderNumber: input.orderNumber, customerId: member.customerId, purchaseLinksPresent: true,
         actorId: principalId, actorName: actor.name, ...(doubled ? { winback: true as const } : {}) },
       memberPatch: { stampDay: day, stampsOnDay: stampsToday + count, lastPurchaseAt: now } });
+    notification.apply(outcome);
     return { ...outcome, winback: doubled, replayed: false };
   });
 }

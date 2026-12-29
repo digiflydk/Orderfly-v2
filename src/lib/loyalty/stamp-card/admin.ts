@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Firestore } from 'firebase-admin/firestore';
+import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { authorize, policySchema, type Policy } from '@/lib/access/policy';
 import { principalKey, type VerifiedIdentity } from '@/lib/access/authority';
@@ -101,58 +101,64 @@ function settingsChanges(before: ProgramSettings | null, after: ProgramSettings)
 // Saves a new program version. Earlier cards and rewards keep the rules they
 // were issued under. Every change is logged with employee, time, old and new value.
 export async function saveSettings(db: Firestore, actor: AdminActor, input: z.infer<typeof saveSettingsSchema>, now: number) {
-  const { brandId, settings } = input;
   return db.runTransaction(async tx => {
-    await authorizeTransaction(tx, actor.identity, { brandId }, ADMIN_PERMISSION.settings, 'company');
-    const policy = policySchema.parse((await tx.get(db.collection('platformAdminControl').doc('access-v1'))).data());
-    const companyId = policy.companies.find(c => c.orderflyBrandIds.includes(brandId))!.id;
-    const ref = db.collection(COLLECTIONS.programs).doc(brandId), saved = (await tx.get(ref)).data();
-    const current = readProgram(brandId, saved);
-    if (input.version !== current.version) throw new LoyaltyError('record_changed', 409);
-    // Switching off must always be possible, even when the unchanged reward points at a retired product.
-    const rewardUnchanged = JSON.stringify(settings.reward) === JSON.stringify(current.settings.reward);
-    if (settings.reward?.type === 'free_product' && (settings.active || !rewardUnchanged)) {
-      const refs = [...settings.reward.productIds.map(p => db.collection('products').doc(p)), ...settings.reward.categoryIds.map(c => db.collection('categories').doc(c))];
-      const rows = await Promise.all(refs.map(r => tx.get(r)));
-      if (rows.some(row => !row.exists || row.data()?.brandId !== brandId || row.data()?.isActive === false)) throw new LoyaltyError('invalid_reward_reference', 422);
-    }
-    const changes = settingsChanges(current.version === 0 ? null : current.settings, settings);
-    if (!changes.length) return { version: current.version, changed: 0, textVersion: current.texts.version };
-    const version = current.version + 1;
-    // Texts are published while the program is active: a different textKey gets a new
-    // text version valid from now. Brand master data is not part of the key. A program that
-    // was active before text versions existed has no key; the texts its members saw are its
-    // baseline, and its first active save publishes version 1.
-    const baseKey = current.texts.key ?? (current.settings.active ? textKey(current.settings) : null);
-    const key = textKey(settings), publish = settings.active && (key !== baseKey || current.texts.version === 0);
-    const texts = publish ? { version: current.texts.version + 1, effectiveFrom: now, key, templateVersion: matchingTemplateVersion(settings) }
-      : { ...current.texts, key: baseKey, templateVersion: matchingTemplateVersion(settings) };
-    let published: { rendered: ProgramTexts; hash: string; known: boolean } | null = null;
-    if (settings.active) {
-      const result = renderForProgram(settings, texts, await loadTextContext(db, brandId, tx));
-      if (result.missing.length || result.invalid.length) throw new TextsIncomplete(result.missing, result.invalid);
-      if (publish) {
-        const hash = renderedHash(result.texts);
-        published = { rendered: result.texts, hash, known: (await tx.get(db.collection(COLLECTIONS.renderedTexts).doc(renderedTextId(brandId, texts.version, hash)))).exists };
-      }
-    }
-    tx.set(ref, { brandId, version, settings, texts, updatedAt: now, updatedBy: principalKey(actor.identity), updatedByName: actor.name });
-    tx.create(db.collection('loyaltyProgramVersions').doc(`${brandId}_${version}`), { brandId, version, settings, texts, createdAt: now, createdBy: principalKey(actor.identity), createdByName: actor.name });
-    if (published) {
-      // Immutable record of the published version, as customers see it from now on.
-      tx.create(db.collection(COLLECTIONS.textVersions).doc(`${brandId}_${texts.version}`), { brandId, companyId, textVersion: texts.version,
-        effectiveFrom: now, templateVersion: texts.templateVersion, programVersion: version,
-        templates: Object.fromEntries(TEXT_FIELDS.map(f => [f, settings[f]])), rendered: published.rendered, renderedHash: published.hash,
-        createdAt: now, createdBy: principalKey(actor.identity), createdByName: actor.name });
-      if (!published.known) tx.create(db.collection(COLLECTIONS.renderedTexts).doc(renderedTextId(brandId, texts.version, published.hash)),
-        { brandId, textVersion: texts.version, hash: published.hash, texts: published.rendered, createdAt: now });
-    }
-    const event: LoyaltyEvent = { companyId, brandId, memberId: null, type: 'settings_changed', quantity: changes.length, amountOre: null, channel: null,
-      source: 'admin', locationId: null, actorId: principalKey(actor.identity), actorName: actor.name, reason: null, idempotencyKey: null,
-      requestHash: null, cardId: null, rewardId: null, createdAt: now, result: { version, changes, textVersion: texts.version } };
-    tx.create(db.collection(COLLECTIONS.events).doc(hashKey('settings', brandId, String(version))), event);
-    return { version, changed: changes.length, textVersion: texts.version };
+    await authorizeTransaction(tx, actor.identity, { brandId: input.brandId }, ADMIN_PERMISSION.settings, 'company');
+    return saveProgramSettings(db, tx, { id: principalKey(actor.identity), name: actor.name }, input, now);
   });
+}
+
+// The versioned save itself. The caller has authorized the change: the admin
+// action above, or a reviewed data migration that names itself as the author.
+export async function saveProgramSettings(db: Firestore, tx: Transaction, by: { id: string; name: string }, input: z.infer<typeof saveSettingsSchema>, now: number) {
+  const { brandId, settings } = input;
+  const policy = policySchema.parse((await tx.get(db.collection('platformAdminControl').doc('access-v1'))).data());
+  const companyId = policy.companies.find(c => c.orderflyBrandIds.includes(brandId))!.id;
+  const ref = db.collection(COLLECTIONS.programs).doc(brandId), saved = (await tx.get(ref)).data();
+  const current = readProgram(brandId, saved);
+  if (input.version !== current.version) throw new LoyaltyError('record_changed', 409);
+  // Switching off must always be possible, even when the unchanged reward points at a retired product.
+  const rewardUnchanged = JSON.stringify(settings.reward) === JSON.stringify(current.settings.reward);
+  if (settings.reward?.type === 'free_product' && (settings.active || !rewardUnchanged)) {
+    const refs = [...settings.reward.productIds.map(p => db.collection('products').doc(p)), ...settings.reward.categoryIds.map(c => db.collection('categories').doc(c))];
+    const rows = await Promise.all(refs.map(r => tx.get(r)));
+    if (rows.some(row => !row.exists || row.data()?.brandId !== brandId || row.data()?.isActive === false)) throw new LoyaltyError('invalid_reward_reference', 422);
+  }
+  const changes = settingsChanges(current.version === 0 ? null : current.settings, settings);
+  if (!changes.length) return { version: current.version, changed: 0, textVersion: current.texts.version };
+  const version = current.version + 1;
+  // Texts are published while the program is active: a different textKey gets a new
+  // text version valid from now. Brand master data is not part of the key. A program that
+  // was active before text versions existed has no key; the texts its members saw are its
+  // baseline, and its first active save publishes version 1.
+  const baseKey = current.texts.key ?? (current.settings.active ? textKey(current.settings) : null);
+  const key = textKey(settings), publish = settings.active && (key !== baseKey || current.texts.version === 0);
+  const texts = publish ? { version: current.texts.version + 1, effectiveFrom: now, key, templateVersion: matchingTemplateVersion(settings) }
+    : { ...current.texts, key: baseKey, templateVersion: matchingTemplateVersion(settings) };
+  let published: { rendered: ProgramTexts; hash: string; known: boolean } | null = null;
+  if (settings.active) {
+    const result = renderForProgram(settings, texts, await loadTextContext(db, brandId, tx));
+    if (result.missing.length || result.invalid.length) throw new TextsIncomplete(result.missing, result.invalid);
+    if (publish) {
+      const hash = renderedHash(result.texts);
+      published = { rendered: result.texts, hash, known: (await tx.get(db.collection(COLLECTIONS.renderedTexts).doc(renderedTextId(brandId, texts.version, hash)))).exists };
+    }
+  }
+  tx.set(ref, { brandId, version, settings, texts, updatedAt: now, updatedBy: by.id, updatedByName: by.name });
+  tx.create(db.collection('loyaltyProgramVersions').doc(`${brandId}_${version}`), { brandId, version, settings, texts, createdAt: now, createdBy: by.id, createdByName: by.name });
+  if (published) {
+    // Immutable record of the published version, as customers see it from now on.
+    tx.create(db.collection(COLLECTIONS.textVersions).doc(`${brandId}_${texts.version}`), { brandId, companyId, textVersion: texts.version,
+      effectiveFrom: now, templateVersion: texts.templateVersion, programVersion: version,
+      templates: Object.fromEntries(TEXT_FIELDS.map(f => [f, settings[f]])), rendered: published.rendered, renderedHash: published.hash,
+      createdAt: now, createdBy: by.id, createdByName: by.name });
+    if (!published.known) tx.create(db.collection(COLLECTIONS.renderedTexts).doc(renderedTextId(brandId, texts.version, published.hash)),
+      { brandId, textVersion: texts.version, hash: published.hash, texts: published.rendered, createdAt: now });
+  }
+  const event: LoyaltyEvent = { companyId, brandId, memberId: null, type: 'settings_changed', quantity: changes.length, amountOre: null, channel: null,
+    source: 'admin', locationId: null, actorId: by.id, actorName: by.name, reason: null, idempotencyKey: null,
+    requestHash: null, cardId: null, rewardId: null, createdAt: now, result: { version, changes, textVersion: texts.version } };
+  tx.create(db.collection(COLLECTIONS.events).doc(hashKey('settings', brandId, String(version))), event);
+  return { version, changed: changes.length, textVersion: texts.version };
 }
 
 // ---------- Text versions ----------

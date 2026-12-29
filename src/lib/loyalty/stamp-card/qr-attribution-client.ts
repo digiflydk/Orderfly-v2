@@ -14,6 +14,12 @@ export function clearClubQrTouch() {
   } catch { /* Optional measurement cannot block membership. */ }
 }
 
+// True when the page was opened from a Club QR, whatever the consent. Read it
+// before watchClubQrConsent may strip the hint; it only labels the admin mail.
+export function openedFromClubQr() {
+  try { return new URL(window.location.href).searchParams.has(QR_TOUCH_QUERY) || undefined; } catch { return undefined; }
+}
+
 export function clubQrAttribution() {
   try {
     if (!trackingConsent().statistics) { clearClubQrTouch(); return undefined; }
