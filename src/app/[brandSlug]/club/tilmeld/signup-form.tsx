@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { SignupBenefits, type SignupCampaigns } from '../club-benefits';
 import { CheckEmail } from '../check-email';
 import { portalErrorText, portalRequest } from '../portal-api';
-import { clearClubQrTouch, clubQrAttribution, watchClubQrConsent } from '@/lib/loyalty/stamp-card/qr-attribution-client';
+import { clearClubQrTouch, clubQrAttribution, openedFromClubQr, watchClubQrConsent } from '@/lib/loyalty/stamp-card/qr-attribution-client';
 
 type Program = { name: string; consentText: string; consentHelp: string; termsAccept: string; consentVersion: string; termsVersion: string; campaigns?: SignupCampaigns | null };
 type Errors = Partial<Record<'name' | 'email' | 'consent' | 'terms' | 'form', string>>;
@@ -41,6 +41,8 @@ export function SignupForm({ slug, base, program }: { slug: string; base: string
   const summary = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => { if (errors.form) summary.current?.focus(); }, [errors.form]);
+  // Captured before the consent watcher can strip the QR hint from the address.
+  const [viaQr] = useState(() => typeof window === 'undefined' ? undefined : openedFromClubQr());
   useEffect(watchClubQrConsent, []);
 
   async function submit(event: React.FormEvent) {
@@ -58,7 +60,7 @@ export function SignupForm({ slug, base, program }: { slug: string; base: string
     setBusy(true);
     const answer = await portalRequest(slug, 'signup', { name: name.trim(), email: email.trim(), newsletterConsent: true, termsAccepted: true,
       consentVersion: program.consentVersion, termsVersion: program.termsVersion, campaignVersion: program.campaigns?.version,
-      qrAttribution: clubQrAttribution() });
+      qrAttribution: clubQrAttribution(), viaQr });
     setBusy(false);
     if (answer.ok) { clearClubQrTouch(); setSentTo(email.trim()); return; }
     if (answer.error === 'program_changed') {

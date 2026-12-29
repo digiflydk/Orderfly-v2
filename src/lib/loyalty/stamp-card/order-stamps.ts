@@ -2,6 +2,7 @@ import 'server-only';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { policySchema } from '@/lib/access/policy';
 import { addStampsToCard } from './counter';
+import { stageStampNotification } from './signup-notifications';
 import { COLLECTIONS, cardIsExpired, copenhagenDay, hashKey, newCard, readProgram, type CardDoc, type MemberDoc } from './model';
 import { applyStamps, evaluatePurchase, stampLocation } from './rules';
 import { lastPurchaseAt, purchaseStamps, winbackEnabled } from '@/lib/marketing/winback-rules';
@@ -60,13 +61,15 @@ export async function prepareOrderStamps(db: Firestore, tx: Transaction, orderId
   const effective = card && !expired && card.status === 'active' ? card : newCard(program, member.companyId, memberId, now);
   if (!stampLocation(effective.crossLocation, effective, order.locationId).allowed) return empty();
   const result = applyStamps(effective, count, program.settings.stampsRequired);
-  // Card + member + primary event; optionally expiry events, rewards and next card.
-  const writeCount = 3 + (expired ? 2 : 0) + (result.newCard ? 1 + result.rewards * 2 : 0);
   const eventId = hashKey('order-stamp', order.brandId, orderId);
+  const notification = await stageStampNotification(db, tx, { brandId: order.brandId, memberId, programName: program.settings.name,
+    eventId, amountOre, channel, at: now });
+  // Card + member + primary event; optionally admin mail, expiry events, rewards and next card.
+  const writeCount = 3 + notification.writes + (expired ? 2 : 0) + (result.newCard ? 1 + result.rewards * 2 : 0);
   return { writeCount, apply: () => {
-    addStampsToCard({ db, tx }, { companyId: member.companyId, brandId: order.brandId, memberId, member, program, entry,
+    notification.apply(addStampsToCard({ db, tx }, { companyId: member.companyId, brandId: order.brandId, memberId, member, program, entry,
       count, locationId: order.locationId, now, eventId, hash: eventId, idempotencyKey: eventId,
       base: { source: 'order', channel, amountOre, orderId, orderNumber: orderId, customerId, purchaseLinksPresent: true, ...(doubled ? { winback: true as const } : {}) },
-      memberPatch: { stampDay: day, stampsOnDay: stampsToday + count, lastPurchaseAt: now } });
+      memberPatch: { stampDay: day, stampsOnDay: stampsToday + count, lastPurchaseAt: now } }));
   } };
 }

@@ -265,6 +265,10 @@ test('online stamp plan respects delivery rules, card ownership/location, expiry
   init({crossLocation:false});await stamp();assert.equal(await prepare({locationId:'l2'}),0);
   init();await stamp();card();const ref=db.rows.get('loyaltyMembers/anna').currentCardId;db.rows.get('loyaltyCards/'+ref).memberId='bo';assert.equal(await prepare(),0);
   for(const patch of [{paymentStatus:'Paid'},{paymentStatus:'Refunded'},{status:'Canceled'},{deliveryType:'Wolt'},{customerId:'foreign'},{totalAmount:-1}]){init();assert.equal(await prepare(patch),0);}
+  // The admin "Ny kunde stempel" mail is one more write in the same plan when the brand has it on.
+  init();db.rows.set('loyaltySignupNotificationSettings/brand',{brandId:'brand',version:1,settings:{enabled:true,recipientEmail:'owner@example.com'}});
+  assert.equal(await prepare(),4);const [mail]=rows('loyaltySignupNotificationOutbox');
+  assert.equal(mail.kind,'stamp_granted');assert.equal(mail.channel,'delivery');assert.equal(mail.amountOre,12000);assert.equal(mail.stamps,1);assert.equal(mail.rewardsEarned,0);
 });
 
 test('win-back: a purchase 21–41 days after the previous one gives double stamps and is marked',async()=>{

@@ -17,6 +17,10 @@ eksisterende engangsrabat ved Club-tilmelding.
 GitHub #566 og delopgaverne er autoritative for aktuel release-/acceptstatus.
 Denne dokumentation er ikke i sig selv bevis for deployment eller aktivering.
 
+## Admin-mails om tilmelding og stempler, minimum 60 kr. (release 1.27.0)
+
+Ejerens ønske 2026-12-29. Mailen ved nye Club-tilmeldinger viser nu kundens navn og hvor kunden tilmeldte sig (QR-kode i restauranten, hjemmesiden eller ved bestilling). En ny mail **"Ny kunde stempel"** sendes ved hvert købsstempel (kassen og betalte online-ordrer, ikke manuelle rettelser) med kundens navn, beløb og antal stempler efter købet. Den bruger samme modtager og samme til/fra-knap som tilmeldingsmailen. Detaljer: [signup-notifications.md](signup-notifications.md). Esmeraldas minimumsbeløb pr. stempel er sat fra 100 kr. til 60 kr. med migrationen `esmeralda-stamp-minimum-60-2026-12-29`, som gemmer en ny programversion, udgiver de kundetekster der nævner beløbet og logger ændringen præcis som indstillingssiden (`saveProgramSettings`).
+
 ## Esmeraldas hjemmesidedesign på club-siderne (#386)
 
 Esmeraldas eksisterende kundeportal tilpasses direkte i Orderfly. Den flyttes ikke til Webflow, så login, host-only sessionscookie og versioneret samtykke fortsat bruger de eksisterende sider og API'er.

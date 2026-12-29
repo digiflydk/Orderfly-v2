@@ -54,6 +54,9 @@ export const signupSchema = z.object({
   termsVersion: z.string().max(64),
   campaignVersion: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   qrAttribution: z.object({ receipt: z.string().max(134).regex(QR_TOUCH_RECEIPT_PATTERN), statisticsConsent: z.boolean() }).strict().optional(),
+  // The page was opened from the restaurant's Club QR. Only labels the internal
+  // signup mail; it is independent of statistics consent and stored nowhere else.
+  viaQr: z.literal(true).optional(),
 }).strict();
 export const loginLinkSchema = z.object({ email: z.string().trim().email().max(254) }).strict();
 export const verifySchema = z.object({ token: tokenSchema }).strict();
@@ -213,7 +216,8 @@ export async function signup(db: Firestore, brand: ProgramBrand, input: z.infer<
       customer: customer.data, discountId: trusted.clubDiscountId, now });
     const qrConversion = await stageClubQrConversion(db, tx, { brandId: brand.brandId, memberId, now,
       attribution: trusted.source === 'checkout' ? undefined : input.qrAttribution });
-    const signupNotification = await stageSignupNotification(db, tx, { brandId: brand.brandId, memberId, programName: s.name, joinedAt: now });
+    const signupNotification = await stageSignupNotification(db, tx, { brandId: brand.brandId, memberId, programName: s.name, joinedAt: now,
+      signupSource: trusted.source === 'checkout' ? 'checkout' : input.viaQr || input.qrAttribution ? 'qr' : 'website' });
     recordIp(); recordEmail();
     customer.create?.(input.name, now);
     tx.create(db.collection(COLLECTIONS.members).doc(memberId), member);
