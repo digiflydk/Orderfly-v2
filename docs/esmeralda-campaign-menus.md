@@ -30,3 +30,7 @@ The menus are not placed on the QR menu card automatically; staff add them under
 - The plan holds catalog ids, names and prices only, no personal data.
 
 Tests: `node --test tests/unit/esmeralda-campaign-menus-migration.cjs` (creates everything once, prices and normal prices, images exist, rerun plans nothing, changed/missing/foreign sources, foreign or partial targets, stale preview, tampered manifest, no personal data).
+
+## Steak-menu: billede og forretter (2026-12-30)
+
+Migreringen `scripts/migrations/esmeralda-steak-menu-photo-2026-12-30.mjs` (release 1.28.2) giver "Steak-menu – 3 retter" ejerens foto (tomatsuppe, entrecote med pommes og tiramisu, `public/images/esmeralda-v2/combos/steak-menu-3-retter.webp`) og teksten "Tomatsuppe eller bruschetta, 200 g entrecote med pommes og sauce samt hjemmelavet tiramisu. Kun i restauranten." Forretvalget i menuen var allerede Zuppa del Giorno eller Bruschetta. Den engelske tekst lægges i kortets oversættelser; eksisterende oversættelser bevares. Migreringen ændrer kun menuen, når teksten stadig er den oprindelige, og planlægger intet, når den har kørt. Test: `tests/unit/esmeralda-steak-menu-photo-migration.cjs`.
