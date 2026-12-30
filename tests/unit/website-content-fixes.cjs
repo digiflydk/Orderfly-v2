@@ -32,8 +32,8 @@ test('pinned payload carries the content fixes exactly once and reversibly',()=>
  for(const route of pages)if(route!=='/dishes/hjemmelavet-tiramisu-2')assert.ok(!html(route).includes('href="/dishes/hjemmelavet-tiramisu-2"'),route);
  assert.equal(desserts.split(CARD_MARKER).length-1,1);
 });
-test('retired duplicate dessert page redirects permanently and is left out of the sitemap',async()=>{
- assert.deepEqual(WEBSITE_REDIRECTS,{'/dishes/hjemmelavet-tiramisu-2':'/dishes/hjemmelavet-tiramisu'});
+test('retired duplicate dessert and old three-course pages redirect permanently and are left out of the sitemap',async()=>{
+ assert.deepEqual(WEBSITE_REDIRECTS,{'/dishes/hjemmelavet-tiramisu-2':'/dishes/hjemmelavet-tiramisu','/dishes/3-retters-menu':'/3-retters-menu'});
  process.env.ESMERALDA_PUBLIC_ENABLED='true';
  try{
   for(const host of ['www.esmeraldapizza.dk','web.orderfly.dk']){
@@ -43,7 +43,8 @@ test('retired duplicate dessert page redirects permanently and is left out of th
    assert.equal((await server.webDesignPreviewResponse(req('/dishes/hjemmelavet-tiramisu-2-stk',host))).status,200,host);
   }
   const locs=[...((await(await server.webDesignPreviewResponse(req('/sitemap.xml'))).text()).matchAll(/<loc>([^<]+)<\/loc>/g))].map(x=>x[1]);
-  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,105);
-  assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')));
+  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,106);
+  assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')||url.endsWith('/dishes/3-retters-menu')));
+  assert.ok(locs.includes('https://www.esmeraldapizza.dk/3-retters-menu')&&locs.includes('https://www.esmeraldapizza.dk/pizza-pazza'));
  }finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}
 });

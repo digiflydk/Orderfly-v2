@@ -293,7 +293,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
 .lh-info-sec--end{padding-top:0;padding-bottom:80px}
 .lh-info-intro{display:flex;flex-direction:column;gap:14px;max-width:720px;margin-bottom:40px}
 .lh-info-intro:last-child,.lh-split__text .lh-info-intro,.lh-page .lh-info-intro{margin-bottom:0}
-.lh-root :is(.lh-info-h1,.lh-info-intro h1,.lh-prose :is(h1,h2,h3),.lh-faq h2){font-family:"Lh Oswald","Arial Narrow",sans-serif!important;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+.lh-root :is(.lh-info-h1,.lh-info-intro h1,.lh-prose :is(h1,h2,h3),.lh-faq :is(h2,h3)){font-family:"Lh Oswald","Arial Narrow",sans-serif!important;font-weight:600;letter-spacing:.02em;text-transform:uppercase}
 .lh-info-h1,.lh-info-intro h1{font-size:56px;line-height:1.05;overflow-wrap:anywhere}
 .lh-info-intro>p:not(.lh-kicker){font-size:19px;color:#5E574E}
 .lh-info-dark .lh-info-intro>p:not(.lh-kicker){color:#E4DED4}
@@ -333,7 +333,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
 .lh-faq__item summary::-webkit-details-marker{display:none}
 .lh-faq__item summary::after{content:"+";flex:none;width:32px;height:32px;border-radius:50%;background:#F3ECE0;display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1;color:#1C1A17}
 .lh-faq__item[open] summary::after{content:"−"}
-.lh-faq h2{font-size:20px;line-height:1.3}
+.lh-faq :is(h2,h3){font-size:20px;line-height:1.3}
 .lh-faq__a{padding:0 24px 24px;display:flex;flex-direction:column;gap:12px;max-width:768px;font-size:17px;line-height:1.6;color:#3F3A34}
 .lh-faq__a :is(ul){display:flex;flex-direction:column;gap:6px;padding-left:24px;list-style:disc}
 @media (max-width:767px){
@@ -353,7 +353,7 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
  .lh-prose h1,.lh-prose>h2:first-child{font-size:32px}
  .lh-prose h2{font-size:22px}
  .lh-faq__item summary{padding:16px 18px}
- .lh-faq h2{font-size:18px}
+ .lh-faq :is(h2,h3){font-size:18px}
  .lh-faq__a{padding:0 18px 20px;font-size:16px}
 }
 
