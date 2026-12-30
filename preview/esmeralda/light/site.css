@@ -260,6 +260,11 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
 .lh-offer{background:#fff;border:1px solid #EAE2D4;border-radius:20px;padding:20px 24px;display:flex;flex-direction:column;gap:4px;align-self:flex-start}
 .lh-offer .lh-kicker span{color:#5E574E;margin-left:6px}
 .lh-offer__price{font-size:44px;line-height:1.1}
+.lh-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}
+.lh-choices .lh-offer{align-self:stretch}
+.lh-offer--accent{background:#F5AA24;border-color:#F5AA24}
+.lh-root .lh-offer--accent :is(.lh-kicker,.lh-muted){color:#1C1A17}
+.lh-pick{background:#FDF0D5;border-left:4px solid #F5AA24;border-radius:8px;padding:10px 14px;margin-top:12px}
 .lh-details{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));margin:0;background:#fff;border:1px solid #EAE2D4;border-radius:20px;padding:28px}
 .lh-details dd{margin:6px 0 0;font-size:18px;font-weight:600}
 @media (max-width:767px){

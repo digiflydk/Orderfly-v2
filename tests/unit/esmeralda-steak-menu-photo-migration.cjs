@@ -27,14 +27,24 @@ test('sets the owner photo and starter text on the dine-in steak menu, adds Engl
  assert.deepEqual(await m.plan(db),[]);
 });
 
-test('refuses another brand, another combo, an edited text, a missing combo and a change after preview',async()=>{
+test('refuses another brand, another combo, an edited text or photo, a half-applied menu, a missing combo and a change after preview',async()=>{
  for(const mutate of [(m,d)=>d.get(m.COMBO_PATH).brandId='other',(m,d)=>d.get(m.COMBO_PATH).comboName='Steak & fries',
-  (m,d)=>d.get(m.COMBO_PATH).description='Changed in admin',(m,d)=>d.delete(m.COMBO_PATH),(m,d)=>d.get(m.TRANSLATIONS_PATH).locationId='other']){
+  (m,d)=>d.get(m.COMBO_PATH).description='Changed in admin',(m,d)=>d.get(m.COMBO_PATH).imageUrl='/images/other.webp',(m,d)=>d.get(m.COMBO_PATH).description=m.NEW.description,(m,d)=>d.delete(m.COMBO_PATH),(m,d)=>d.get(m.TRANSLATIONS_PATH).locationId='other']){
   const {m,data,db}=await fixture();mutate(m,data);await assert.rejects(m.plan(db));
  }
+ for(const mutate of [(m,d)=>d.get(m.TRANSLATIONS_PATH).entries.push({da:'x',en:'y'}),(m,d)=>d.get(m.COMBO_PATH).imageUrl='https://example.test/new-photo.jpg']){
+  const {m,data,db,writes}=await fixture(),[item]=await m.plan(db);mutate(m,data);
+  await assert.rejects(m.applyItem(db,item),/changed since preview/);assert.deepEqual(writes,[]);
+ }
  const {m,data,db,writes}=await fixture(),[item]=await m.plan(db);
- data.get(m.TRANSLATIONS_PATH).entries.push({da:'x',en:'y'});
- await assert.rejects(m.applyItem(db,item),/changed since preview/);
  await assert.rejects(m.applyItem(db,{...item,migration:'other'}),/Unexpected/);
  assert.deepEqual(writes,[]);
+});
+
+test('creates the translation document when it is missing and keeps the rest of the combo unchanged',async()=>{
+ const {m,data,db}=await fixture();data.delete(m.TRANSLATIONS_PATH);const before=structuredClone(data.get(m.COMBO_PATH));
+ const [item]=await m.plan(db);await m.applyItem(db,item);
+ const t=data.get(m.TRANSLATIONS_PATH);assert.equal(t.brandId,m.BRAND_ID);assert.equal(t.locationId,m.LOCATION_ID);assert.equal(t.entries.length,1);
+ const {imageUrl,description,updatedAt,...rest}=data.get(m.COMBO_PATH);const {imageUrl:i0,description:d0,...rest0}=before;assert.deepEqual(rest,rest0);
+ assert.deepEqual(await m.plan(db),[]);
 });

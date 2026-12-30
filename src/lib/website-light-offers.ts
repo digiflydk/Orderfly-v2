@@ -42,8 +42,10 @@ const threeCourses: Offer = {
 <p class="lh-kicker">Alle dage fra kl. 15 · Kun ved bordbooking</p>
 <h1 class="lh-serif">3 retters menu på Amager fra 149 kr.</h1>
 <p class="lh-hero__lead">Forret, hovedret og dessert hos Esmeralda Pizza &amp; Restaurant på Albaniensgade 6, lige ved Lergravsparken.</p>
-<p class="lh-muted">Start med bruschetta eller tomatsuppe, vælg en stenovnspizza eller pasta fra menukortet, og slut af med vores hjemmelavede tiramisu. Vil du hellere have kød, får du entrecote med pommes frites og sauce.</p>
-<div class="lh-offer"><p class="lh-kicker">Pr. person</p><p class="lh-offer__price lh-serif">149 kr. · 199 kr. med entrecote</p><p class="lh-muted">Kun i restauranten ved bordbooking · Alt er halal</p></div>
+<p class="lh-muted">Start med bruschetta eller tomatsuppe, vælg en stenovnspizza eller pasta fra menukortet, og slut af med vores hjemmelavede tiramisu. Du vælger mellem to menuer:</p>
+<div class="lh-choices"><div class="lh-offer"><p class="lh-kicker">Med pizza eller pasta</p><p class="lh-offer__price lh-serif">149 kr.</p><p class="lh-muted">pr. person</p></div>
+<div class="lh-offer lh-offer--accent"><p class="lh-kicker">Med entrecote</p><p class="lh-offer__price lh-serif">199 kr.</p><p class="lh-muted">pr. person · med pommes frites og sauce</p></div></div>
+<p class="lh-muted">Kun i restauranten ved bordbooking · Alt er halal</p>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="/bordbooking">Book bord</a><a class="lh-btn lh-btn--lg" href="/pages/menukort">Se menukortet</a></div>
 </div>
 <div class="lh-hero__media"><img src="${THREE_COURSES}" alt="3 retters menu hos Esmeralda: tomatsuppe, stenovnspizza, pasta og hjemmelavet tiramisu" width="1200" height="900" fetchpriority="high"></div>
@@ -52,11 +54,11 @@ const threeCourses: Offer = {
 <div class="lh-head"><div><h2 id="lh-plate-h" class="lh-serif lh-h2">Sådan ser menuen ud</h2><p class="lh-muted">Tre retter, som du selv sammensætter ved bordet.</p></div></div>
 <div class="lh-facts">
 <article class="lh-fact lh-rich"><p class="lh-fact__no">01</p><h3 class="lh-serif">Forret</h3><p class="lh-muted">Vælg en af de to forretter.</p><ul><li><a href="/dishes/37-bruschetta-2-stk-v">Bruschetta</a>: to sprøde, grillede brød med marinerede cherrytomater og frisk mozzarella</li><li>Tomatsuppe</li></ul></article>
-<article class="lh-fact lh-rich"><p class="lh-fact__no">02</p><h3 class="lh-serif">Hovedret</h3><p class="lh-muted">Alle pizzaer og pastaretter fra menukortet.</p><ul><li><a href="/menu/pizza">Stenovnspizza</a> bagt i vores gas-stenovn, fx Pepperoni eller Pollo Speciale</li><li><a href="/menu/pasta">Pasta</a>, fx Spaghetti alla Carbonara eller Penne al Pollo</li><li>Eller entrecote med pommes frites og sauce (199 kr.)</li></ul></article>
+<article class="lh-fact lh-rich"><p class="lh-fact__no">02</p><h3 class="lh-serif">Hovedret</h3><p class="lh-muted">Vælg mellem to menuer.</p><p><strong>Menu 149 kr.:</strong> alle pizzaer og pastaretter fra menukortet</p><ul><li><a href="/menu/pizza">Stenovnspizza</a> bagt i vores gas-stenovn, fx Pepperoni eller Pollo Speciale</li><li><a href="/menu/pasta">Pasta</a>, fx Spaghetti alla Carbonara eller Penne al Pollo</li></ul><p class="lh-pick"><strong>Menu 199 kr.:</strong> entrecote med pommes frites og sauce</p></article>
 <article class="lh-fact lh-rich"><p class="lh-fact__no">03</p><h3 class="lh-serif">Dessert</h3><p class="lh-muted">En klassisk italiensk afslutning.</p><ul><li><a href="/dishes/hjemmelavet-tiramisu">Hjemmelavet tiramisu</a> med cremet fyld og kakao</li></ul></article>
 </div></div></section>
 ${visit('Book bord til 3 retter', 'Menuen serveres kun i restauranten, så husk at booke bord. Det sidste bord kan bookes kl. 21.00. Er I 9 eller flere, så ring til os på 32 50 50 40.', '<a class="lh-btn lh-btn--accent lh-btn--lg" href="/bordbooking">Book bord</a><a class="lh-btn lh-btn--lg" href="tel:+4532505040">Ring 32 50 50 40</a>')}
-${details([['Hvornår', 'Alle dage fra kl. 15.00'], ['Pris', '149 kr. pr. person · 199 kr. med entrecote'], ['Hvor', '<a href="https://maps.app.goo.gl/yxacD5cSYV6m3xm67">Albaniensgade 6, 2300 København S</a>'], ['Halal', 'Alt kød er halal']])}
+${details([['Hvornår', 'Alle dage fra kl. 15.00'], ['Menu med pizza eller pasta', '149 kr. pr. person'], ['Menu med entrecote', '199 kr. pr. person'], ['Hvor', '<a href="https://maps.app.goo.gl/yxacD5cSYV6m3xm67">Albaniensgade 6, 2300 København S</a>'], ['Halal', 'Alt kød er halal']])}
 </div></section>
 ${faqSection(threeFaq)}
 </main>`,

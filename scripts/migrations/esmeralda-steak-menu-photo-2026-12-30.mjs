@@ -23,8 +23,10 @@ function changes(combo, english) {
   const comboDone = combo.imageUrl === NEW.imageUrl && combo.description === NEW.description;
   const englishDone = entries.some(entry => entry?.da === NEW.description);
   if (comboDone && englishDone) return null;
-  if (!comboDone) check(combo.description === OLD_TEXT && typeof combo.imageUrl === 'string', `${COMBO_PATH} was edited since the campaign setup; review before rerunning.`);
-  return { combo: !comboDone, entries: englishDone ? null : [...entries, { da: NEW.description, en: ENGLISH }] };
+  // The campaign set the Entrecote photo (an https URL); anything else means someone edited the menu in admin.
+  if (!comboDone) check(combo.description === OLD_TEXT && /^https:\/\//.test(combo.imageUrl ?? ''), `${COMBO_PATH} was edited since the campaign setup; review before rerunning.`);
+  // fromImage ties the write to the photo seen in preview, so a photo changed in between is never overwritten.
+  return { fromImage: comboDone ? null : combo.imageUrl, entries: englishDone ? null : [...entries, { da: NEW.description, en: ENGLISH }] };
 }
 
 const read = async (get, db) => {
@@ -41,9 +43,9 @@ export async function applyItem(db, item) {
   check(item.migration === MIGRATION, 'Unexpected migration item.');
   await db.runTransaction(async tx => {
     const expected = changes(...await read(r => tx.get(r), db));
-    check(expected && JSON.stringify(expected) === JSON.stringify({ combo: item.combo, entries: item.entries }), 'Steak menu or translations changed since preview; rerun preview.');
+    check(expected && JSON.stringify(expected) === JSON.stringify({ fromImage: item.fromImage, entries: item.entries }), 'Steak menu or translations changed since preview; rerun preview.');
     const now = new Date();
-    if (expected.combo) tx.update(ref(db, COMBO_PATH), { ...NEW, updatedAt: now });
+    if (expected.fromImage) tx.update(ref(db, COMBO_PATH), { ...NEW, updatedAt: now });
     if (expected.entries) tx.set(ref(db, TRANSLATIONS_PATH), { brandId: BRAND_ID, locationId: LOCATION_ID, entries: expected.entries }, { merge: true });
   });
 }

@@ -43,7 +43,7 @@ test('offer facts: Pizza Pazza names the six pizzas and where it applies; the th
  // No crossed-out "before" prices: the normal prices are on the menu pages.
  assert.ok(!pazza.includes('<s>'));
  assert.ok(pazza.includes('Gælder ikke ved levering')&&pazza.includes('Afhentning og i restauranten'));
- assert.ok(three.includes('149 kr. · 199 kr. med entrecote')&&three.includes('Kun i restauranten ved bordbooking')&&three.includes('href="/bordbooking"'));
+ assert.ok(three.includes('<p class="lh-kicker">Med pizza eller pasta</p><p class="lh-offer__price lh-serif">149 kr.</p>')&&three.includes('<p class="lh-kicker">Med entrecote</p><p class="lh-offer__price lh-serif">199 kr.</p>')&&three.includes('<strong>Menu 199 kr.:</strong> entrecote med pommes frites og sauce')&&three.includes('Kun i restauranten ved bordbooking')&&three.includes('href="/bordbooking"'));
  assert.ok(three.includes('src="/_campaign/3-retter-hero.webp"'));
  for(const file of ['3-retter-hero','pizza-pazza']){const image=await live(`/_campaign/${file}.webp`);assert.equal(image.status,200,file);assert.equal(image.headers.get('content-type'),'image/webp',file);}
 });
