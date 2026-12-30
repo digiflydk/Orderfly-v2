@@ -11,15 +11,17 @@ import { sourceChanged } from '@/lib/website-light-shared';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
+import { offerPages, homeOffer } from '@/lib/website-light-offers';
 
-/** The homepage campaign card's image, served from preview/esmeralda/campaign. */
+/** Campaign images served from preview/esmeralda/campaign: the homepage card and the three-course hero. */
 export const CAMPAIGN_IMAGES: Readonly<Record<string, string>> = {
   '/_campaign/3-retter-149-1200.webp': '3-retter-149-1200.webp',
+  '/_campaign/3-retter-hero.webp': '3-retter-hero.webp',
 };
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
 export interface LightGroup { owns(path: string): boolean; main(path: string, html: string): string }
-const LIGHT_GROUPS: readonly LightGroup[] = [menuPages, LIGHT_PRODUCTS, infoPages, lightBooking];
+const LIGHT_GROUPS: readonly LightGroup[] = [menuPages, LIGHT_PRODUCTS, infoPages, lightBooking, offerPages];
 
 export const isLightRoute = (path: string) => path === '/' || LIGHT_GROUPS.some(group => group.owns(path));
 const TYPES = {css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8', png: 'image/png', woff2: 'font/woff2'} as const;
@@ -29,7 +31,7 @@ export const LIGHT_FILES: Readonly<Record<string, {file: string; type: string}>>
 
 const ORDER = 'https://esmeralda.dully.io/';
 const CLUB = 'https://esmeralda.orderfly.dk/club';
-const VERSION = 'v=4';
+const VERSION = 'v=5';
 const asset = (id: string) => `/_assets/${id}`;
 const pin = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 const phone = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg>';
@@ -39,7 +41,7 @@ const logo = (src: string, width: number, height: number) =>
   `<a class="lh-logo" href="/" aria-label="Esmeralda Pizzeria Italiana – forside"><img src="${src}" alt="" width="${width}" height="${height}"><span>PIZZERIA · ITALIANA</span></a>`;
 
 const header = `<a class="lh-skip" href="#lh-main">Gå til indhold</a>
-<div class="lh-strip"><b>Alle dage fra kl. 15</b> · 3 retter fra 149 kr. pr. person · Kun ved bordbooking · <a href="/bordbooking">Book bord</a></div>
+<div class="lh-strip"><b>Alle dage fra kl. 15</b> · <a href="/3-retters-menu">3 retter fra 149 kr. pr. person</a> · Kun ved bordbooking · <a href="/bordbooking">Book bord</a></div>
 <header class="lh-header"><div class="lh-wrap lh-header__in">
 ${logo('/_light/logo-dark.png', 170, 37)}
 <nav id="lh-menu" class="lh-nav" aria-label="Hovedmenu"><a href="/pages/menukort">Menukort</a><a href="/produkter">Produkter</a><a href="/om-esmeralda-pizza">Om Esmeralda</a><a href="${CLUB}">Pizza Club</a><a href="/kontakt">Kontakt os</a></nav>
@@ -51,7 +53,7 @@ const footer = `<footer class="lh-footer"><div class="lh-wrap">
 <div class="lh-footer__grid">
 <div>${logo('/_light/logo-light.png', 150, 32)}<p style="margin-top:14px">En bid af det italienske køkken i hjertet af Amager</p>
 <div class="lh-social"><a href="https://www.facebook.com/esmeraldapizza" aria-label="Facebook"><img src="${asset('942b444834cc516189253f8f.svg')}" alt=""></a><a href="https://www.instagram.com/esmeraldapizza.dk" aria-label="Instagram"><img src="${asset('77bbdad7cbe18df8c75a6bd2.svg')}" alt=""></a><a href="https://www.tiktok.com/@esmeraldapizza.dk" aria-label="TikTok"><img src="${asset('ff1e7da5bf5b4fcaf710ab4c.svg')}" alt=""></a></div></div>
-<nav aria-labelledby="lh-f-menu"><h2 id="lh-f-menu">Menu</h2><ul><li><a href="/menu/pizza">Pizza</a></li><li><a href="/menu/burger">Burgere</a></li><li><a href="/menu/pasta">Pasta</a></li><li><a href="/menu/a-la-carte">A la carte</a></li></ul></nav>
+<nav aria-labelledby="lh-f-menu"><h2 id="lh-f-menu">Menu</h2><ul><li><a href="/menu/pizza">Pizza</a></li><li><a href="/menu/burger">Burgere</a></li><li><a href="/menu/pasta">Pasta</a></li><li><a href="/menu/a-la-carte">A la carte</a></li><li><a href="/3-retters-menu">3 retters menu</a></li><li><a href="/pizza-pazza">Pizza Pazza</a></li></ul></nav>
 <nav aria-labelledby="lh-f-info"><h2 id="lh-f-info">Information</h2><ul><li><a href="/om-esmeralda-pizza">Om Esmeralda</a></li><li><a href="/produkter">Produkter</a></li><li><a href="/kontakt">Kontakt</a></li><li><a href="/bordbooking">Book bord</a></li><li><a href="/faq">FAQ</a></li><li><a href="/nyhedsbrev">Tilmeld nyhedsbrev</a></li><li><a href="https://www.findsmiley.dk/1516306">Kontrolrapport</a></li><li><a href="${CLUB}">Esmeralda Pizza Club</a></li></ul></nav>
 <div><h2>Adresse</h2><ul><li><a href="https://maps.app.goo.gl/Dikr6qZoRsSUeesa6">Esmeralda Pizza &amp; Restaurant<br>Albaniensgade 6<br>2300 København S</a></li><li>Tlf: <a href="tel:+4532505040">+45 32 50 50 40</a></li><li>Email: <a href="mailto:info@esmeraldapizza.dk">info@esmeraldapizza.dk</a></li><li>Digifly ApS · Cvr: <a href="https://cvrapi.dk/virksomhed/dk/d2dk-invest-aps/43429256">43429256</a></li></ul></div>
 </div>
@@ -68,7 +70,7 @@ const dishes: [string, string, string, string, string][] = [
   ['Black Angus Steak', 'ad2683abbe575d32fdf2d35a.avif', 'Grillet Black Angus steak på 230 gram med hasselback kartofler eller pommes frites, rucolasalat og grøntsager.', '259', 'Black Angus Steak'],
 ];
 
-const home = `<main id="lh-main">
+const home = (now: Date) => `<main id="lh-main">
 <section class="lh-wrap lh-hero">
 <div class="lh-hero__text">
 <p class="lh-kicker">Lige ved Lergravsparken</p>
@@ -76,22 +78,21 @@ const home = `<main id="lh-main">
 <p class="lh-hero__lead lh-muted">Oplev autentisk italiensk mad på Amager lavet af vores italienske kok – spis i restauranten, hent selv eller få det leveret.</p>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${ORDER}">Bestil her</a><a class="lh-btn lh-btn--lg" href="/pages/menukort">Se menukortet</a></div>
 </div>
-<div class="lh-hero__media"><img src="${asset('71613501937b5dd498db67f8.avif')}" alt="Stenovnspizza Pepperoni fra Esmeralda" width="1200" height="675" fetchpriority="high">
-<a class="lh-badge" href="${ORDER}"><small>Hver tirsdag</small><strong>Pizza Pazza 59 kr.*</strong></a></div>
+${homeOffer(now)}
 </section>
 
 <section class="lh-wrap lh-offers" aria-label="Tilbud"><div class="lh-grid">
 <article class="lh-card"><img src="/_campaign/3-retter-149-1200.webp" alt="Tomatsuppe og bruschetta, pepperonipizza og pasta, og hjemmelavet tiramisu" loading="lazy" width="1200" height="360"><div class="lh-card__body">
 <p class="lh-kicker">Alle dage fra kl. 15</p><h2 class="lh-serif lh-card__title">3 retter fra 149 kr. pr. person</h2>
 <p class="lh-muted">Bruschetta eller tomatsuppe, stenovnspizza eller pasta og hjemmelavet tiramisu til 149 kr. Med entrecote, pommes frites og sauce: 199 kr. Kun i restauranten ved bordbooking · Alt er halal.</p>
-<a class="lh-link" href="/bordbooking">Book bord</a></div></article>
+<div class="lh-actions"><a class="lh-btn lh-btn--accent" href="/bordbooking">Book bord</a><a class="lh-link" href="/3-retters-menu">Se 3-retters menuen</a></div></div></article>
 <article class="lh-card"><img src="${asset('a81cbf05056826018ffd101d.avif')}" alt="Stenovnspizza Margherita" loading="lazy" width="1200" height="675"><div class="lh-card__body">
 <p class="lh-kicker">Frokosttilbud</p><h2 class="lh-serif lh-card__title">Frokostpizza + sodavand til kun 70,-</h2>
 <a class="lh-link" href="${ORDER}">Bestil nu</a></div></article>
 <article class="lh-card lh-card--accent"><div style="display:flex;flex-direction:column;gap:8px">
 <p class="lh-kicker">Tirsdagstilbud</p><h2 class="lh-serif" style="font-size:40px;line-height:1.1">Pizza Pazza</h2>
-<p style="font-size:17px">Hver tirsdag kan du købe vores populære pizzaer til kun 59 kr.*</p></div>
-<a class="lh-btn lh-btn--dark" href="${ORDER}">Bestil her</a></article>
+<p style="font-size:17px">Hver tirsdag koster pizza nr. 1, 2, 3, 4, 5 og 9 kun 59 kr. ved afhentning og i restauranten.</p></div>
+<a class="lh-btn lh-btn--dark" href="/pizza-pazza">Se Pizza Pazza</a></article>
 </div></section>
 
 <section class="lh-wrap lh-reviews" aria-labelledby="lh-reviews-h" data-lh-review-section hidden>
@@ -195,9 +196,9 @@ export function lightShell(source: string, main: string): string {
     + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
 }
 
-/** The light page for `path` (isLightRoute), built from the pinned HTML of the same path. */
-export function lightPage(path: string, source: string): string {
-  if (path === '/') return currentHours(lightShell(source, home));
+/** The light page for `path` (isLightRoute), built from the pinned HTML of the same path (offer pages: OFFER_SOURCE). */
+export function lightPage(path: string, source: string, now = new Date()): string {
+  if (path === '/') return currentHours(lightShell(source, home(now)));
   const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
   if (!group) throw new Error(`Light design: no light page for ${path}`);
   return currentHours(lightShell(source, group.main(path, source)));

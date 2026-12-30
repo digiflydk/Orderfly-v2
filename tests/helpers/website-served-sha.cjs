@@ -6,21 +6,22 @@ const {loadTs}=require('./load-ts.cjs');
  * and the frost pizza pages the Sucuk and Kebab cards and pack photos (website-frost-products.ts), and
  * every light route (isLightRoute) its light design (website-light-design.ts, lightPage).
  */
-function servedSha(manifest){
- const {lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts'),{insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts');
+function servedSha(manifest,now=new Date()){
+ const {lightPage,isLightRoute}=loadTs('src/lib/website-light-design.ts'),{insertWebsiteBooking}=loadTs('src/lib/website-booking-page.ts'),{frostPage,FROST_ROUTES,FROST_PAGES,FROST_SOURCE}=loadTs('src/lib/website-frost-products.ts'),{offerPage,OFFER_PAGES,OFFER_SOURCE}=loadTs('src/lib/website-light-offers.ts');
  const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
  const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
  const served={};
- const routes=[...new Set([...Object.keys(manifest.routes),...FROST_ROUTES])];
+ const routes=[...new Set([...Object.keys(manifest.routes),...FROST_ROUTES,...Object.keys(OFFER_PAGES)])];
  for(const route of routes){
-  const source=Object.hasOwn(FROST_PAGES,route)?FROST_SOURCE:route;
+  const source=Object.hasOwn(FROST_PAGES,route)?FROST_SOURCE:Object.hasOwn(OFFER_PAGES,route)?OFFER_SOURCE:route;
   if(!payload[source]||!/\.html$/.test(manifest.routes[source]?.file??''))continue;
   const pinned=Buffer.from(payload[source].data,'base64');
   if(hash(pinned)!==manifest.routes[source].sha256)throw Error(`${source} payload does not match its manifest pin`);
   let html=pinned.toString('utf8');
   if(route==='/bordbooking')html=insertWebsiteBooking(html);
   if(FROST_ROUTES.has(route))html=frostPage(route,html);
-  if(isLightRoute(route))html=lightPage(route,html);
+  if(Object.hasOwn(OFFER_PAGES,route))html=offerPage(route,html);
+  if(isLightRoute(route))html=lightPage(route,html,now);
   if(html!==pinned.toString('utf8'))served[route]=Buffer.from(html);
  }
  const sha=route=>served[route]?hash(served[route]):manifest.routes[route].sha256;

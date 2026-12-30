@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.28.0 | 2026-12-30 | Website | The website has two new pages, "3 retters menu" and "Pizza Pazza", with prices, contents, booking and search-friendly titles; the homepage top shows Pizza Pazza on Monday and Tuesday and the three-course menu on the other days. |
 | 1.27.0 | 2026-12-29 | Stamp card | The Club signup mail to the owner shows the customer's name and whether they joined from the restaurant QR code, the website or an order; a new "Ny kunde stempel" mail shows who got a stamp, the amount and how many stamps they now have; Esmeralda's minimum purchase for a stamp is 60 kr. instead of 100 kr. |
 | 1.26.5 | 2026-12-27 | Website | The website shows the three-course menus as they are: every day from 15.00 (it still said Friday–Sunday), 149 kr. with pizza or pasta and 199 kr. with steak, only with a table booking. |
 | 1.26.4 | 2026-12-26 | Menu card | Esmeralda Amager's QR menu card lists soft drinks as in the restaurant: small 0,25 l 35 kr. and large 0,5 l 49 kr., with the flavours listed below; the bottled sodas stay in the webshop only. |
