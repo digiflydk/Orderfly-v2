@@ -10,6 +10,7 @@ export const OFFER_SOURCE = '/weekendbrunch';
 const ORIGIN = 'https://www.esmeraldapizza.dk';
 const ORDER = 'https://esmeralda.dully.io/';
 const PEPPERONI = '/_assets/71613501937b5dd498db67f8.avif';
+const PAZZA = '/_campaign/pizza-pazza.webp'; // WebP share image: social previews do not render AVIF
 const THREE_COURSES = '/_campaign/3-retter-hero.webp';
 
 type Offer = { title: string; description: string; image: string; name: string; faq: [string, string][]; main: string };
@@ -61,24 +62,24 @@ ${faqSection(threeFaq)}
 </main>`,
 };
 
-const PIZZAS: [string, string, string, string][] = [
-  ['1. Margherita (V)', 'Tomatsauce og mozzarella.', '79', '/dishes/1-margherita-v'],
-  ['2. Italiana', 'Tomatsauce, mozzarella, oregano, kødsauce og løg.', '89', '/dishes/italiana'],
-  ['3. Hawaii', 'Tomatsauce, mozzarella, oregano, kalveskinke og ananas.', '89', '/dishes/3-hawaii'],
-  ['4. Pepperoni', 'Tomatsauce, mozzarella, oregano og pepperoni.', '89', '/dishes/4-pepperoni'],
-  ['5. Romana', 'Tomatsauce, mozzarella, oregano, kalveskinke, pepperoni og kalkunbacon.', '95', '/dishes/5-romana'],
-  ['9. Pollo Speciale', 'Tomatsauce, mozzarella, oregano, stegt kyllingebryst, rucola og pesto.', '95', '/dishes/9-pollo-speciale'],
+const PIZZAS: [string, string, string][] = [
+  ['1. Margherita (V)', 'Tomatsauce og mozzarella.', '/dishes/1-margherita-v'],
+  ['2. Italiana', 'Tomatsauce, mozzarella, oregano, kødsauce og løg.', '/dishes/italiana'],
+  ['3. Hawaii', 'Tomatsauce, mozzarella, oregano, kalveskinke og ananas.', '/dishes/3-hawaii'],
+  ['4. Pepperoni', 'Tomatsauce, mozzarella, oregano og pepperoni.', '/dishes/4-pepperoni'],
+  ['5. Romana', 'Tomatsauce, mozzarella, oregano, kalveskinke, pepperoni og kalkunbacon.', '/dishes/5-romana'],
+  ['9. Pollo Speciale', 'Tomatsauce, mozzarella, oregano, stegt kyllingebryst, rucola og pesto.', '/dishes/9-pollo-speciale'],
 ];
 const pazzaFaq: [string, string][] = [
   ['Hvilke pizzaer er med i Pizza Pazza?', 'Pizza nr. 1 Margherita, nr. 2 Italiana, nr. 3 Hawaii, nr. 4 Pepperoni, nr. 5 Romana og nr. 9 Pollo Speciale koster 59 kr. hver tirsdag.'],
-  ['Hvornår gælder Pizza Pazza?', 'Hver tirsdag i hele åbningstiden, kl. 11.00–22.00.'],
+  ['Hvornår gælder Pizza Pazza?', 'Hver tirsdag. Vi har åbent kl. 11.00–22.00.'],
   ['Kan jeg få Pizza Pazza leveret?', 'Nej. Tilbuddet gælder, når du henter selv, og når du spiser i restauranten. Det gælder ikke ved levering.'],
   ['Hvor ligger Esmeralda?', 'Albaniensgade 6, 2300 København S på Amager, lige ved Lergravsparken.'],
 ];
 const pizzaPazza: Offer = {
   title: 'Pizza Pazza: pizza til 59 kr. hver tirsdag på Amager | Esmeralda',
   description: 'Hver tirsdag koster seks populære stenovnspizzaer kun 59 kr. hos Esmeralda på Albaniensgade 6, Amager. Gælder ved afhentning og i restauranten.',
-  image: PEPPERONI, name: 'Pizza Pazza', faq: pazzaFaq,
+  image: PAZZA, name: 'Pizza Pazza', faq: pazzaFaq,
   main: `<main id="lh-main">
 <section class="lh-wrap lh-hero">
 <div class="lh-hero__text">
@@ -86,18 +87,18 @@ const pizzaPazza: Offer = {
 <h1 class="lh-serif">Pizza Pazza: pizza til 59 kr. hver tirsdag</h1>
 <p class="lh-hero__lead">Hver tirsdag koster seks af vores mest populære stenovnspizzaer kun 59 kr.</p>
 <p class="lh-muted">Pizzaerne bages i vores gas-stenovn på Albaniensgade 6 på Amager. Hent din pizza selv, eller spis den i restauranten.</p>
-<div class="lh-offer"><p class="lh-kicker">Hver tirsdag kl. 11.00–22.00</p><p class="lh-offer__price lh-serif">59 kr. pr. pizza</p><p class="lh-muted">Pizza nr. 1, 2, 3, 4, 5 og 9 · Gælder ikke ved levering</p></div>
+<div class="lh-offer"><p class="lh-kicker">Hver tirsdag</p><p class="lh-offer__price lh-serif">59 kr. pr. pizza</p><p class="lh-muted">Pizza nr. 1, 2, 3, 4, 5 og 9 · Gælder ikke ved levering</p></div>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${ORDER}">Bestil til afhentning</a><a class="lh-btn lh-btn--lg" href="/bordbooking">Book bord</a></div>
 </div>
-<div class="lh-hero__media"><img src="${PEPPERONI}" alt="Stenovnspizza Pepperoni, en af pizzaerne i Pizza Pazza" width="1200" height="675" fetchpriority="high"></div>
+<div class="lh-hero__media"><img src="${PAZZA}" alt="Stenovnspizza Pepperoni, en af pizzaerne i Pizza Pazza" width="1200" height="675" fetchpriority="high"></div>
 </section>
 <section class="lh-band lh-section" aria-labelledby="lh-pizzas-h"><div class="lh-wrap">
 <div class="lh-head"><div><h2 id="lh-pizzas-h" class="lh-serif lh-h2">Pizzaerne til 59 kr.</h2><p class="lh-muted">Disse seks pizzaer koster 59 kr. hver tirsdag.</p></div><a class="lh-link" href="/menu/pizza">Se alle pizzaer</a></div>
-<div class="lh-facts">${PIZZAS.map(([name, text, price, href]) => `
-<article class="lh-fact"><h3 class="lh-serif"><a href="${href}">${name}</a></h3><p class="lh-muted">${text}</p><p><span class="lh-price">59 kr.</span> <s>${price} kr.</s></p></article>`).join('')}
+<div class="lh-facts">${PIZZAS.map(([name, text, href]) => `
+<article class="lh-fact"><h3 class="lh-serif"><a href="${href}">${name}</a></h3><p class="lh-muted">${text}</p><p><span class="lh-price">59 kr.</span></p></article>`).join('')}
 </div></div></section>
 ${visit('Sådan får du Pizza Pazza', 'Bestil til afhentning, eller book bord og spis i restauranten. Tilbuddet gælder ikke ved levering.', `<a class="lh-btn lh-btn--accent lh-btn--lg" href="${ORDER}">Bestil til afhentning</a><a class="lh-btn lh-btn--lg" href="/bordbooking">Book bord</a>`)}
-${details([['Hvornår', 'Hver tirsdag kl. 11.00–22.00'], ['Pris', '59 kr. pr. pizza'], ['Gælder', 'Afhentning og i restauranten'], ['Hvor', '<a href="https://maps.app.goo.gl/yxacD5cSYV6m3xm67">Albaniensgade 6, 2300 København S</a>']])}
+${details([['Hvornår', 'Hver tirsdag'], ['Pris', '59 kr. pr. pizza'], ['Gælder', 'Afhentning og i restauranten'], ['Hvor', '<a href="https://maps.app.goo.gl/yxacD5cSYV6m3xm67">Albaniensgade 6, 2300 København S</a>']])}
 </div></section>
 ${faqSection(pazzaFaq)}
 </main>`,
@@ -122,6 +123,7 @@ export function offerPage(path: string, html: string) {
       { '@type': 'ListItem', position: 2, name: offer.name, item: ORIGIN + path }] },
     { '@type': 'FAQPage', mainEntity: offer.faq.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }] };
   const title = offer.title.replace(/ \|.*/, ''), image = ORIGIN + offer.image;
+  if (/og:image|twitter:image/.test(html.slice(0, at))) sourceChanged('offer head already has a share image');
   let head = once(html.slice(0, at), /<title>[^<]*<\/title>/, `<title>${offer.title}</title>`);
   head = once(head, /<meta content="[^"]*" name="description"\/>/, meta('name="description"', offer.description));
   for (const prefix of ['property="og:', 'name="twitter:']) {

@@ -17,6 +17,7 @@ import { offerPages, homeOffer } from '@/lib/website-light-offers';
 export const CAMPAIGN_IMAGES: Readonly<Record<string, string>> = {
   '/_campaign/3-retter-149-1200.webp': '3-retter-149-1200.webp',
   '/_campaign/3-retter-hero.webp': '3-retter-hero.webp',
+  '/_campaign/pizza-pazza.webp': 'pizza-pazza.webp',
 };
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */

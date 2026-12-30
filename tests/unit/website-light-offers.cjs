@@ -40,10 +40,12 @@ test('offer facts: Pizza Pazza names the six pizzas and where it applies; the th
  for(const [name,href] of [['1. Margherita (V)','/dishes/1-margherita-v'],['2. Italiana','/dishes/italiana'],['3. Hawaii','/dishes/3-hawaii'],['4. Pepperoni','/dishes/4-pepperoni'],['5. Romana','/dishes/5-romana'],['9. Pollo Speciale','/dishes/9-pollo-speciale']])
   assert.ok(pazza.includes(`<a href="${href}">${name}</a>`),name);
  assert.equal(count(pazza,'<span class="lh-price">59 kr.</span>'),6);
+ // No crossed-out "before" prices: the normal prices are on the menu pages.
+ assert.ok(!pazza.includes('<s>'));
  assert.ok(pazza.includes('Gælder ikke ved levering')&&pazza.includes('Afhentning og i restauranten'));
  assert.ok(three.includes('149 kr. · 199 kr. med entrecote')&&three.includes('Kun i restauranten ved bordbooking')&&three.includes('href="/bordbooking"'));
  assert.ok(three.includes('src="/_campaign/3-retter-hero.webp"'));
- const image=await live('/_campaign/3-retter-hero.webp');assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/webp');
+ for(const file of ['3-retter-hero','pizza-pazza']){const image=await live(`/_campaign/${file}.webp`);assert.equal(image.status,200,file);assert.equal(image.headers.get('content-type'),'image/webp',file);}
 });
 
 test('the homepage hero shows Pizza Pazza on Monday and Tuesday in Copenhagen and the three-course menu otherwise',()=>{
