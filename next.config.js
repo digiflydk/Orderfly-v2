@@ -28,6 +28,8 @@ const nextConfig = {
     ];
   },
   experimental: {
+    // Load each page on its first visit. Loading them all at start blocked the first guest after a pause for seconds.
+    preloadEntriesOnStart: false,
     serverActions: { bodySizeLimit: '6mb' },
   },
   images: {

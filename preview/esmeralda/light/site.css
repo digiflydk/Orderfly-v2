@@ -35,6 +35,8 @@ body.lh [hidden]{display:none!important}
 .lh-btn--lg{min-height:52px;padding:0 28px;font-size:17px}
 .lh-actions{display:flex;flex-wrap:wrap;gap:12px}
 .lh-link{font-weight:600}
+/* Links inside running text are underlined, so they do not depend on colour alone. */
+.lh-root :is(.lh-fine,.lh-about p,.lh-about li,.lh-footer__grid li:has(>a[href*="cvrapi.dk"])) a,body.lh .paragraph-98 a{text-decoration:underline;text-underline-offset:3px}
 
 /* Campaign strip and header */
 .lh-strip{background:#1C1A17;color:#fff;font-size:14px;line-height:1.4;padding:10px 16px;text-align:center}
@@ -438,6 +440,11 @@ body.lh .esmeralda-mobile-cta.lh-bar{display:none}
  .lh-book #esmeralda-direct-booking .eb-actions{flex-direction:column-reverse}
  .lh-book #esmeralda-direct-booking .eb-aside{padding:24px 20px;border-radius:20px}
 }
+
+/* Cookie choice on every page: the light fonts, which are preloaded, so the box does not change size (and
+   the page does not download the old Bourton and Brandon files) while a guest is about to choose. */
+body.lh .flowappz-cookie-consent :is(p,a,label,div){font-family:"Lh Figtree",system-ui,-apple-system,"Segoe UI",Arial,sans-serif!important}
+body.lh .flowappz-cookie-consent :is(h2,.w-button,.flowappz-cookie-setting-title-36){font-family:"Lh Oswald","Arial Narrow",sans-serif!important;font-weight:600!important}
 
 /* Booking page: the cookie choice is a slim bar along the bottom, so it never covers the booking form.
    Same text and the same three choices, with accept and reject equal. On phones it lies over the action bar
