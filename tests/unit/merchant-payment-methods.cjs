@@ -149,14 +149,14 @@ test('Stripe settlement and failure events cannot touch a pickup order, and rest
 
 test('production sales dashboard excludes accepted unpaid pickup and increases count/revenue once after payment', async () => {
   const f = await paymentFixture({ kind: 'code' });
-  const read = () => f.sales.getSalesDashboardData({ dateFrom: '2026-01-01', dateTo: '2026-12-31', brandId: 'b', locationIds: ['l'] });
+  const read = () => f.sales.getSalesDashboardData({ dateFrom: '2026-01-01', dateTo: `${new Date().getFullYear() + 1}-12-31`, brandId: 'b', locationIds: ['l'] });
   const before = (await read()).kpis;
   assert.equal(before.totalOrders, 0); assert.equal(before.totalSales, 0); assert.equal(before.pendingOrders, 1); assert.equal(before.totalDiscounts, 0);
   await f.pay('card'); await f.pay('card');
   const after = (await read()).kpis;
   assert.equal(after.totalOrders, 1); assert.equal(after.totalSales, 94); assert.equal(after.pendingOrders, 0); assert.equal(after.totalDiscounts, 10);
   const canceled = await paymentFixture({ kind: 'code' }); await canceled.cancel();
-  const final = (await canceled.sales.getSalesDashboardData({ dateFrom: '2026-01-01', dateTo: '2026-12-31' })).kpis;
+  const final = (await canceled.sales.getSalesDashboardData({ dateFrom: '2026-01-01', dateTo: `${new Date().getFullYear() + 1}-12-31` })).kpis;
   assert.equal(final.totalOrders, 0); assert.equal(final.totalSales, 0); assert.equal(final.canceledOrders, 0, 'unpaid cancellations have no paidAt and do not enter a payment-date period');
 });
 
