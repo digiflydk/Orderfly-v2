@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.29.0 | 2026-12-31 | Website SEO | The website is tidied up for Google: the homepage heading says pizza and Italian restaurant on Amager, the pizza, pasta, burger and steak pages have their own introductions, dish pages show the price, the Ramadan page no longer shows the 2026 menus and dates, weekend brunch is marked as on hold, the stamp card text says 60 kr., and the near-empty drink and dip pages are kept out of Google. |
 | 1.28.2 | 2026-12-30 | Menu card | On Esmeralda Amager's QR menu card the 3-course steak menu shows the owner's photo of the soup, steak with fries and tiramisu, and says the starter is tomato soup or bruschetta. |
 | 1.28.1 | 2026-12-30 | Website | The three-course page shows the two menus separately: 149 kr. with pizza or pasta and 199 kr. with entrecote, which now has its own highlighted price box. |
 | 1.28.0 | 2026-12-30 | Website | The website has two new pages, "3 retters menu" and "Pizza Pazza", with prices, contents, booking and search-friendly titles; the homepage top shows Pizza Pazza on Monday and Tuesday and the three-course menu on the other days. |

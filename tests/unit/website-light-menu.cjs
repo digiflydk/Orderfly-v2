@@ -10,6 +10,7 @@ const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFil
 const pinned=route=>currentHours(Buffer.from(payload[route].data,'base64').toString('utf8'));
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
 const {WEBSITE_REDIRECTS}=loadTs('src/lib/website-redirects.ts');
+const {CATEGORY_SEO,seoSource}=loadTs('src/lib/website-light-seo.ts');
 const routes=Object.keys(manifest.routes).filter(r=>/^\/(pages\/menukort|menu|menu\/[^/]+|dishes\/[^/]+)$/.test(r));
 // Old controls the light page replaces with its own wording, and the old pages' empty-state text (BESTL is a typo of one old order button). Text is compared
 // without case, since the old buttons were in capitals. Hidden CMS slug helpers are not page text.
@@ -31,7 +32,7 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
   assert.equal(response.status,200,route);
   const html=await response.text();
   assert.match(html,/<body class="[^"]*\blh">/,route);
-  const head=source.slice(0,source.indexOf('<body'));
+  const today=seoSource(route,source),head=today.slice(0,today.indexOf('<body'));
   assert.equal(html.slice(0,html.indexOf('<body')).replace(/<link rel="preload" href="\/_light\/[^>]*><link rel="stylesheet" href="\/_light\/site\.css[^>]*>/,''),head,`${route} head`);
   const jquery=source.lastIndexOf('<script',source.indexOf('/_assets/7dd5e0f0d6218a923ffff42c.js'));
   assert.ok(html.endsWith(source.slice(jquery)),`${route} closing scripts`);
@@ -42,6 +43,8 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
   const text=squash(main).toLowerCase();
   for(const chunk of old.replace(/<svg[\s\S]*?<\/svg>|<style[\s\S]*?<\/style>|<div class="menu-(?:cms|dish-slug)-helper">[^<]*<\/div>/g,'').split(/<[^>]*>/).map(t=>squash(t).trim()).filter(Boolean)){
    if(REPLACED.has(chunk))continue;
+   // These categories have their own H1 and introduction (website-light-seo.cjs checks them).
+   if(CATEGORY_SEO[route]&&(old.includes(`<h1 class="menu-category-heading">${chunk}</h1>`)||old.includes(`menu-category-description w-richtext"><p>${chunk}</p>`)))continue;
    assert.ok(text.includes(chunk.toLowerCase()),`${route} keeps "${chunk}"`);
   }
   for(const [,href] of old.matchAll(/href="([^"#][^"]*)"/g))assert.ok(main.includes(`href="${href}"`),`${route} keeps link ${href}`);

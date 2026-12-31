@@ -21,10 +21,6 @@ test('real Next middleware-to-handler flow serves pinned paths, never client pat
   for(let i=0;i<100;i++){if(child.exitCode!==null)throw Error(output);try{await get('/robots.txt');ready=true;break;}catch{await new Promise(r=>setTimeout(r,100));}}
   assert.ok(ready,'standalone started: '+output);
   for(const [route,entry] of Object.entries(manifest.routes)) {
-   if(route === '/book-bord') {
-    const r=await get(route);assert.equal(r.status,307);assert.equal(r.headers.get('location'),'/bordbooking');
-    continue;
-   }
    if(Object.hasOwn(WEBSITE_REDIRECTS,route)) {
     const r=await get(route);assert.equal(r.status,308,route);assert.equal(new URL(r.headers.get('location'),'https://web.orderfly.dk').pathname,WEBSITE_REDIRECTS[route]);
     continue;
@@ -35,7 +31,7 @@ test('real Next middleware-to-handler flow serves pinned paths, never client pat
   }
   for(const query of ['', '?utm_source=test&return=%2Fmenu%3Fx%3D1&literal=%252F', '?path=%2Fmpanel&next=https%3A%2F%2Fevil.example%2F']) {
    for(const method of ['GET','HEAD']) {
-    const r=await get('/book-bord'+query,{method});assert.equal(r.status,307);
+    const r=await get('/book-bord'+query,{method});assert.equal(r.status,308);
     assert.equal(r.headers.get('location'),'/bordbooking'+query);assert.equal(await r.text(),'');
     assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');
     const target=await get(r.headers.get('location'));assert.equal(target.status,200);

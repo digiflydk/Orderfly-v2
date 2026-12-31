@@ -1,0 +1,78 @@
+// Search engine head, dish prices, noindex pages and paused campaigns (src/lib/website-light-seo.ts).
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
+const {loadTs}=require('../helpers/load-ts.cjs');
+const {DISH_PRICES,NOINDEX_PATHS,CATEGORY_SEO,seoSource}=loadTs('src/lib/website-light-seo.ts');
+const {WEBSITE_REDIRECTS}=loadTs('src/lib/website-redirects.ts');
+const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
+const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
+const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
+const pinned=route=>Buffer.from(payload[route].data,'base64').toString('utf8');
+const get=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return await server.webDesignPreviewResponse(new Request('https://backend.internal'+p,{headers:{host:'www.esmeraldapizza.dk','x-forwarded-proto':'https'}}));}finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}};
+const page=async p=>(await get(p)).text();
+const title=html=>/<title>([^<]*)<\/title>/.exec(html)[1];
+const description=html=>/<meta (?:content="([^"]*)" name="description"|name="description" content="([^"]*)")/.exec(html).slice(1).find(Boolean);
+const decoded=text=>text.replace(/&amp;/g,'&');
+const ld=html=>[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
+
+test('dish prices equal the pinned category pages and are shown on every dish page, also in the structured data',async()=>{
+ const prices={};
+ for(const route of Object.keys(manifest.routes).filter(r=>r.startsWith('/menu/')))
+  for(const item of pinned(route).split('<div role="listitem" class="menu-product-item w-dyn-item">').slice(1))
+   prices[/href="\/dishes\/([^"]+)"/.exec(item)[1]]=Number(/menu-product-price">([^<]+)/.exec(item)[1]);
+ // The sandwiches have no category page; their prices are on /menu.
+ for(const [slug,name] of [['34-husets-sandwich','34. Husets sandwich'],['35-kylling-og-bacon','35. Kylling og bacon sandwich']])
+  prices[slug]=Number(new RegExp(`menu-card">${name}<[\\s\\S]*?high menu-card">([^<]+)`).exec(pinned('/menu'))[1]);
+ for(const path of Object.keys(WEBSITE_REDIRECTS))delete prices[path.replace('/dishes/','')];
+ assert.deepEqual({...DISH_PRICES},prices);
+ const dishes=Object.keys(manifest.routes).filter(r=>r.startsWith('/dishes/')&&!Object.hasOwn(WEBSITE_REDIRECTS,r));
+ for(const path of dishes){
+  const html=await page(path),item=ld(html).find(data=>data['@type']==='MenuItem');
+  assert.ok(html.includes(`<span class="lh-price">${DISH_PRICES[path.slice(8)]} kr.</span>`),path);
+  assert.equal(item.offers.price,DISH_PRICES[path.slice(8)],path);assert.equal(item.url,'https://www.esmeraldapizza.dk'+path);
+ }
+});
+
+test('drinks and dips are noindex and not in the sitemap; every other page stays indexable',async()=>{
+ const drinks=['/menu/drikkevarer','/menu/dyppelse'].flatMap(route=>[...new Set([...pinned(route).matchAll(/href="(\/dishes\/[^"]+)"/g)].map(m=>m[1]))]);
+ assert.deepEqual([...NOINDEX_PATHS].sort(),[...drinks,'/dishes/parmesan-baeger'].sort());
+ const sitemap=await page('/sitemap.xml');
+ for(const path of NOINDEX_PATHS){const r=await get(path);assert.equal(r.status,200);assert.equal(r.headers.get('x-robots-tag'),'noindex',path);assert.ok(!sitemap.includes(`${path}<`),path);}
+ for(const path of ['/','/menu','/menu/pizza','/dishes/4-pepperoni','/ramadan','/weekendbrunch','/bordbooking']){assert.equal((await get(path)).headers.get('x-robots-tag'),null,path);assert.ok(sitemap.includes(`<loc>https://www.esmeraldapizza.dk${path==='/'?'':path}</loc>`),path);}
+ assert.ok(!sitemap.includes('/book-bord<'));
+});
+
+test('home, category and campaign pages have one short, unique title and description, repeated in the share tags',async()=>{
+ const titles=new Set();
+ for(const path of ['/','/ramadan','/weekendbrunch',...Object.keys(CATEGORY_SEO)]){
+  const html=await page(path),head=html.slice(0,html.indexOf('</head>'));
+  for(const once of ['<title>','name="description"','property="og:title"','property="og:description"','rel="canonical"'])assert.equal(head.split(once).length,2,`${path} ${once}`);
+  assert.ok(decoded(title(head)).length<=65,`${path} title ${decoded(title(head)).length}`);assert.ok(decoded(description(head)).length<=160,`${path} description ${decoded(description(head)).length}`);
+  assert.ok(head.includes(`<meta content="${title(head)}" property="og:title"/>`)&&head.includes(`<meta content="${description(head)}" property="og:description"/>`),path);
+  titles.add(title(head));assert.equal(html.split('<h1').length,2,path);
+ }
+ assert.equal(titles.size,7);
+ const home=await page('/');
+ assert.ok(home.includes('ved køb fra 60 kr.')&&!home.includes('køb fra 100 kr.'));
+});
+
+test('category texts match the pinned dishes they describe',async()=>{
+ const dishes=route=>[...pinned(route).matchAll(/menu-product-price">([^<]+)/g)].map(m=>Number(m[1]));
+ for(const [route,count,from] of [['/menu/pizza',19,79],['/menu/pasta',9,89],['/menu/burger',4,99]]){
+  assert.equal(dishes(route).length,count,route);assert.equal(Math.min(...dishes(route)),from,route);
+  assert.ok(CATEGORY_SEO[route].title.includes(`fra ${from} kr.`),route);
+ }
+ for(const [route,{h1,intro}] of Object.entries(CATEGORY_SEO)){const html=await page(route);assert.ok(html.includes(`>${h1}</h1>`)&&html.includes(intro),route);
+  for(const [,href] of intro.matchAll(/href="([^"]+)"/g))assert.equal((await get(href)).status,200,href);}
+});
+
+test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
+ const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
+ assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);
+ assert.doesNotMatch(brunch,/115 kr|149 kr\. pr\. tallerken|18\.10\.2026/);assert.match(brunch,/holder pause/);
+ assert.ok(!menu.includes('aggregateRating'));assert.equal(ld(menu)[0]['@type'],'Restaurant');
+});
+
+test('a changed head fails closed',()=>{
+ assert.throws(()=>seoSource('/',pinned('/').replace('</title>','')),/source changed/);
+ assert.throws(()=>seoSource('/menu',pinned('/menu').replace('"aggregateRating"','"rating"')),/source changed/);
+});

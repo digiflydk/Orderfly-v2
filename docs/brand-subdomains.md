@@ -95,7 +95,7 @@ canonical URLs are unchanged. No private/admin pages or source manifests are
 served. A failed integrity/read check returns 503, never app content.
 
 The preview has one explicit legacy-route exception: `GET`/`HEAD /book-bord`
-returns a temporary 307 to `/bordbooking` on the same host. The old captured
+returns a permanent 308 (307 before release 1.29.0) to `/bordbooking` on the same host. The old captured
 page contains an inert booking mount and lacks its source-owned handoff. This
 restores the existing canonical booking contract documented in Ops
 `webflow/book-bord-legacy-redirect-head.html` (blob

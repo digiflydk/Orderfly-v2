@@ -8,6 +8,7 @@
 // Live on www.esmeraldapizza.dk and the test host web.orderfly.dk since 1.23.0.
 import { lightBooking } from '@/lib/website-light-booking';
 import { sourceChanged } from '@/lib/website-light-shared';
+import { seoSource } from '@/lib/website-light-seo';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
@@ -74,8 +75,8 @@ const dishes: [string, string, string, string, string][] = [
 const home = (now: Date) => `<main id="lh-main">
 <section class="lh-wrap lh-hero">
 <div class="lh-hero__text">
-<p class="lh-kicker">Lige ved Lergravsparken</p>
-<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant</h1>
+<p class="lh-kicker">Esmeralda Pizza &amp; Restaurant · Lige ved Lergravsparken</p>
+<h1 class="lh-serif">Pizza og italiensk restaurant på Amager</h1>
 <p class="lh-hero__lead lh-muted">Oplev autentisk italiensk mad på Amager lavet af vores italienske kok – spis i restauranten, hent selv eller få det leveret.</p>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${ORDER}">Bestil her</a><a class="lh-btn lh-btn--lg" href="/pages/menukort">Se menukortet</a></div>
 </div>
@@ -115,7 +116,7 @@ ${homeOffer(now)}
 <p class="lh-club__lead">Din lokale pizza. Dit digitale stempelkort. Saml 8 stempler og få en gratis pizza.</p>
 <ol class="lh-steps">
 <li><span>1</span><div><b>Bliv en del af klubben</b><small>Tilmeld dig gratis og få dit digitale kort. Som nyt medlem starter du med ét velkomststempel.</small></div></li>
-<li><span>2</span><div><b>Vis dit kort hos os</b><small>Vis din Club-QR ved betalingen. Få ét stempel ved køb fra 100 kr. Rabatkøb og bestillinger via Wolt og Uber Eats giver ikke stempler.</small></div></li>
+<li><span>2</span><div><b>Vis dit kort hos os</b><small>Vis din Club-QR ved betalingen. Få ét stempel ved køb fra 60 kr. Rabatkøb og bestillinger via Wolt og Uber Eats giver ikke stempler.</small></div></li>
 <li><span>3</span><div><b>Nyd din belønning</b><small>Otte stempler bliver til en gratis pizza. Dit kort er altid lige ved hånden på mobilen.</small></div></li>
 </ol>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${CLUB}/tilmeld">Bliv medlem gratis</a><a class="lh-btn lh-btn--lg" style="border-color:#fff" href="${CLUB}/login">Allerede medlem? Log ind</a></div>
@@ -198,7 +199,8 @@ export function lightShell(source: string, main: string): string {
 }
 
 /** The light page for `path` (isLightRoute), built from the pinned HTML of the same path (offer pages: OFFER_SOURCE). */
-export function lightPage(path: string, source: string, now = new Date()): string {
+export function lightPage(path: string, pinned: string, now = new Date()): string {
+  const source = seoSource(path, pinned);
   if (path === '/') return currentHours(lightShell(source, home(now)));
   const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
   if (!group) throw new Error(`Light design: no light page for ${path}`);
@@ -206,7 +208,7 @@ export function lightPage(path: string, source: string, now = new Date()): strin
 }
 
 // The pinned pages still carry the old weekend opening (10.00). Since 2026-12-19 Esmeralda opens
-// at 11 on Saturday and Sunday (11.00–22.00) and serves weekend brunch 11.00–14.30; weekdays are unchanged.
+// at 11 on Saturday and Sunday (11.00–22.00); weekdays are unchanged.
 export function currentHours(html: string): string {
   return html.replaceAll('10.00–22.00', '11.00–22.00').replaceAll('10.00–14.30', '11.00–14.30')
     .replace(/"opens":(\s*)"10:00"/g, '"opens":$1"11:00"').replaceAll('Sa-Su 10:00-22:00', 'Sa-Su 11:00-22:00');
