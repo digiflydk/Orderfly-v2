@@ -45,7 +45,7 @@ Baseline from Google Search Console, 30 September to 29 December 2026: 1,501 cli
 
 ## Landing pages and the pasta page (1.30.0, 2026-12-31)
 
-- `src/lib/website-light-landing.ts` adds `/italiensk-restaurant-amager`, `/takeaway-amager`, `/halal-restaurant-amager` and `/glutenfri-pizza-amager`. They are part of `OFFER_PAGES`, so they get their own head, canonical, `BreadcrumbList` and `FAQPage` data and a sitemap line like the offer pages (`docs/website-light-design.md`). The footer links to all four on every page, and the homepage text links to the first two.
+- `src/lib/website-light-landing.ts` adds `/italiensk-restaurant-amager`, `/takeaway-amager`, `/halal-restaurant-amager` and `/glutenfri-pizza-amager`. They are part of `OFFER_PAGES`, so they get their own head, canonical, `BreadcrumbList` and `FAQPage` data and a sitemap line like the offer pages (`docs/website-light-design.md`). The sitemap now has 87 addresses. The footer links to all four on every page, and the homepage text links to the first two.
 - **Where the facts come from:** `/faq` (delivery area, halal, parking, transport), the pinned menu and the order page on 2026-12-31 (a gluten-free base on every pizza for 30 kr. extra, free delivery above 200 kr., bread with the pasta). The owner confirmed that no alcohol is served, only mocktails. Change the page when one of these changes.
 - **Gluten:** the page must keep saying that the kitchen also uses ordinary flour.
 - **`/menu/pasta`** has a guide that links to all nine dishes, a photo and questions below the dishes (`more` in `CATEGORY_SEO`).

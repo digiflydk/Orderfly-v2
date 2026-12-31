@@ -43,7 +43,7 @@ test('retired duplicate dessert and old three-course pages redirect permanently 
    assert.equal((await server.webDesignPreviewResponse(req('/dishes/hjemmelavet-tiramisu-2-stk',host))).status,200,host);
   }
   const locs=[...((await(await server.webDesignPreviewResponse(req('/sitemap.xml'))).text()).matchAll(/<loc>([^<]+)<\/loc>/g))].map(x=>x[1]);
-  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,83);
+  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,87);
   assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')||url.endsWith('/dishes/3-retters-menu')));
   assert.ok(locs.includes('https://www.esmeraldapizza.dk/3-retters-menu')&&locs.includes('https://www.esmeraldapizza.dk/pizza-pazza'));
  }finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}
