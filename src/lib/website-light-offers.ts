@@ -4,11 +4,10 @@
 // light design (offerPages, one of LIGHT_GROUPS) builds its <main>. The homepage hero shows Pizza Pazza on
 // Monday and Tuesday and the three-course menu on the other days (homeOffer).
 import type { LightGroup } from '@/lib/website-light-design';
-import { sourceChanged, faqSection, details, visit, type Offer } from '@/lib/website-light-shared';
+import { ORIGIN, sourceChanged, faqSection, pageData, details, visit, type Offer } from '@/lib/website-light-shared';
 import { LANDING_PAGES } from '@/lib/website-light-landing';
 
 export const OFFER_SOURCE = '/weekendbrunch';
-const ORIGIN = 'https://www.esmeraldapizza.dk';
 const ORDER = 'https://esmeralda.dully.io/';
 const PEPPERONI = '/_assets/71613501937b5dd498db67f8.avif';
 const PAZZA = '/_campaign/pizza-pazza.webp'; // WebP share image: social previews do not render AVIF
@@ -103,6 +102,8 @@ const TRANSLATIONS = [['/italiensk-restaurant-amager', '/en'], ['/glutenfri-pizz
 const alternates = (path: string) => (TRANSLATIONS.find(pair => pair.includes(path)) ?? [])
   .map((href, i) => `<link href="${ORIGIN + href}" hreflang="${i ? 'en' : 'da'}" rel="alternate"/>`).join('');
 
+export const isEnglish = (path: string) => /^\/en(\/|$)/.test(path);
+
 /** Replaces the one match of `re` in the head with `to`; a changed source throws. */
 function once(head: string, re: RegExp, to: string) {
   if (head.match(new RegExp(re.source, 'g'))?.length !== 1) sourceChanged(`offer head ${re.source.slice(0, 40)}`);
@@ -112,12 +113,7 @@ const meta = (attr: string, value: string) => `<meta content="${value}" ${attr}/
 
 /** The pinned /weekendbrunch page with the SEO head of the offer page at `path`. */
 export function offerPage(path: string, html: string) {
-  const offer = OFFER_PAGES[path], at = html.indexOf('</head>');
-  const graph = { '@context': 'https://schema.org', '@graph': [
-    { '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: path.startsWith('/en') ? 'Home' : 'Forside', item: ORIGIN + '/' },
-      { '@type': 'ListItem', position: 2, name: offer.name, item: ORIGIN + path }] },
-    { '@type': 'FAQPage', mainEntity: offer.faq.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }] };
+  const offer = OFFER_PAGES[path], at = html.indexOf('</head>'), english = isEnglish(path);
   const title = offer.title.replace(/ \|.*/, ''), image = ORIGIN + offer.image;
   if (/og:image|twitter:image/.test(html.slice(0, at))) sourceChanged('offer head already has a share image');
   let head = once(html.slice(0, at), /<title>[^<]*<\/title>/, `<title>${offer.title}</title>`);
@@ -126,7 +122,8 @@ export function offerPage(path: string, html: string) {
     head = once(head, new RegExp(`<meta content="[^"]*" ${prefix}title"/>`), meta(`${prefix}title"`, title));
     head = once(head, new RegExp(`<meta content="[^"]*" ${prefix}description"/>`), meta(`${prefix}description"`, offer.description) + meta(`${prefix}image"`, image));
   }
-  head = once(head, /<link href="[^"]*" rel="canonical"\/>/, `<link href="${ORIGIN + path}" rel="canonical"/>${alternates(path)}<script type="application/ld+json">${JSON.stringify(graph)}</script>`);
+  head = once(head, /<link href="[^"]*" rel="canonical"\/>/, `<link href="${ORIGIN + path}" rel="canonical"/>${alternates(path)}${pageData([[offer.name, path]], offer.faq, english ? 'Home' : 'Forside')}`);
+  if (english) head = once(head, / lang="da-DK"/, ' lang="en"');
   return head + html.slice(at);
 }
 

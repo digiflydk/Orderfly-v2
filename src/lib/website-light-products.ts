@@ -5,6 +5,7 @@
 // has what is read from it, it throws instead of serving a half page (see website-light-design.ts).
 import type { LightGroup } from '@/lib/website-light-design';
 import { sourceChanged, faqSection } from '@/lib/website-light-shared';
+import { RAMADAN_FAQ } from '@/lib/website-light-seo';
 
 const PRODUCTS = ['halal-kylling-frostpizza', 'halal-pepperoni-frostpizza', 'halal-sucuk-frostpizza', 'halal-kebab-frostpizza', 'tiramisu'].map(slug => `/produkter/${slug}`);
 const PATHS = new Set(['/produkter', '/ramadan', '/weekendbrunch', ...PRODUCTS]);
@@ -125,12 +126,7 @@ function ramadan(html: string) {
 <div class="lh-actions"><a class="lh-btn lh-btn--accent" href="${maps}">${sentence(action)}</a></div></div>
 <img src="${photo}" alt="${alt}" loading="lazy" width="1020" height="1020">
 </div></section>
-${faqSection([
-    ['Hvornår er det ramadan i 2027?', 'Ramadan forventes at begynde omkring den 8. februar og slutte omkring den 9. marts 2027. Datoerne afhænger af månen.'],
-    ['Kan jeg spise iftar hos Esmeralda?', 'Ja. Vi har åbent alle dage kl. 11.00–22.00, og du vælger fra vores almindelige menukort.'],
-    ['Er maden halal?', 'Ja, alt kød hos Esmeralda er 100 % halal-certificeret, og vi serverer ikke alkohol.'],
-    ['Har I en særlig ramadan-menu?', 'Vi arbejder på menuerne til 2027. De kommer her på siden, så snart de er klar.'],
-  ])}
+${faqSection(RAMADAN_FAQ)}
 </main>`;
 }
 

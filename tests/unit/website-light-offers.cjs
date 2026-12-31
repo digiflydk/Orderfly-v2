@@ -27,7 +27,7 @@ test('all offer and landing pages are served on both hosts with their own title,
    const ld=JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(h)[1]);
    assert.deepEqual(ld['@graph'].map(node=>node['@type']),['BreadcrumbList','FAQPage']);
    assert.equal(ld['@graph'][0].itemListElement[1].item,'https://www.esmeraldapizza.dk'+path);
-   assert.deepEqual(ld['@graph'][1].mainEntity.map(q=>q.name),offer.faq.map(([q])=>q));
+   assert.deepEqual(ld['@graph'][1].mainEntity.map(q=>q.name),offer.faq.map(([q])=>q.replace(/&amp;/g,'&')));
    // Every FAQ answer in the structured data is also visible on the page.
    for(const [q,a] of offer.faq)assert.ok(html.includes(`<h3>${q}</h3>`)&&html.includes(`<p>${a}</p>`),q);
    assert.equal(count(html,'<h1 '),1,path);assert.equal(count(html,'<nav class="esmeralda-mobile-cta'),1,path);
@@ -69,7 +69,11 @@ test('the English pages are marked as English, linked with their Danish page, an
  for(const [da,en] of [['/italiensk-restaurant-amager','/en'],['/glutenfri-pizza-amager','/en/gluten-free-pizza-copenhagen']]){
   for(const path of [da,en]){const h=head(await (await live(path)).text());
    for(const [lang,href] of [['da',da],['en',en]])assert.ok(h.includes(`<link href="https://www.esmeraldapizza.dk${href}" hreflang="${lang}" rel="alternate"/>`),path+lang);}
-  assert.ok(LANDING_PAGES[en].main.startsWith('<main id="lh-main" lang="en">')&&LANDING_PAGES[en].main.includes('Questions and answers')&&!LANDING_PAGES[en].main.includes('Spørgsmål'),en);
+  assert.ok(LANDING_PAGES[en].main.includes('Questions and answers')&&!LANDING_PAGES[en].main.includes('Spørgsmål'),en);
+  // The whole page is English, also the header and footer, apart from the link to the Danish homepage; the cookie box after them is Danish.
+  const html=await (await live(en)).text(),danish=await (await live(da)).text(),shell=html.slice(html.indexOf('<div class="lh-root">'),html.indexOf('</footer>')).replace('>På dansk<','><').replaceAll('København','');
+  assert.match(html,/<html [^>]*lang="en"/);assert.doesNotMatch(shell.replace(/<[^>]*>/g,' '),/[æøåÆØÅ]|\b(og|bord|Bestil|Kontakt|Alle|Adresse|Tlf|Menukort|Produkter)\b/,en);
+  assert.match(danish,/<html [^>]*lang="da-DK"/);assert.ok(danish.includes('>In English<')&&danish.includes('>Kontakt os<'),da);
  }
  const gluten=LANDING_PAGES['/en/gluten-free-pizza-copenhagen'];
  assert.match(gluten.main,/cannot guarantee that the pizza is free from traces of gluten/);assert.match(gluten.faq.find(([q])=>q.includes('coeliacs'))[1],/traces of gluten/);

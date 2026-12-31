@@ -1,8 +1,6 @@
 // Search engine head and facts for the light pages (docs/website-seo-meta.md). lightPage runs seoSource on the
 // pinned page before it builds the light one, so the pinned payload stays unchanged. A changed head throws.
-import { sourceChanged, faqSection } from '@/lib/website-light-shared';
-
-const ORIGIN = 'https://www.esmeraldapizza.dk';
+import { ORIGIN, sourceChanged, faqSection, pageData } from '@/lib/website-light-shared';
 
 /** Dish prices in kr., as on the pinned menu pages apart from MENU_PRICE_CHANGES (tests/unit/website-light-seo.cjs compares them). */
 export const DISH_PRICES: Readonly<Record<string, number>> = {
@@ -39,6 +37,7 @@ export const NOINDEX_PATHS: ReadonlySet<string> = new Set([
 ].map(slug => `/dishes/${slug}`));
 
 type Seo = { title: string; description: string };
+type Faq = readonly (readonly [string, string])[];
 const PAGE_SEO: Readonly<Record<string, Seo>> = {
   '/': {
     title: 'Pizza på Amager | Italiensk restaurant &amp; takeaway | Esmeralda',
@@ -54,15 +53,22 @@ const PAGE_SEO: Readonly<Record<string, Seo>> = {
   },
 };
 
+export const RAMADAN_FAQ: Faq = [
+  ['Hvornår er det ramadan i 2027?', 'Ramadan forventes at begynde omkring den 8. februar og slutte omkring den 9. marts 2027. Datoerne afhænger af månen.'],
+  ['Kan jeg spise iftar hos Esmeralda?', 'Ja. Vi har åbent alle dage kl. 11.00–22.00, og du vælger fra vores almindelige menukort.'],
+  ['Er maden halal?', 'Ja, alt kød hos Esmeralda er 100 % halal-certificeret, og vi serverer ikke alkohol.'],
+  ['Har I en særlig ramadan-menu?', 'Vi arbejder på menuerne til 2027. De kommer her på siden, så snart de er klar.'],
+];
+
 /** Below the dishes of a category: which dish to choose, a photo, and questions and answers. */
-const guide = (id: string, title: string, choices: readonly string[], src: string, alt: string, faq: readonly (readonly [string, string])[]) => `<section class="lh-section" aria-labelledby="lh-${id}-h"><div class="lh-split">
+const guide = (id: string, title: string, choices: readonly string[], src: string, alt: string, faq: Faq) => ({ faq, html: `<section class="lh-section" aria-labelledby="lh-${id}-h"><div class="lh-split">
 <div class="lh-split__text"><h2 id="lh-${id}-h" class="lh-serif lh-h2">${title}</h2>
 <div class="lh-rich"><ul>
 ${choices.map(choice => `<li>${choice}</li>`).join('\n')}
 </ul></div></div>
 <div class="lh-hero__media"><img src="${src}" alt="${alt}" loading="lazy" width="1200" height="800"></div>
 </div></section>
-${faqSection(faq)}`;
+${faqSection(faq)}` });
 const kr = (slug: string) => `${DISH_PRICES[slug]} kr.`;
 
 const PASTA_MORE = guide('pasta', 'Hvilken pasta skal du vælge?', [
@@ -124,7 +130,7 @@ const STEAK_MORE = guide('steak', 'Hvilken steak skal du vælge?', [
 ]);
 
 /** Category pages with their own search text: head, H1, the introduction above the dishes and more below them. */
-export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: string; more?: string }>> = {
+export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: string; more?: { html: string; faq: Faq } }>> = {
   '/menu/pizza': {
     title: 'Stenovnspizza på Amager | 19 pizzaer fra 79 kr. | Esmeralda',
     description: '19 stenovnspizzaer fra 79 kr. hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Hent selv, få leveret på Amager, eller book bord.',
@@ -239,7 +245,13 @@ export function seoSource(path: string, pinned: string): string {
   if (seo) head = setSeo(head, seo);
   for (const [from, to] of OUTDATED_FACTS[path] ?? []) head = head.includes(from) ? head.replaceAll(from, to) : sourceChanged(`seo fact ${from}`);
   // The Ramadan data lists the 2026 menus and prices.
-  if (path === '/ramadan') html.search(LD_SCRIPT) < at ? head = once(head, LD_SCRIPT, '') : body = once(body, LD_SCRIPT, '');
+  if (path === '/ramadan') {
+    html.search(LD_SCRIPT) < at ? head = once(head, LD_SCRIPT, '') : body = once(body, LD_SCRIPT, '');
+    if (/(?:og|twitter):image/.test(head)) sourceChanged('ramadan share image');
+    head += ['property="og:image"', 'name="twitter:image"'].map(attr => `<meta content="${ORIGIN}/_campaign/halal.webp" ${attr}/>`).join('') + pageData([['Ramadan 2027', path]], RAMADAN_FAQ);
+  }
+  const category = CATEGORY_SEO[path];
+  if (category) head += pageData([['Menukort', '/pages/menukort'], [category.h1, path]], category.more?.faq);
   const price = DISH_PRICES[path.slice('/dishes/'.length)];
   if (path.startsWith('/dishes/') && price) {
     const name = (/<h1 class="heading-style-h1">([^<]+)<\/h1>/.exec(body)?.[1] ?? sourceChanged('dish name')).trim().replace(/&amp;/g, '&');
