@@ -132,3 +132,11 @@ once after deliveryv2, verifies its input payload and original adapter, and fail
 closed on unexpected owner/wrapper/preload counts. After a fresh exact-head build,
 review and coordinator release, public mobile measurements must be repeated and
 all results disclosed. Local paint timings are not a public score.
+
+## Cold start (1.30.2)
+
+App Hosting runs with `minInstances: 0`, so the server stops when there is no traffic and the first guest
+after a pause waits for a new one. Next.js loaded every page of the platform at start, in the same thread
+as the first request. `experimental.preloadEntriesOnStart: false` in `next.config.js` loads a page on its first
+visit instead. Measured on a local production build, server ready to first homepage response: 3.2-3.9 s before,
+about 0.4 s after. The container's own start time still applies.
