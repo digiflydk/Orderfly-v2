@@ -47,11 +47,6 @@ test('apex and merchants retain routing and excluded asset behavior',()=>{
 test('103 served HTML and301 assets retain exact hashes, plus robots; legacy booking redirects',async()=>{
   assert.equal(Object.keys(manifest.routes).length,406);
   for(const [path,entry] of Object.entries(manifest.routes)) {
-    if(path === '/book-bord') {
-      const r=await server.webDesignPreviewResponse(req(path));
-      assert.equal(r.status,307);assert.equal(r.headers.get('location'),'/bordbooking');
-      continue;
-    }
     if(Object.hasOwn(WEBSITE_REDIRECTS,path)) {
       const r=await server.webDesignPreviewResponse(req(path));
       assert.equal(r.status,308,path);assert.equal(r.headers.get('location'),WEBSITE_REDIRECTS[path]);
@@ -69,7 +64,7 @@ test('legacy booking handoff is preview-only, read-only and preserves opaque que
   for(const query of ['', '?utm_source=test&return=%2Fmenu%3Fx%3D1&literal=%252F', '?path=%2Fmpanel&next=https%3A%2F%2Fevil.example%2F']) {
     for(const method of ['GET','HEAD']) {
       const r=await server.webDesignPreviewResponse(req('/book-bord'+query,method));
-      assert.equal(r.status,307);assert.equal(r.headers.get('location'),'/bordbooking'+query);
+      assert.equal(r.status,308);assert.equal(r.headers.get('location'),'/bordbooking'+query);
       assert.equal(await r.text(),'');assert.equal(r.headers.get('cache-control'),'no-store');
       assert.equal(r.headers.get('x-robots-tag'),'noindex, nofollow, noarchive');
     }

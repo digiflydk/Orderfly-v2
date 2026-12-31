@@ -7,6 +7,7 @@
 // carry the fs-cmsfilter attributes and Webflow classes the filter looks for.
 import type { LightGroup } from '@/lib/website-light-design';
 import { sourceChanged, backLink } from '@/lib/website-light-shared';
+import { CATEGORY_SEO, DISH_PRICES } from '@/lib/website-light-seo';
 
 /** The first capture of `re` in `html`; throws when it is missing. */
 function first(html: string, re: RegExp, what: string) {
@@ -82,7 +83,7 @@ function fullMenu(html: string) {
 }
 
 /** /menu/<category>: the dishes of one category, each linking to its dish page. */
-function category(html: string) {
+function category(path: string, html: string) {
   const page = content(html, '<div class="main-wrapper">');
   const backTo = /<a href="([^"]+)" class="menu-category-back">← ([^<]+)<\/a>/.exec(page) ?? sourceChanged('category back link');
   const cards = items(page, '<div role="listitem" class="menu-product-item w-dyn-item">').map(item =>
@@ -90,21 +91,23 @@ function category(html: string) {
     + `<div class="lh-mitem__body"><h2 class="lh-serif">${tidy(first(item, /<h3 class="menu-product-title">([^<]+)<\/h3>/, 'dish title'))}</h2>`
     + `<p>${tidy(first(item, /<p class="menu-product-description">([^<]*)<\/p>/, 'dish description'))}</p>`
     + `<div class="lh-mitem__foot"><span class="lh-price">${tidy(first(item, /<div class="menu-product-price">([^<]+)<\/div>/, 'dish price'))} kr.</span><span class="lh-link" aria-hidden="true">Se retten →</span></div></div></a>`);
-  const description = first(page, /<div class="menu-category-description[^"]*">(.*?)<\/div>/, 'category description');
+  const own = CATEGORY_SEO[path];
+  const description = own?.intro ?? first(page, /<div class="menu-category-description[^"]*">(.*?)<\/div>/, 'category description');
   return `<main id="lh-main" class="lh-wrap lh-menu">
 ${backLink(backTo[1], backTo[2])}
-<div class="lh-mhead"><p class="lh-kicker">Menukort</p><h1 class="lh-serif">${first(page, /<h1 class="menu-category-heading">([^<]+)<\/h1>/, 'category h1')}</h1>${description ? `<div class="lh-mlead lh-muted">${description}</div>` : ''}</div>
+<div class="lh-mhead"><p class="lh-kicker">Menukort</p><h1 class="lh-serif">${own?.h1 ?? first(page, /<h1 class="menu-category-heading">([^<]+)<\/h1>/, 'category h1')}</h1>${description ? `<div class="lh-mlead lh-muted">${description}</div>` : ''}</div>
 <div class="lh-mgrid">${cards.join('')}</div>
 </main>`;
 }
 
 /** /dishes/<slug>: one dish with its recommendations. */
-function dish(html: string) {
+function dish(path: string, html: string) {
   const page = content(html, '<section class="product_hero-section');
   if (page.split('class="overview-wrapper w-condition-invisible"').length !== 3) sourceChanged('dish allergens are shown');
   const desktop = page.slice(page.indexOf('dish-desktop-only'));
   const order = /<a data-wf--button--variant="base" href="([^"]+)" class="button w-inline-block"><div>(BESTIL[^<]*)<\/div><\/a>/.exec(desktop) ?? sourceChanged('dish order link');
   const name = first(page, /<h1 class="heading-style-h1">([^<]+)<\/h1>/, 'dish h1');
+  const price = DISH_PRICES[path.slice('/dishes/'.length)];
   const recommended = items(page, '<div role="listitem" class="swiper-slide recommend-item w-dyn-item">').map(item =>
     `<li class="lh-mrec">${image(imgTag(item, 'recommend-image'))}<span class="lh-serif">${tidy(first(item, /<div class="text-size-medium custom-text dishes-text-left">([^<]+)<\/div>/, 'recommended dish'))}</span></li>`);
   return `<main id="lh-main" class="lh-menu lh-mdish-page">
@@ -114,7 +117,7 @@ ${image(imgTag(desktop, 'product_template-image'))}
 ${tag(desktop.includes('<div class="menu-product-tag">') ? first(desktop, /<div class="menu-product-tag">([^<]+)<\/div>/, 'dish tag') : '')}<h1 class="lh-serif">${name}</h1>
 <p class="lh-mlead">${first(page, /<div class="heading-style-h5 dishes-text-left dishes-body-normal">([^<]*)<\/div>/, 'dish lead')}</p>
 <p class="lh-muted">${first(page, /<p class="text-size-regular text-color-primary dishes-text-left dishes-body-normal">([^<]*)<\/p>/, 'dish text')}</p>
-<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${order[1]}" aria-label="Bestil ${name}">${order[2][0] + order[2].slice(1).toLowerCase()}</a></div></div>
+${price ? `<p><span class="lh-price">${price} kr.</span></p>\n` : ''}<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${order[1]}" aria-label="Bestil ${name}">${order[2][0] + order[2].slice(1).toLowerCase()}</a></div></div>
 </section>
 <section class="lh-band lh-section" aria-labelledby="lh-rec-h"><div class="lh-wrap">
 <div class="lh-head"><div><h2 id="lh-rec-h" class="lh-serif lh-h2">${first(page, /<h2 class="heading-style-h2 title-case dishes-text-left">([^<]+)<\/h2>/, 'recommend heading')}</h2>
@@ -127,5 +130,5 @@ ${tag(desktop.includes('<div class="menu-product-tag">') ? first(desktop, /<div 
 export const menuPages: LightGroup = {
   owns: path => path === '/pages/menukort' || path === '/menu' || /^\/(menu|dishes)\/[^/]+$/.test(path),
   main: (path, html) => path === '/pages/menukort' ? overview(html) : path === '/menu' ? fullMenu(html)
-    : path.startsWith('/menu/') ? category(html) : dish(html),
+    : path.startsWith('/menu/') ? category(path, html) : dish(path, html),
 };

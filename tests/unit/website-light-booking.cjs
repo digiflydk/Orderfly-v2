@@ -8,13 +8,18 @@ const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFil
 const inserted=insertWebsiteBooking(Buffer.from(payload['/bordbooking'].data,'base64').toString());
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
 const STEPS=['/bordbooking','/bordbooking/informationer','/bordbooking/bekr%C3%A6ftelse'];
-const mount=html=>{const start=html.indexOf('<main id="esmeralda-direct-booking" ');return html.slice(start+'<main'.length,html.indexOf('</main>',start));};
+const mount=html=>{const start=html.indexOf('<main id="esmeralda-direct-booking" '),body=html.slice(start+'<main'.length,html.indexOf('</main>',start));
+ // Weekend brunch is on hold: its box is the only part left out.
+ const box=body.indexOf('<section class="eb-aside-section"><h2 class="heading-style-h4">Weekendbrunch</h2>');assert.ok(box>0);
+ return body.slice(0,box)+body.slice(body.indexOf('</section>',box)+'</section>'.length);};
 
 test('all three step URLs serve the light page with the booking flow moved unchanged',async()=>{
  assert.ok(isLightRoute('/bordbooking')&&!isLightRoute('/book-bord'));
  const expected=lightPage('/bordbooking',inserted),body=expected.slice(expected.indexOf('<body'));
  assert.ok(body.startsWith('<body class="lh">'));
  assert.ok(expected.includes('<main id="lh-main" class="lh-book">\n<div'+currentHours(mount(inserted))+'</div>\n</main>'),'mount, fields and status regions keep their exact bytes (only the opening hours are current)');
+ assert.doesNotMatch(expected.slice(expected.indexOf('<main'),expected.indexOf('</main>')),/brunch/i);
+ assert.throws(()=>lightBooking.main('/bordbooking',inserted.replace('>Weekendbrunch</h2>','>Andet</h2>')),/booking brunch box/);
  assert.equal(body.split('<main').length,2,'one main landmark');
  assert.equal(expected.split('<script src="/_booking/flow.js" defer></script>').length,2,'flow script kept once');
  assert.ok(expected.endsWith(inserted.slice(inserted.indexOf('<script',inserted.indexOf('flowappz-cookie-consent-container')+1))),'closing scripts kept byte for byte');
@@ -27,7 +32,7 @@ test('all three step URLs serve the light page with the booking flow moved uncha
   assert.equal(await r.text(),expected,path);
  }
  const redirect=await server.webDesignPreviewResponse(req('/book-bord?x=1','web.orderfly.dk'));
- assert.equal(redirect.status,307);assert.equal(redirect.headers.get('location'),'/bordbooking?x=1');
+ assert.equal(redirect.status,308);assert.equal(redirect.headers.get('location'),'/bordbooking?x=1');
 });
 
 test('production serves the same light booking page as the test host',async()=>{

@@ -1,7 +1,7 @@
 // Light design for the product and campaign pages: /produkter, the five product pages (Kylling and
 // Pepperoni frost pizza, Tiramisu, and the Sucuk and Kebab pages that website-frost-products.ts builds
-// from the Pepperoni page), /ramadan and /weekendbrunch. Each <main> is built from the page's own
-// pinned HTML (texts, facts, prices, images and links), so nothing is copied here. If a page no longer
+// from the Pepperoni page), /ramadan and /weekendbrunch. Each product <main> is built from the page's own
+// pinned HTML (texts, facts, prices, images and links); /ramadan and /weekendbrunch have their own short text. If a page no longer
 // has what is read from it, it throws instead of serving a half page (see website-light-design.ts).
 import type { LightGroup } from '@/lib/website-light-design';
 import { sourceChanged } from '@/lib/website-light-shared';
@@ -104,16 +104,15 @@ ${listOpen} class="lh-retailers">${retailers.map(([, chain, city, address, href,
 </main>`;
 }
 
-/** /ramadan: the campaign text, booking and the visit card. The menu lists are empty in the pinned page. */
+/** /ramadan: the 2027 menus are not decided yet, so the page has no menus, prices or serving dates; the visit card is the pinned one. */
 function ramadan(html: string) {
-  if (all(html, /<div class="dish-collection w-dyn-list"><div class="w-dyn-empty">/g, 'menus', 'class="dish-collection').length !== 2) sourceChanged('menus');
-  const text = inner(html, '<div class="faq-text w-richtext">').replace('<h1>', '<h1 class="lh-serif">').replace('<p>\u200d</p>', '');
-  const [, bookingText, booking] = one(html, /<h3 class="faq-text">([^<]*)<\/h3><div class="code-embed-2 w-embed w-script"><!-- resOS Booking widget v3 script START -->\s*<a class="resos-booking-widget" href="([^"]+)"/g, 'booking');
   const [, title, lead, maps, action] = one(html, /<div class="heading-style-h3">([^<]*)<\/div><p class="paragraph-121">([^<]*)<\/p><a [^>]*href="([^"]+)"[^>]*><div>([^<]*)<\/div><\/a>/g, 'visit card');
   const [, photo, alt] = one(html, /<img src="([^"]+)" loading="lazy" alt="([^"]*)" class="card_overlay-image"\/>/g, 'visit photo');
   return `<main id="lh-main">
-<section class="lh-page lh-rich lh-campaign">${text}
-<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${booking}">${sentence(bookingText)}</a></div>
+<section class="lh-page lh-rich lh-campaign"><h1 class="lh-serif">Ramadan 2027 på Amager</h1>
+<p>Ramadan 2027 forventes at begynde omkring den 8. februar. Vores menuer til ramadan er på vej, og de kommer her på siden, så snart de er klar.</p>
+<p>Alt vores kød er 100 % halal, og du kan altid vælge fra vores <a href="/pages/menukort">almindelige menukort</a>.</p>
+<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="/bordbooking">Book bord</a></div>
 </section>
 <section class="lh-sand lh-section" aria-labelledby="lh-visit-h"><div class="lh-wrap lh-split lh-visit">
 <div class="lh-split__text"><h2 id="lh-visit-h" class="lh-kicker">${title}</h2><p class="lh-serif lh-visit__lead">${lead}</p>
@@ -123,44 +122,16 @@ function ramadan(html: string) {
 </main>`;
 }
 
-/** /weekendbrunch: hero with the offer, the plate in three cards, booking and the practical details. */
-function brunch(html: string) {
-  const field = (cls: string, tag = 'p') => one(html, new RegExp(`<${tag} class="${cls}">([\\s\\S]*?)</${tag}>`, 'g'), cls)[1];
-  const [, label, dates] = one(html, /<p class="text-size-regular weekendbrunch-offer-label">([^<]*)<span class="weekendbrunch-offer-dates">([^<]*)<\/span><\/p>/g, 'offer');
-  const [, photo, alt] = one(html, /<figure class="weekendbrunch-photo"><img src="([^"]+)" loading="lazy" alt="([^"]*)"/g, 'photo');
-  const [, menuTitle, menuText] = one(html, /<div class="weekendbrunch-menu-intro"><h2[^>]*>([^<]*)<\/h2><p[^>]*>([^<]*)<\/p><\/div>/g, 'menu intro');
-  const [, bookTitle, bookText, book, bookLabel] = one(html, /<div class="weekendbrunch-booking"><h2[^>]*>([^<]*)<\/h2><p[^>]*>([^<]*)<\/p><div class="weekendbrunch-actions"><a href="([^"]+)" class="contact-sunset-button">([^<]*)<\/a><\/div><\/div>/g, 'booking');
-  const [[, heroBook, heroLabel]] = all(html, /<div class="weekendbrunch-actions"><a href="([^"]+)" class="contact-sunset-button">([^<]*)<\/a><\/div>/g, 'actions', 'class="weekendbrunch-actions"');
-  // The gallery repeats the hero photo; new photos there would need a place on this page.
-  if (all(html, /<figure class="weekendbrunch-gallery-photo"><img src="([^"]+)"/g, 'gallery', 'weekendbrunch-gallery-photo').some(([, src]) => src !== photo)) sourceChanged('gallery');
-  const cards = all(html, /<article class="contact-sunset-card"><p class="contact-sunset-number">([^<]*)<\/p><h3[^>]*>([^<]*)<\/h3><p[^>]*>([^<]*)<\/p><ul[^>]*>((?:<li class="weekendbrunch-menu-item">[^<]*<\/li>)+)<\/ul><\/article>/g, 'plate', '<article class="contact-sunset-card">');
-  const details = all(html, /<div><p class="contact-sunset-detail-label">([^<]*)<\/p>(<(p|a)[^>]*>[\s\S]*?<\/\3>)<\/div>/g, 'details', 'contact-sunset-detail-label');
-  return `<main id="lh-main">
-<section class="lh-wrap lh-hero">
-<div class="lh-hero__text">
-<p class="lh-kicker">${field('contact-sunset-kicker')}</p>
-<h1 class="lh-serif">${field('heading-style-h1', 'h1')}</h1>
-<p class="lh-hero__lead">${field('contact-sunset-lead')}</p>
-<p class="lh-muted">${field('text-size-regular weekendbrunch-description')}</p>
-<div class="lh-offer"><p class="lh-kicker">${label} <span>${dates}</span></p><p class="lh-offer__price lh-serif">${field('heading-style-h2 weekendbrunch-price')}</p><p class="lh-muted">${field('text-size-regular weekendbrunch-offer-note')}</p></div>
-<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${heroBook}">${heroLabel}</a></div>
-</div>
-<div class="lh-hero__media lh-hero__media--right"><img src="${photo}" alt="${alt}" width="1536" height="435" fetchpriority="high"></div>
+/** /weekendbrunch: brunch is on hold (owner, 2026-12-31); the pinned page keeps the old brunch content. */
+const BRUNCH_PAUSE = `<main id="lh-main">
+<section class="lh-page lh-rich lh-campaign"><h1 class="lh-serif">Weekendbrunchen holder pause</h1>
+<p>Vi serverer ikke weekendbrunch i øjeblikket. Når brunchen er tilbage, kan du se det her på siden.</p>
+<p>Restauranten på Albaniensgade 6 har åbent alle dage kl. 11.00–22.00 med stenovnspizza, pasta, burgere og steaks.</p>
+<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="/pages/menukort">Se menukortet</a><a class="lh-btn lh-btn--lg" href="/bordbooking">Book bord</a></div>
 </section>
-<section class="lh-band lh-section" aria-labelledby="lh-plate-h"><div class="lh-wrap">
-<div class="lh-head"><div><h2 id="lh-plate-h" class="lh-serif lh-h2">${menuTitle}</h2><p class="lh-muted">${menuText}</p></div></div>
-<div class="lh-facts">${cards.map(([, number, title, text, items]) => `
-<article class="lh-fact lh-rich"><p class="lh-fact__no">${number}</p><h3 class="lh-serif">${title}</h3><p class="lh-muted">${text}</p><ul>${items.replace(/ class="weekendbrunch-menu-item"/g, '')}</ul></article>`).join('')}
-</div></div></section>
-<section class="lh-sand lh-section" aria-labelledby="lh-book-h"><div class="lh-wrap lh-split">
-<div class="lh-split__text"><h2 id="lh-book-h" class="lh-serif lh-h2">${bookTitle}</h2><p class="lh-muted">${bookText}</p>
-<div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${book}">${bookLabel}</a></div></div>
-<dl class="lh-details">${details.map(([, label, value]) => `<div><dt class="lh-kicker">${label}</dt><dd>${value.replace(/ class="contact-sunset-detail-value"/, '')}</dd></div>`).join('')}</dl>
-</div></section>
 </main>`;
-}
 
 export const LIGHT_PRODUCTS: LightGroup = {
   owns: path => PATHS.has(path),
-  main: (path, html) => path === '/produkter' ? overview(html) : path === '/ramadan' ? ramadan(html) : path === '/weekendbrunch' ? brunch(html) : product(html),
+  main: (path, html) => path === '/produkter' ? overview(html) : path === '/ramadan' ? ramadan(html) : path === '/weekendbrunch' ? BRUNCH_PAUSE : product(html),
 };

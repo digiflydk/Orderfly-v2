@@ -8,7 +8,7 @@ const crypto=require('node:crypto');
 const manifest=require('../../preview/esmeralda/manifest.json');
 const discovery=require('../../preview/esmeralda/production-discovery.json');
 const expectedSha=require('../helpers/website-served-sha.cjs').servedSha(manifest);
-const {WEBSITE_REDIRECTS,sitemapUrls}=require('../helpers/website-redirects.cjs');
+const {WEBSITE_REDIRECTS,NOINDEX_PATHS,sitemapUrls}=require('../helpers/website-redirects.cjs');
 const mpanel=require('../../mpanel/esmeralda/manifest.json');
 async function withServer(enabled,fn){
  const probe=net.createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));
@@ -24,9 +24,9 @@ test('actual HTTP production switch defaults closed on every private/public path
 }));
 test('actual HTTP production content, discovery, exact-host routing and mPanel integration',async()=>withServer('true',async get=>{
  for(const [p,e]of Object.entries(manifest.routes)) {
-  if(p==='/robots.txt'||p==='/book-bord')continue;
+  if(p==='/robots.txt')continue;
   if(Object.hasOwn(WEBSITE_REDIRECTS,p)){const r=await get(p+'?utm_source=x');assert.equal(r.status,308,p);const target=new URL(r.headers.get('location'),'https://www.esmeraldapizza.dk');assert.equal(target.pathname+target.search,WEBSITE_REDIRECTS[p]+'?utm_source=x');continue;}
-  const r=await get(p+'?path=/api/health');assert.equal(r.status,200,p);assert.equal(r.headers.get('x-robots-tag'),null,p);
+  const r=await get(p+'?path=/api/health');assert.equal(r.status,200,p);assert.equal(r.headers.get('x-robots-tag'),NOINDEX_PATHS.has(p)?'noindex':null,p);
   assert.equal(crypto.createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'),expectedSha(p),p);
  }
  const sitemap=await get('/sitemap.xml');assert.equal(sitemap.status,200);assert.deepEqual([...((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g))].map(x=>x[1]),sitemapUrls(discovery));
@@ -37,7 +37,7 @@ test('actual HTTP production content, discovery, exact-host routing and mPanel i
   const legacy=await get('/hr/timelog'+q);redirect(legacy,308,'https://mpanel.esmeraldapizza.dk/hr/timelog',q);assert.match(legacy.headers.get('x-robots-tag'),/noindex/);
   const alias=await get('/admin-v2'+q,'mpanel.esmeraldapizza.dk');redirect(alias,301,'https://mpanel.esmeraldapizza.dk/hr/admin',q);
   const https=await get('/admin-v2'+q,'mpanel.esmeraldapizza.dk',{headers:{'x-forwarded-proto':'http'}});redirect(https,308,'https://mpanel.esmeraldapizza.dk/admin-v2',q);
-  const booking=await get('/book-bord'+q);redirect(booking,307,'https://www.esmeraldapizza.dk/bordbooking',q);
+  const booking=await get('/book-bord'+q);redirect(booking,308,'https://www.esmeraldapizza.dk/bordbooking',q);
  }
  // Next normalizes a bare separator even in original App Router Request.url; no query values exist to lose.
  const emptyQuery=await get('/menu?','esmeraldapizza.dk');assert.equal(emptyQuery.status,308);assert.equal(emptyQuery.headers.get('location'),'https://www.esmeraldapizza.dk/menu');

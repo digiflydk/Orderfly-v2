@@ -2,6 +2,7 @@ import { websiteBookingStep, websiteBookingPath } from '@/lib/website-booking-ro
 import { insertWebsiteBooking } from '@/lib/website-booking-page';
 import { CAMPAIGN_IMAGES, LIGHT_FILES, isLightRoute, lightPage } from '@/lib/website-light-design';
 import { FROST_SOURCE, FROST_PAGES, FROST_ROUTES, FROST_IMAGES, FROST_URLS, frostPage } from '@/lib/website-frost-products';
+import { NOINDEX_PATHS } from '@/lib/website-light-seo';
 import { OFFER_SOURCE, OFFER_PAGES, OFFER_URLS, offerPage } from '@/lib/website-light-offers';
 import { encodeWebsiteResponse } from '@/lib/website-response-encoding';
 import { readFile } from 'node:fs/promises';
@@ -65,12 +66,13 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
       }
       const body = path === '/robots.txt'
         ? 'User-agent: *\nAllow: /\n' + ['mpanel','hr','finance-admin','kunder-admin','produktion-admin','admin-v2','bordbooking-admin','bordbooking-iframe'].map(route => `Disallow: /${route}\n`).join('') + 'Sitemap: https://www.esmeraldapizza.dk/sitemap.xml\n'
-        : '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + discovery.public_urls.filter(value => !Object.hasOwn(WEBSITE_REDIRECTS, new URL(value).pathname)).concat(FROST_URLS, OFFER_URLS).map(value => `<url><loc>${value}</loc></url>`).join('') + '</urlset>\n';
+        : '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + discovery.public_urls.filter(value => { const page = new URL(value).pathname; return !Object.hasOwn(WEBSITE_REDIRECTS, page) && !NOINDEX_PATHS.has(page); }).concat(FROST_URLS, OFFER_URLS).map(value => `<url><loc>${value}</loc></url>`).join('') + '</urlset>\n';
       headers.set('Content-Type', path === '/robots.txt' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8');
       headers.set('Content-Length', String(Buffer.byteLength(body)));
       return new Response(request.method === 'HEAD' ? null : body, {headers});
     }
   }
+  if (production && NOINDEX_PATHS.has(path)) headers.set('X-Robots-Tag', 'noindex');
   if (bookingStep && url.pathname !== websiteBookingPath(bookingStep)) {
     headers.set('Location', websiteBookingPath(bookingStep) + rawSearch);
     return new Response(null, {status:308,headers});
@@ -81,16 +83,12 @@ export async function webDesignPreviewResponse(request: Request): Promise<Respon
     headers.set('Cache-Control', 'no-store');
     return new Response(request.method === 'HEAD' ? null : script, {headers});
   }
-  // Restore the source-owned legacy handoff instead of serving its inert mount.
+  // Retired pages, among them the legacy booking page with its inert mount.
   // A relative Location keeps the preview host; omitting a fragment lets browsers
   // carry the original fragment forward. Keep encoded query bytes untouched.
   if (Object.hasOwn(WEBSITE_REDIRECTS, path)) {
     headers.set('Location', WEBSITE_REDIRECTS[path] + rawSearch);
     return new Response(null, {status:308, headers});
-  }
-  if (path === '/book-bord') {
-    headers.set('Location', '/bordbooking' + rawSearch);
-    return new Response(null, {status:307, headers});
   }
   if (path === '/_reviews/customer-reviews.json') {
     try {

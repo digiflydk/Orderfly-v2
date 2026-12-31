@@ -24,6 +24,6 @@ These are local package/runtime checks, not live browser or service acceptance. 
 
 ## Combined release boundary
 
-PR746 retains both navigation-fix and booking-handoff commit histories. `/book-bord` remains in the immutable input inventory but the exact preview host now returns the reviewed 307 to `/bordbooking`, preserving query and browser fragment inheritance; its former placeholder HTML is not served. Contact/navigation transformations and booking redirect use separate layers and are exercised together.
+PR746 retains both navigation-fix and booking-handoff commit histories. `/book-bord` remains in the immutable input inventory but the exact preview host now returns the reviewed redirect (308 since release 1.29.0) to `/bordbooking`, preserving query and browser fragment inheritance; its former placeholder HTML is not served. Contact/navigation transformations and booking redirect use separate layers and are exercised together.
 
 The current cloud browser and external HTTP access are unavailable in the coordinator environment. This candidate must not be merged to main or deployed until the coordinator can complete required live verification. No live/mobile/booking/contact service acceptance is claimed by local tests. PR745 remains open until the combined PR is eventually merged.

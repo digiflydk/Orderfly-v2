@@ -11,7 +11,7 @@ const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return awai
 test('both hosts show the light homepage with rotating reviews and no reviews page',async()=>{
  const home=await (await preview('/')).text();
  assert.ok(home.includes('<body class="body lh">')&&home.includes('/_light/site.css?v=6')&&home.includes('/_light/site.js?v=6'));
- assert.match(home,/<h1 class="lh-serif">Esmeralda Pizza &amp; Restaurant<\/h1>/);
+ assert.match(home,/<h1 class="lh-serif">Pizza og italiensk restaurant på Amager<\/h1>/);
  assert.ok(home.includes('data-lh-review-section')&&home.includes('data-lh-reviews="10"')&&home.includes('data-lh-pause'));
  assert.ok(home.includes('<b>Alle dage fra kl. 15</b>')&&home.includes('199 kr.')&&!home.includes('Fredag–søndag fra kl. 15'),'the three-course menus are offered every day');
  assert.ok(!home.includes('/anmeldelser'),'no link to a reviews page');
@@ -49,9 +49,8 @@ test('review cards are built from text only and links only go to Google Maps',()
  assert.doesNotMatch(js,/innerHTML|insertAdjacentHTML|document\.write/);
  assert.match(js,/\^https:\\\/\\\/www\\\.google\\\.com\\\/maps\\\//);
 });
-test('weekend opening shows 11.00–22.00 and weekend brunch 11.00–14.30, in text and structured data',async()=>{
+test('weekend opening shows 11.00–22.00, in text and structured data',async()=>{
  const contact=await (await live('/kontakt')).text();
  assert.match(contact,/Lørdag–søndag: 11\.00–22\.00/);assert.match(contact,/Mandag–fredag: 11\.00–22\.00/);assert.match(contact,/"opens":\s*"11:00"/);
- assert.match(await (await live('/weekendbrunch')).text(),/lørdag og søndag kl\. 11\.00–14\.30/);
  assert.match(await (await live('/menu')).text(),/Sa-Su 11:00-22:00/);
 });

@@ -27,3 +27,17 @@ Each page gets a `<title>`, `meta description`, Open Graph title, description, t
   - dish titles have no menu number or repeated word
   - share images exist in the payload
   - untouched pages stay untouched
+
+## Response-time SEO (1.29.0, 2026-12-31)
+
+`src/lib/website-light-seo.ts` changes what search engines see without touching the pinned payload. `lightPage` runs `seoSource` on the pinned page first; a head that no longer has what is replaced throws, so the page fails closed.
+
+- **Own title and description** (also in the Open Graph and Twitter tags): `/`, `/ramadan`, `/weekendbrunch`, `/menu/pizza`, `/menu/pasta`, `/menu/burger` and `/menu/a-la-carte`. The four category pages also have their own H1 and introduction (`CATEGORY_SEO`). The homepage targets "pizza Amager" and "italiensk restaurant Amager"; the pizza page targets "stenovnspizza", so the two do not compete.
+- **Dish prices** (`DISH_PRICES`): shown on every dish page and in `MenuItem` structured data. They equal the pinned menu pages; the test compares them, so change both together.
+- **Drinks and dips** (`NOINDEX_PATHS`, 22 pages): `X-Robots-Tag: noindex` on production and left out of the sitemap. They stay linked from the menu.
+- **`/menu`** no longer marks up the fixed Google rating (3.9 of 503): Google does not accept ratings copied from other sites.
+- **`/ramadan`**: the 2026 menus, prices and dates are gone from the page and its structured data. The 2027 menus are not decided yet; add them in `ramadan()` in `website-light-products.ts`.
+- **`/weekendbrunch`**: brunch is on hold (owner, 2026-12-31), and the page says so (`BRUNCH_PAUSE`). The pinned page is still the source of the offer pages.
+- **`/book-bord`** redirects permanently (308, was 307) to `/bordbooking` and is left out of the sitemap, which now has 83 addresses.
+
+Baseline from Google Search Console, 30 September to 29 December 2026: 1,501 clicks; "pizza amager" 1,753 impressions, 9 clicks, position 9.3; "italiensk restaurant amager" 485, 2, 12.5. Tests: `tests/unit/website-light-seo.cjs`.
