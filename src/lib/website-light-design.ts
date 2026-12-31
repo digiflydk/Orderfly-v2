@@ -87,7 +87,7 @@ ${homeOffer(now)}
 <article class="lh-card"><img src="/_campaign/3-retter-149-1200.webp" alt="Tomatsuppe og bruschetta, pepperonipizza og pasta, og hjemmelavet tiramisu" loading="lazy" width="1200" height="360"><div class="lh-card__body">
 <p class="lh-kicker">Alle dage fra kl. 15</p><h2 class="lh-serif lh-card__title">3 retter fra 149 kr. pr. person</h2>
 <p class="lh-muted">Bruschetta eller tomatsuppe, stenovnspizza eller pasta og hjemmelavet tiramisu til 149 kr. Med entrecote, pommes frites og sauce: 199 kr. Kun i restauranten ved bordbooking · Alt er halal.</p>
-<div class="lh-actions"><a class="lh-btn lh-btn--accent" href="/bordbooking">Book bord</a><a class="lh-link" href="/3-retters-menu">Se 3-retters menuen</a></div></div></article>
+<div class="lh-actions"><a class="lh-btn lh-btn--accent" href="/bordbooking">Book bord</a><a class="lh-btn" href="/3-retters-menu">Se 3-retters menuen</a></div></div></article>
 <article class="lh-card"><img src="${asset('a81cbf05056826018ffd101d.avif')}" alt="Stenovnspizza Margherita" loading="lazy" width="1200" height="675"><div class="lh-card__body">
 <p class="lh-kicker">Frokosttilbud</p><h2 class="lh-serif lh-card__title">Frokostpizza + sodavand til kun 70,-</h2>
 <a class="lh-link" href="${ORDER}">Bestil nu</a></div></article>

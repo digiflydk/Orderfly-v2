@@ -64,6 +64,7 @@ test('homepage links the offer pages from the strip, offer cards, hero and foote
   assert.ok(home.includes('<a href="/3-retters-menu">3 retter fra 149 kr. pr. person</a>')&&home.includes('<a class="lh-btn lh-btn--dark" href="/pizza-pazza">Se Pizza Pazza</a>'));
   assert.ok(home.includes('<li><a href="/3-retters-menu">3 retters menu</a></li><li><a href="/pizza-pazza">Pizza Pazza</a></li>'));
   assert.ok(!home.includes('59 kr.*'));
+  assert.ok(home.includes('<a class="lh-btn" href="/3-retters-menu">Se 3-retters menuen</a>'));
  }
 });
 
