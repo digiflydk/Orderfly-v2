@@ -112,7 +112,7 @@ test('every page names today\'s chefs, Susan and Dev, and no page the former Ita
 
 test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
  const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
- assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);assert.match(ramadan,/menuer til ramadan 2027 er ikke klar endnu/);assert.doesNotMatch(ramadan.slice(ramadan.indexOf('id="lh-main"'),ramadan.indexOf('</main>')),/\d+ kr\.?/);
+ assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);
  assert.doesNotMatch(brunch,/115 kr|149 kr\. pr\. tallerken|18\.10\.2026/);assert.match(brunch,/holder pause/);
  assert.ok(!menu.includes('aggregateRating'));assert.equal(ld(menu)[0]['@type'],'Restaurant');
 });

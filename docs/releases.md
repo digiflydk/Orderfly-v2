@@ -4,7 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
-| 1.31.0 | 2026-12-31 | Website SEO | The website has three new pages: steak & fries on Amager, and two pages in English for hotel guests (the restaurant and gluten-free pizza). The pizza, burger and steak pages have a guide and answers to common questions, salads, starters, desserts and the children's menu have their own introductions, the Ramadan page tells about iftar at Esmeralda without promising a menu, and the hidden map position is now right. |
+| 1.31.0 | 2026-12-31 | Website SEO | The website has three new pages: steak & fries on Amager, and two pages in English for hotel guests (the restaurant and gluten-free pizza). The pizza, burger and steak pages have a guide and answers to common questions, salads, starters, desserts and the children's menu have their own introductions, and the hidden map position is now right. |
 | 1.30.3 | 2026-12-31 | Prices | Pizza 2 Italiana, 3 Hawaii and 4 Pepperoni cost 95 kr. and the Steak burger 139 kr. everywhere: on the website, in the Orderfly webshop and on Esmeralda Amager's QR menu card. |
 | 1.30.2 | 2026-12-31 | Website | The cookie box no longer jumps while the page loads (it uses the site's own fonts, so every page also downloads about 90 KB less), and links inside running text are underlined. After a quiet period the server also answers the first guest several seconds faster. |
 | 1.30.1 | 2026-12-31 | Website | The website names the chefs, Susan and Dev, on every page that mentions the kitchen, instead of two different names. |
