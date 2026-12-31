@@ -12,6 +12,8 @@ The light design for the Esmeralda homepage and every subpage. It is live on **h
 
 - Product and campaign pages (`src/lib/website-light-products.ts`): `/produkter`, the five product pages (Kylling, Pepperoni, Sucuk, Kebab and Tiramisu; the Sucuk and Kebab pages are first built by `website-frost-products.ts`), `/ramadan` and `/weekendbrunch`. `/ramadan` (visit card from the pinned page) and `/weekendbrunch` (on hold) have their own short text since 1.29.0, see `docs/website-seo-meta.md`. The other `<main>`s are read from the page's own pinned HTML: product hero with pack photo, facts in cards (toppings, badges, weight, baking), "where to buy" with the `#find-forhandler` anchor and the related product; on `/produkter` all product cards, the frost pizza and tiramisu texts and the eleven retailers with directions. Left out is only the missing tiramisu photo note. A page that changes shape throws. Most pinned pages have no old mobile button, so the closing scripts are taken from the first script after the consent fragment.
 
+- Cookie choice (1.30.2): `site.css` gives the pinned consent box and settings panel the light fonts (Oswald, Figtree), and both are preloaded. Before, the box changed size when the old Bourton and Brandon files arrived (layout shift about 0.1 on mobile). Links inside running text are underlined.
+
 ## Offer pages and the homepage hero (1.28.0)
 
 The four landing pages of 1.30.0 (`website-light-landing.ts`) use the same mechanism, see `docs/website-seo-meta.md`.

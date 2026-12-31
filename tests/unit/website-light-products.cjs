@@ -28,7 +28,7 @@ test('every product and campaign page is in the light design with all texts and 
   assert.equal(await live(path),page,path+': production serves the same page');
   assert.ok(page.includes('<body class="body lh">')||page.includes('<body class="lh">'),path);
   assert.ok(after.length>500&&!page.includes('class="section_footer"'),path+': old body replaced');
-  assert.equal(page.slice(0,page.indexOf('<body')).replace('<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?v=6">',''),prod.slice(0,prod.indexOf('<body')),path+': head kept');
+  assert.equal(page.slice(0,page.indexOf('<body')).replace('<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/_light/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?v=7">',''),prod.slice(0,prod.indexOf('<body')),path+': head kept');
   if(OWN_TEXT.has(path))continue;
   const text=flat(after);
   for(const chunk of before.replace(/<script[\s\S]*?<\/script>|<!--[\s\S]*?-->/g,'').split(/<[^>]+>/).map(s=>decode(s).trim()).filter(s=>/[\p{L}\d]/u.test(s)&&!DROPPED.has(s)))

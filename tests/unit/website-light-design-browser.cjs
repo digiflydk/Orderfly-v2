@@ -87,3 +87,17 @@ test('mobile: sticky bottom bar and menu; empty and failed feeds hide the review
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 });
+
+test('mobile: the cookie box uses the preloaded light fonts, so nothing on the homepage shifts',async()=>{
+ const {browser,page,errors}=await open({width:412,height:823},()=>[]);
+ try{
+  const fonts=[];page.on('request',r=>{if(r.resourceType()==='font')fonts.push(new URL(r.url()).pathname);});
+  await page.addInitScript(()=>{window.shift=0;new PerformanceObserver(list=>{for(const e of list.getEntries())window.shift+=e.value;}).observe({type:'layout-shift',buffered:true});});
+  await page.goto('https://web.orderfly.dk/',{waitUntil:'load'});
+  await page.locator('[flowappz-cookie-popup]').waitFor();await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(500);
+  assert.deepEqual([...new Set(fonts)].sort(),['/_light/figtree.woff2','/_light/oswald.woff2']);
+  assert.ok(await page.evaluate(()=>window.shift)<0.05,'layout shift');
+  assert.match(await page.locator('.lh-about p a').first().evaluate(n=>getComputedStyle(n).textDecorationLine),/underline/);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close();}
+});
