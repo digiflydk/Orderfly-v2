@@ -119,6 +119,7 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
       ['Bruger I svinekød?', 'Nej. Vi bruger kalveskinke og kalkunbacon i stedet.'],
       ['Serverer I alkohol?', 'Nej, vi serverer ikke alkohol. Vi har mocktails, sodavand og kaffe.'],
       ['Kan man få halal takeaway på Amager?', 'Ja, du kan bestille hele menukortet online til afhentning eller levering på Amager.'],
+      ['Kan jeg spise iftar hos Esmeralda under ramadan?', 'Ja, vi har åbent alle dage til kl. 22.00. Se <a href="/ramadan">ramadan 2027 hos Esmeralda</a>.'],
     ],
   }),
   '/glutenfri-pizza-amager': landing({

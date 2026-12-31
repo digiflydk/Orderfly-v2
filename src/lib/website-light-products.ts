@@ -4,7 +4,7 @@
 // pinned HTML (texts, facts, prices, images and links); /ramadan and /weekendbrunch have their own short text. If a page no longer
 // has what is read from it, it throws instead of serving a half page (see website-light-design.ts).
 import type { LightGroup } from '@/lib/website-light-design';
-import { sourceChanged } from '@/lib/website-light-shared';
+import { sourceChanged, faqSection } from '@/lib/website-light-shared';
 
 const PRODUCTS = ['halal-kylling-frostpizza', 'halal-pepperoni-frostpizza', 'halal-sucuk-frostpizza', 'halal-kebab-frostpizza', 'tiramisu'].map(slug => `/produkter/${slug}`);
 const PATHS = new Set(['/produkter', '/ramadan', '/weekendbrunch', ...PRODUCTS]);
@@ -104,14 +104,20 @@ ${listOpen} class="lh-retailers">${retailers.map(([, chain, city, address, href,
 </main>`;
 }
 
-/** /ramadan: the 2027 menus are not decided yet, so the page has no menus, prices or serving dates; the visit card is the pinned one. */
+/** /ramadan: the 2027 menus are not decided yet, so the page says only what is settled: expected dates, sunset, opening hours, halal and the ordinary menu card; the visit card is the pinned one. */
 function ramadan(html: string) {
   const [, title, lead, maps, action] = one(html, /<div class="heading-style-h3">([^<]*)<\/div><p class="paragraph-121">([^<]*)<\/p><a [^>]*href="([^"]+)"[^>]*><div>([^<]*)<\/div><\/a>/g, 'visit card');
   const [, photo, alt] = one(html, /<img src="([^"]+)" loading="lazy" alt="([^"]*)" class="card_overlay-image"\/>/g, 'visit photo');
   return `<main id="lh-main">
 <section class="lh-page lh-rich lh-campaign"><h1 class="lh-serif">Ramadan 2027 på Amager</h1>
-<p>Ramadan 2027 forventes at begynde omkring den 8. februar. Vores menuer til ramadan er på vej, og de kommer her på siden, så snart de er klar.</p>
-<p>Alt vores kød er 100 % halal, og du kan altid vælge fra vores <a href="/pages/menukort">almindelige menukort</a>.</p>
+<p>Bryd fasten hos Esmeralda på Albaniensgade 6, få minutter fra Lergravsparken Metro. Alt vores kød er 100 % halal, og vi serverer ikke alkohol.</p>
+<p>Ramadan 2027 forventes at begynde omkring den 8. februar og slutte omkring den 9. marts. Datoerne afhænger af månen. I København går solen ned omkring kl. 17 i begyndelsen af ramadan og omkring kl. 18 i slutningen, så der er god tid til at spise iftar hos os inden kl. 22.</p>
+<h2 class="lh-serif">Iftar i restauranten</h2>
+<p>Book bord til kort før solnedgang, så I sidder klar, når fasten brydes. Vælg fra vores <a href="/pages/menukort">menukort</a> med <a href="/menu/pizza">stenovnspizza</a>, <a href="/menu/pasta">pasta</a>, <a href="/menu/burger">burgere</a> og <a href="/menu/a-la-carte">steaks</a>. Er I 9 eller flere, så ring til os på <a href="tel:+4532505040">32 50 50 40</a>.</p>
+<h2 class="lh-serif">Iftar derhjemme</h2>
+<p>Bestil online, og hent maden selv, eller få den <a href="/takeaway-amager">leveret på Amager</a>. Bestil i god tid før solnedgang.</p>
+<h2 class="lh-serif">Menuer til ramadan</h2>
+<p>Vores menuer til ramadan 2027 er ikke klar endnu. De kommer her på siden, så snart de er på plads. Indtil da gælder vores almindelige menukort.</p>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="/bordbooking">Book bord</a></div>
 </section>
 <section class="lh-sand lh-section" aria-labelledby="lh-visit-h"><div class="lh-wrap lh-split lh-visit">
@@ -119,6 +125,12 @@ function ramadan(html: string) {
 <div class="lh-actions"><a class="lh-btn lh-btn--accent" href="${maps}">${sentence(action)}</a></div></div>
 <img src="${photo}" alt="${alt}" loading="lazy" width="1020" height="1020">
 </div></section>
+${faqSection([
+    ['Hvornår er det ramadan i 2027?', 'Ramadan forventes at begynde omkring den 8. februar og slutte omkring den 9. marts 2027. Datoerne afhænger af månen.'],
+    ['Kan jeg spise iftar hos Esmeralda?', 'Ja. Vi har åbent alle dage kl. 11.00–22.00, og du vælger fra vores almindelige menukort.'],
+    ['Er maden halal?', 'Ja, alt kød hos Esmeralda er 100 % halal-certificeret, og vi serverer ikke alkohol.'],
+    ['Har I en særlig ramadan-menu?', 'Vi arbejder på menuerne til 2027. De kommer her på siden, så snart de er klar.'],
+  ])}
 </main>`;
 }
 

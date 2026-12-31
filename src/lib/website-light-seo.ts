@@ -45,8 +45,8 @@ const PAGE_SEO: Readonly<Record<string, Seo>> = {
     description: 'Stenovnspizza, pasta, burgere og steaks hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Bestil takeaway og levering, eller book bord online.',
   },
   '/ramadan': {
-    title: 'Ramadan 2027 på Amager | Halal restaurant | Esmeralda',
-    description: 'Menuerne til ramadan 2027 er på vej hos Esmeralda på Albaniensgade 6, Amager. Alt kød er 100 % halal. Se menukortet, eller book bord online.',
+    title: 'Ramadan 2027 på Amager | Iftar og halal mad | Esmeralda',
+    description: 'Spis iftar hos Esmeralda på Albaniensgade 6, Amager. Alt kød er 100 % halal, og vi serverer ikke alkohol. Book bord, eller bestil maden med hjem.',
   },
   '/weekendbrunch': {
     title: 'Weekendbrunch holder pause | Esmeralda Pizza Amager',
