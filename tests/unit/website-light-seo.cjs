@@ -84,6 +84,15 @@ test('the pasta page guides to all nine dishes with its own questions, and no pa
  for(const path of ['/menu','/menu/pasta','/dishes/25-spaghetti-alla-carbonara']){const html=await page(path);assert.ok(html.includes('Spaghetti med kalkunbacon')&&!html.includes('Bolognese med kalkunbacon'),path);}
 });
 
+test('every page names today\'s chefs, Susan and Dev, and no page the former Italian chef',async()=>{
+ for(const path of Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)))
+  assert.doesNotMatch(await page(path),/Antonio|taliensk(?:e)? kok\b/,path);
+ const faq=await page('/faq');
+ for(const text of ['<p>Vores kokke, Susan og Dev, og resten af køkkenteamet tilbereder','Susan, Dev og resten af teamet serverer pizza','<p>Susan, Dev og resten af Esmeraldas køkkenteam'])assert.ok(faq.includes(text),text);
+ assert.ok((await page('/')).includes('Vores kokke, Susan og Dev, bager'));assert.ok((await page('/om-esmeralda-pizza')).includes('viderefører vores kokke, Susan og Dev, de klassiske'));
+ assert.ok((await page('/menu')).includes('lavet af vores kokke Susan og Dev med råvarer'));
+});
+
 test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
  const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
  assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);

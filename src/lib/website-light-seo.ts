@@ -130,6 +130,7 @@ const OUTDATED_FACTS: Readonly<Record<string, readonly (readonly [from: string, 
   '/kontakt': [['https://order.site/esmeralda-amager', 'https://esmeralda.dully.io/']],
 };
 
+<<<<<<< HEAD
 /** Today's prices in the structured data and the dish cards of a menu page. */
 function menuPrices(path: string, html: string) {
   for (const [name, from, slug, count] of MENU_PRICE_CHANGES[path] ?? []) {
@@ -143,6 +144,19 @@ function menuPrices(path: string, html: string) {
 /** The pinned page at `path` with today's search engine head. */
 export function seoSource(path: string, html: string): string {
   html = menuPrices(path, html);
+=======
+/** The pinned pages name one Italian chef or another; the chefs are Susan and Dev (owner, 2026-12-31). */
+export const currentChefs = (html: string) => html
+  .replace(/([Vv])ores (?:autentiske )?(?:italienske )?kok,? (?:Antonio|Susan)\b,?/g, '$1ores kokke, Susan og Dev,')
+  .replaceAll('Susan og resten', 'Susan, Dev og resten').replaceAll('Antonio holder', 'de holder')
+  .replace(/(Esmeraldas|af) italienske kok Antonio/g, (_, whose) => `${whose === 'af' ? 'af vores' : whose} kokke Susan og Dev`)
+  .replace(/([Vv]ores (?:passionerede )?)italienske kok\b/g, '$1kokke')
+  .replace(/"employee": \{[^}]*\},\s*/, '');
+
+/** The pinned page at `path` with today's search engine head. */
+export function seoSource(path: string, pinned: string): string {
+  const html = currentChefs(pinned);
+>>>>>>> origin/main
   const at = html.indexOf('</head>');
   if (at < 0) return sourceChanged('page head');
   let head = html.slice(0, at), body = html.slice(at);
