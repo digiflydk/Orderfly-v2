@@ -82,7 +82,7 @@ const home = (now: Date) => `<main id="lh-main">
 <div class="lh-hero__text">
 <p class="lh-kicker">Esmeralda Pizza &amp; Restaurant · Lige ved Lergravsparken</p>
 <h1 class="lh-serif">Pizza og italiensk restaurant på Amager</h1>
-<p class="lh-hero__lead lh-muted">Oplev autentisk italiensk mad på Amager lavet af vores italienske kok – spis i restauranten, hent selv eller få det leveret.</p>
+<p class="lh-hero__lead lh-muted">Oplev autentisk italiensk mad på Amager lavet af vores kokke – spis i restauranten, hent selv eller få det leveret.</p>
 <div class="lh-actions"><a class="lh-btn lh-btn--accent lh-btn--lg" href="${ORDER}">Bestil her</a><a class="lh-btn lh-btn--lg" href="/pages/menukort">Se menukortet</a></div>
 </div>
 ${homeOffer(now)}
@@ -141,7 +141,7 @@ ${homeOffer(now)}
 <h2 id="lh-about-h" class="lh-serif lh-h2" style="margin-bottom:24px">Ægte italiensk håndværk og råvarer i topkvalitet</h2>
 <div class="lh-about">
 <div style="display:flex;flex-direction:column;gap:16px">
-<p>Hos Esmeralda Pizza kombinerer vi stolte italienske traditioner med moderne kvalitet. Vores kokke bager sprøde stenovnspizzaer i vores gas-stenovn og serverer saftige Black Angus steaks samt bl.a. hjemmelavede burgere og frisk pasta. Som <a href="/italiensk-restaurant-amager">italiensk restaurant på Amager</a> går vi aldrig på kompromis med smagen. Uanset om du vil spise i vores hyggelige omgivelser i København S eller ønsker hurtig pizza levering, er vi klar til at servere en bid af Italien for dig.</p>
+<p>Hos Esmeralda Pizza kombinerer vi stolte italienske traditioner med moderne kvalitet. Vores kokke, Susan og Dev, bager sprøde stenovnspizzaer i vores gas-stenovn og serverer saftige Black Angus steaks samt bl.a. hjemmelavede burgere og frisk pasta. Som <a href="/italiensk-restaurant-amager">italiensk restaurant på Amager</a> går vi aldrig på kompromis med smagen. Uanset om du vil spise i vores hyggelige omgivelser i København S eller ønsker hurtig pizza levering, er vi klar til at servere en bid af Italien for dig.</p>
 <h3 class="lh-serif" style="font-size:22px">Nem og hurtig take away på hele Amager</h3>
 <p>Vi leverer til hele Amagerbro, Islands Brygge og resten af Amager. Bestil din <a href="/takeaway-amager">takeaway på Amager</a> online her på siden og få maden leveret direkte fra vores køkken. Vi er stolte af at være det foretrukne pizzaria på Amager for dem, der sætter pris på friske råvarer og god service.</p>
 <h3 class="lh-serif" style="font-size:22px">Bestil din mad direkte her og spar gebyrerne</h3>
