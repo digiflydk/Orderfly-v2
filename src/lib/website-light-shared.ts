@@ -3,3 +3,16 @@
 export const sourceChanged = (what: string): never => { throw new Error(`Light design source changed: ${what}`); };
 export const backLink = (href: string, label: string) =>
   `<a class="lh-back" href="${href}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${label}</a>`;
+
+/** A page without a pinned page of its own (OFFER_PAGES in website-light-offers.ts). */
+export type Offer = { title: string; description: string; image: string; name: string; faq: [string, string][]; main: string };
+
+export const faqSection = (faq: readonly (readonly [string, string])[]) => `<section class="lh-page lh-info" aria-labelledby="lh-faq-h">
+<h2 id="lh-faq-h" class="lh-serif lh-h2">Spørgsmål og svar</h2>
+<div class="lh-faq">${faq.map(([q, a]) => `
+<details class="lh-faq__item"><summary><h3>${q}</h3></summary><div class="lh-faq__a"><p>${a}</p></div></details>`).join('')}
+</div></section>`;
+export const details = (rows: [string, string][]) => `<dl class="lh-details">${rows.map(([label, value]) => `<div><dt class="lh-kicker">${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+export const visit = (title: string, text: string, actions: string) => `<section class="lh-sand lh-section" aria-labelledby="lh-book-h"><div class="lh-wrap lh-split">
+<div class="lh-split__text"><h2 id="lh-book-h" class="lh-serif lh-h2">${title}</h2><p class="lh-muted">${text}</p>
+<div class="lh-actions">${actions}</div></div>`;

@@ -4,6 +4,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {homeOffer,offerPage,OFFER_PAGES}=loadTs('src/lib/website-light-offers.ts');
+const {LANDING_PAGES}=loadTs('src/lib/website-light-landing.ts');
 const {lightPage}=loadTs('src/lib/website-light-design.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
@@ -12,7 +13,7 @@ const live=async p=>{process.env.ESMERALDA_PUBLIC_ENABLED='true';try{return awai
 const head=html=>html.slice(0,html.indexOf('</head>'));
 const count=(html,text)=>html.split(text).length-1;
 
-test('both offer pages are served on both hosts with their own title, description, canonical, image and structured data',async()=>{
+test('all offer and landing pages are served on both hosts with their own title, description, canonical, image and structured data',async()=>{
  for(const [path,offer] of Object.entries(OFFER_PAGES)){
   for(const response of [await live(path),await server.webDesignPreviewResponse(req(path,'web.orderfly.dk'))]){
    assert.equal(response.status,200,path);
@@ -45,7 +46,23 @@ test('offer facts: Pizza Pazza names the six pizzas and where it applies; the th
  assert.ok(pazza.includes('Gælder ikke ved levering')&&pazza.includes('Afhentning og i restauranten'));
  assert.ok(three.includes('<p class="lh-kicker">Med pizza eller pasta</p><p class="lh-offer__price lh-serif">149 kr.</p>')&&three.includes('<p class="lh-kicker">Med entrecote</p><p class="lh-offer__price lh-serif">199 kr.</p>')&&three.includes('<strong>Menu 199 kr.:</strong> entrecote med pommes frites og sauce')&&three.includes('Kun i restauranten ved bordbooking')&&three.includes('href="/bordbooking"'));
  assert.ok(three.includes('src="/_campaign/3-retter-hero.webp"'));
- for(const file of ['3-retter-hero','pizza-pazza']){const image=await live(`/_campaign/${file}.webp`);assert.equal(image.status,200,file);assert.equal(image.headers.get('content-type'),'image/webp',file);}
+ for(const file of ['3-retter-hero','pizza-pazza','italiensk-restaurant','takeaway','halal','glutenfri','pasta']){const image=await live(`/_campaign/${file}.webp`);assert.equal(image.status,200,file);assert.equal(image.headers.get('content-type'),'image/webp',file);}
+});
+
+test('landing pages: short unique head, working links, in the sitemap and linked from every footer',async()=>{
+ const paths=Object.keys(LANDING_PAGES),sitemap=await (await live('/sitemap.xml')).text(),home=await (await live('/')).text(),heads=new Set();
+ assert.equal(paths.length,4);
+ for(const path of paths){
+  const offer=LANDING_PAGES[path],text=value=>value.replace(/&amp;/g,'&');
+  assert.ok(text(offer.title).length<=70&&text(offer.description).length<=160,path);heads.add(offer.title).add(offer.description);
+  assert.ok(sitemap.includes(`<loc>https://www.esmeraldapizza.dk${path}</loc>`)&&home.slice(home.indexOf('<footer')).includes(`href="${path}"`),path);
+  assert.doesNotMatch(offer.main,/brunch|øl\b|vin\b|cocktail(?<!mocktail)/i,path);
+  for(const [,href] of offer.main.matchAll(/href="(\/[^"]*)"/g))assert.equal((await live(href)).status,200,href);
+ }
+ assert.equal(heads.size,8);
+ // The gluten-free page warns about flour in the kitchen, also in the answer search engines show.
+ const gluten=LANDING_PAGES['/glutenfri-pizza-amager'];
+ assert.match(gluten.main,/ikke love, at den er helt fri for spor af gluten/);assert.match(gluten.faq.find(([q])=>q.includes('cøliaki'))[1],/spor af gluten/);
 });
 
 test('the homepage hero shows Pizza Pazza on Monday and Tuesday in Copenhagen and the three-course menu otherwise',()=>{

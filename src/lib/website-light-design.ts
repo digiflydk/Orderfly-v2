@@ -14,11 +14,16 @@ import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
 import { offerPages, homeOffer } from '@/lib/website-light-offers';
 
-/** Campaign images served from preview/esmeralda/campaign: the homepage card and the three-course hero. */
+/** Images served from preview/esmeralda/campaign for the homepage and the pages without a pinned page. */
 export const CAMPAIGN_IMAGES: Readonly<Record<string, string>> = {
   '/_campaign/3-retter-149-1200.webp': '3-retter-149-1200.webp',
   '/_campaign/3-retter-hero.webp': '3-retter-hero.webp',
   '/_campaign/pizza-pazza.webp': 'pizza-pazza.webp',
+  '/_campaign/italiensk-restaurant.webp': 'italiensk-restaurant.webp',
+  '/_campaign/takeaway.webp': 'takeaway.webp',
+  '/_campaign/halal.webp': 'halal.webp',
+  '/_campaign/glutenfri.webp': 'glutenfri.webp',
+  '/_campaign/pasta.webp': 'pasta.webp',
 };
 
 /** A group of subpages: which paths it owns and the light <main> built from that page's pinned HTML. */
@@ -55,8 +60,8 @@ const footer = `<footer class="lh-footer"><div class="lh-wrap">
 <div class="lh-footer__grid">
 <div>${logo('/_light/logo-light.png', 150, 32)}<p style="margin-top:14px">En bid af det italienske køkken i hjertet af Amager</p>
 <div class="lh-social"><a href="https://www.facebook.com/esmeraldapizza" aria-label="Facebook"><img src="${asset('942b444834cc516189253f8f.svg')}" alt=""></a><a href="https://www.instagram.com/esmeraldapizza.dk" aria-label="Instagram"><img src="${asset('77bbdad7cbe18df8c75a6bd2.svg')}" alt=""></a><a href="https://www.tiktok.com/@esmeraldapizza.dk" aria-label="TikTok"><img src="${asset('ff1e7da5bf5b4fcaf710ab4c.svg')}" alt=""></a></div></div>
-<nav aria-labelledby="lh-f-menu"><h2 id="lh-f-menu">Menu</h2><ul><li><a href="/menu/pizza">Pizza</a></li><li><a href="/menu/burger">Burgere</a></li><li><a href="/menu/pasta">Pasta</a></li><li><a href="/menu/a-la-carte">A la carte</a></li><li><a href="/3-retters-menu">3 retters menu</a></li><li><a href="/pizza-pazza">Pizza Pazza</a></li></ul></nav>
-<nav aria-labelledby="lh-f-info"><h2 id="lh-f-info">Information</h2><ul><li><a href="/om-esmeralda-pizza">Om Esmeralda</a></li><li><a href="/produkter">Produkter</a></li><li><a href="/kontakt">Kontakt</a></li><li><a href="/bordbooking">Book bord</a></li><li><a href="/faq">FAQ</a></li><li><a href="/nyhedsbrev">Tilmeld nyhedsbrev</a></li><li><a href="https://www.findsmiley.dk/1516306">Kontrolrapport</a></li><li><a href="${CLUB}">Esmeralda Pizza Club</a></li></ul></nav>
+<nav aria-labelledby="lh-f-menu"><h2 id="lh-f-menu">Menu</h2><ul><li><a href="/menu/pizza">Pizza</a></li><li><a href="/menu/burger">Burgere</a></li><li><a href="/menu/pasta">Pasta</a></li><li><a href="/menu/a-la-carte">A la carte</a></li><li><a href="/3-retters-menu">3 retters menu</a></li><li><a href="/pizza-pazza">Pizza Pazza</a></li><li><a href="/glutenfri-pizza-amager">Glutenfri pizza</a></li><li><a href="/takeaway-amager">Takeaway og levering</a></li></ul></nav>
+<nav aria-labelledby="lh-f-info"><h2 id="lh-f-info">Information</h2><ul><li><a href="/om-esmeralda-pizza">Om Esmeralda</a></li><li><a href="/italiensk-restaurant-amager">Italiensk restaurant</a></li><li><a href="/halal-restaurant-amager">Halal restaurant</a></li><li><a href="/produkter">Produkter</a></li><li><a href="/kontakt">Kontakt</a></li><li><a href="/bordbooking">Book bord</a></li><li><a href="/faq">FAQ</a></li><li><a href="/nyhedsbrev">Tilmeld nyhedsbrev</a></li><li><a href="https://www.findsmiley.dk/1516306">Kontrolrapport</a></li><li><a href="${CLUB}">Esmeralda Pizza Club</a></li></ul></nav>
 <div><h2>Adresse</h2><ul><li><a href="https://maps.app.goo.gl/Dikr6qZoRsSUeesa6">Esmeralda Pizza &amp; Restaurant<br>Albaniensgade 6<br>2300 København S</a></li><li>Tlf: <a href="tel:+4532505040">+45 32 50 50 40</a></li><li>Email: <a href="mailto:info@esmeraldapizza.dk">info@esmeraldapizza.dk</a></li><li>Digifly ApS · Cvr: <a href="https://cvrapi.dk/virksomhed/dk/d2dk-invest-aps/43429256">43429256</a></li></ul></div>
 </div>
 <div class="lh-legal"><span>© 2026 Digifly ApS. Alle rettigheder forbeholdes.</span><a href="/privatlivspolitik">Privatlivspolitik</a><a href="/handelsbetingelser">Handelsbetingelser</a><a href="#" flowappz-cookie-command="manage-settings">Cookieindstillinger</a></div>
@@ -136,16 +141,16 @@ ${homeOffer(now)}
 <h2 id="lh-about-h" class="lh-serif lh-h2" style="margin-bottom:24px">Ægte italiensk håndværk og råvarer i topkvalitet</h2>
 <div class="lh-about">
 <div style="display:flex;flex-direction:column;gap:16px">
-<p>Hos Esmeralda Pizza kombinerer vi stolte italienske traditioner med moderne kvalitet. Vores italienske kok, Antonio, bager sprøde stenovnspizzaer i vores gas-stenovn og serverer saftige Black Angus steaks samt bl.a. hjemmelavede burgere og frisk pasta. Som en af de førende italienske restauranter på Amager går vi aldrig på kompromis med smagen. Uanset om du vil spise i vores hyggelige omgivelser i København S eller ønsker hurtig pizza levering, er vi klar til at servere en bid af Italien for dig.</p>
+<p>Hos Esmeralda Pizza kombinerer vi stolte italienske traditioner med moderne kvalitet. Vores italienske kok, Antonio, bager sprøde stenovnspizzaer i vores gas-stenovn og serverer saftige Black Angus steaks samt bl.a. hjemmelavede burgere og frisk pasta. Som <a href="/italiensk-restaurant-amager">italiensk restaurant på Amager</a> går vi aldrig på kompromis med smagen. Uanset om du vil spise i vores hyggelige omgivelser i København S eller ønsker hurtig pizza levering, er vi klar til at servere en bid af Italien for dig.</p>
 <h3 class="lh-serif" style="font-size:22px">Nem og hurtig take away på hele Amager</h3>
-<p>Vi leverer til hele Amagerbro, Islands Brygge og resten af Amager. Bestil din take away online her på siden og få maden leveret direkte fra vores køkken. Vi er stolte af at være det foretrukne pizzaria på Amager for dem, der sætter pris på friske råvarer og god service.</p>
+<p>Vi leverer til hele Amagerbro, Islands Brygge og resten af Amager. Bestil din <a href="/takeaway-amager">takeaway på Amager</a> online her på siden og få maden leveret direkte fra vores køkken. Vi er stolte af at være det foretrukne pizzaria på Amager for dem, der sætter pris på friske råvarer og god service.</p>
 <h3 class="lh-serif" style="font-size:22px">Bestil din mad direkte her og spar gebyrerne</h3>
 <p>Vi anbefaler, at du bestiller din mad direkte gennem vores hjemmeside. Det sikrer dig de skarpeste priser, og vi kan levere din yndlingsmad endnu hurtigere. Du kan også vælge at afhente i restauranten.</p>
 </div>
 <div style="display:flex;flex-direction:column;gap:16px"><h3 class="lh-serif" style="font-size:22px">Hvorfor vælge Esmeralda Pizza?</h3>
 <ul>
 <li><b>Hjemmelavet kvalitet:</b> Vores dej langtidshæves for den perfekte bund, og vi bruger kun udvalgte råvarer af høj kvalitet.</li>
-<li><b>Stort udvalg:</b> Fra klassiske pizzaer, steak og burgere til lækre pastaretter og tiramisu.</li>
+<li><b>Stort udvalg:</b> Fra klassiske pizzaer, steak og burgere til lækre <a href="/menu/pasta">pastaretter</a> og tiramisu.</li>
 <li><b>Hurtig levering:</b> Bestil direkte hos os for hurtig levering på hele Amager eller afhent selv i restauranten.</li>
 <li><b>Spis i hyggelige omgivelser:</b> Nyd din mad i vores restaurant – uanset om det bare er dig, eller I er et stort selskab.</li>
 </ul></div>

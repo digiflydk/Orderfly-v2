@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.30.0 | 2026-12-31 | Website SEO | The website has four new pages for what guests search for on Amager: Italian restaurant, takeaway and delivery with the current offers, halal restaurant and gluten-free pizza (+30 kr. on every pizza). The pasta page has a guide to all nine dishes and answers to common questions, and the carbonara is no longer described as a bolognese. |
 | 1.29.2 | 2026-12-31 | Website | On the homepage three-course card, "Se 3-retters menuen" is now a white outlined button like "Se menukortet". |
 | 1.29.1 | 2026-12-31 | Website SEO | The website now points Google to the right Esmeralda profile everywhere, and the hidden page data on the About and Contact pages uses the current order page, booking page and prices. |
 | 1.29.0 | 2026-12-31 | Website SEO | The website is tidied up for Google: the homepage heading says pizza and Italian restaurant on Amager, the pizza, pasta, burger and steak pages have their own introductions, dish pages show the price, the Ramadan page no longer shows the 2026 menus and dates, weekend brunch is marked as on hold, the stamp card text says 60 kr., and the near-empty drink and dip pages are kept out of Google. |

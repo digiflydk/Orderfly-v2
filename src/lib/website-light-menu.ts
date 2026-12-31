@@ -97,7 +97,7 @@ function category(path: string, html: string) {
 ${backLink(backTo[1], backTo[2])}
 <div class="lh-mhead"><p class="lh-kicker">Menukort</p><h1 class="lh-serif">${own?.h1 ?? first(page, /<h1 class="menu-category-heading">([^<]+)<\/h1>/, 'category h1')}</h1>${description ? `<div class="lh-mlead lh-muted">${description}</div>` : ''}</div>
 <div class="lh-mgrid">${cards.join('')}</div>
-</main>`;
+${own?.more ?? ''}</main>`;
 }
 
 /** /dishes/<slug>: one dish with its recommendations. */
