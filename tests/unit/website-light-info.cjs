@@ -3,6 +3,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {lightPage,currentHours}=loadTs('src/lib/website-light-design.ts');
+const {seoSource}=loadTs('src/lib/website-light-seo.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
@@ -32,7 +33,10 @@ for(const [path,region] of Object.entries(REGIONS))test(`${path}: light page kee
  assert.deepEqual(links(now),links(old),'same links in the same order');
  assert.doesNotMatch(now,/class="(?!lh-|w-embed")[^"]*"/,'no Webflow classes left in the new main');
  for(const kept of ['flowappz-cookie-consent-container="true"','flowappz-cookie-command="manage-settings"'])assert.ok(html.includes(kept),kept);
- const head=pinned(path).slice(0,pinned(path).indexOf('<body'));
+ // Only the structured data may differ from the pinned head (tests/unit/website-light-seo.cjs checks its facts).
+ const headOf=h=>h.slice(0,h.indexOf('<body')),noLd=h=>h.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g,'');
+ const head=headOf(seoSource(path,pinned(path)));
+ assert.equal(noLd(head),noLd(headOf(pinned(path))),'pinned head kept outside the structured data');
  assert.ok(html.startsWith(head.slice(0,head.indexOf('</head>'))),'pinned head kept');
  const prod=await live(path);assert.equal(prod.status,200);
  assert.equal(await prod.text(),html,'production serves the same light page');
