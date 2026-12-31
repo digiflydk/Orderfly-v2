@@ -51,3 +51,4 @@ Baseline from Google Search Console, 30 September to 29 December 2026: 1,501 cli
 - **`/menu/pasta`** has a guide that links to all nine dishes, a photo and questions below the dishes (`more` in `CATEGORY_SEO`).
 - `seoSource` corrects the pinned carbonara text, which called the dish a bolognese.
 - Photos: the owner's own from 2026-12-22, in `preview/esmeralda/campaign`.
+- **Chefs** (1.30.1): the pinned pages name two different chefs. `unnamedChefs` replaces both names with "vores kokke" on every page, in text, image descriptions and structured data, the wording the owner chose for the welcome emails.

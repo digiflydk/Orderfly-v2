@@ -72,6 +72,13 @@ test('the pasta page guides to all nine dishes with its own questions, and no pa
  for(const path of ['/menu','/menu/pasta','/dishes/25-spaghetti-alla-carbonara']){const html=await page(path);assert.ok(html.includes('Spaghetti med kalkunbacon')&&!html.includes('Bolognese med kalkunbacon'),path);}
 });
 
+test('no page names a chef: the pinned pages contradict each other, the website says "vores kokke"',async()=>{
+ for(const path of Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)))
+  assert.doesNotMatch(await page(path),/Antonio|Susan/,path);
+ const faq=await page('/faq');
+ for(const text of ['<p>Vores kokke og resten af køkkenteamet tilbereder','Vores kokke og resten af teamet serverer pizza','Vores kokke og resten af Esmeraldas køkkenteam'])assert.ok(faq.includes(text),text);
+});
+
 test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
  const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
  assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);

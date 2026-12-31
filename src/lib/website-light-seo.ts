@@ -123,8 +123,15 @@ const OUTDATED_FACTS: Readonly<Record<string, readonly (readonly [from: string, 
   '/kontakt': [['https://order.site/esmeralda-amager', 'https://esmeralda.dully.io/']],
 };
 
+/** The pinned pages name two different chefs; the website says "vores kokke" (owner's wording). */
+export const unnamedChefs = (html: string) => html
+  .replace(/([Vv])ores (?:autentiske )?(?:italienske )?kok,? (?:Antonio|Susan),?/g, '$1ores kokke')
+  .replaceAll('Esmeraldas italienske kok Antonio', 'Esmeraldas kokke').replaceAll('af italienske kok Antonio', 'af vores kokke')
+  .replaceAll('Antonio holder', 'de holder').replaceAll('Susan og', 'Vores kokke og');
+
 /** The pinned page at `path` with today's search engine head. */
-export function seoSource(path: string, html: string): string {
+export function seoSource(path: string, pinned: string): string {
+  const html = unnamedChefs(pinned);
   const at = html.indexOf('</head>');
   if (at < 0) return sourceChanged('page head');
   let head = html.slice(0, at), body = html.slice(at);
