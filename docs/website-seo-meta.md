@@ -39,5 +39,6 @@ Each page gets a `<title>`, `meta description`, Open Graph title, description, t
 - **`/ramadan`**: the 2026 menus, prices and dates are gone from the page and its structured data. The 2027 menus are not decided yet; add them in `ramadan()` in `website-light-products.ts`.
 - **`/weekendbrunch`**: brunch is on hold (owner, 2026-12-31), and the page says so (`BRUNCH_PAUSE`). The pinned page is still the source of the offer pages.
 - **`/book-bord`** redirects permanently (308, was 307) to `/bordbooking` and is left out of the sitemap, which now has 83 addresses.
+- **Outdated structured data** (`OUTDATED_FACTS`, 1.29.1): `/om-esmeralda-pizza` and `/kontakt` pointed to an old Google Maps profile, the old order site, a missing booking page and old prices. They now use the profile the owner confirmed (cid 16377112298739895398), Dully, `/bordbooking` and `DISH_PRICES`.
 
 Baseline from Google Search Console, 30 September to 29 December 2026: 1,501 clicks; "pizza amager" 1,753 impressions, 9 clicks, position 9.3; "italiensk restaurant amager" 485, 2, 12.5. Tests: `tests/unit/website-light-seo.cjs`.

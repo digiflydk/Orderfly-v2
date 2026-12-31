@@ -76,3 +76,13 @@ test('a changed head fails closed',()=>{
  assert.throws(()=>seoSource('/',pinned('/').replace('</title>','')),/source changed/);
  assert.throws(()=>seoSource('/menu',pinned('/menu').replace('"aggregateRating"','"rating"')),/source changed/);
 });
+
+test('structured data points to the right Google profile, order and booking pages with current prices',async()=>{
+ for(const path of Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)))
+  assert.doesNotMatch(await page(path),/15944159392771879762|order\.site|\/bookbord/,path);
+ const about=ld(await page('/om-esmeralda-pizza')).flatMap(data=>data['@graph']??data).find(data=>data['@type']==='Restaurant');
+ assert.equal(about.hasMap,'https://www.google.com/maps?cid=16377112298739895398');assert.ok(about.sameAs.includes(about.hasMap));
+ assert.deepEqual(about.potentialAction.map(a=>a.target.urlTemplate),['https://esmeralda.dully.io/','https://www.esmeraldapizza.dk/bordbooking']);
+ assert.deepEqual(about.makesOffer.map(o=>Number(o.itemOffered.offers.price)),['46-black-angus-steak','39-esmeralda-burger','7-rocco','24-spaghetti-alla-bolognese'].map(slug=>DISH_PRICES[slug]));
+ assert.throws(()=>seoSource('/kontakt',pinned('/kontakt').replaceAll('order.site','x.site')),/seo fact/);
+});
