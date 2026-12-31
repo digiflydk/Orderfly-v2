@@ -7,8 +7,8 @@ export const backLink = (href: string, label: string) =>
 /** A page without a pinned page of its own (OFFER_PAGES in website-light-offers.ts). */
 export type Offer = { title: string; description: string; image: string; name: string; faq: [string, string][]; main: string };
 
-export const faqSection = (faq: readonly (readonly [string, string])[]) => `<section class="lh-page lh-info" aria-labelledby="lh-faq-h">
-<h2 id="lh-faq-h" class="lh-serif lh-h2">Spørgsmål og svar</h2>
+export const faqSection = (faq: readonly (readonly [string, string])[], title = 'Spørgsmål og svar') => `<section class="lh-page lh-info" aria-labelledby="lh-faq-h">
+<h2 id="lh-faq-h" class="lh-serif lh-h2">${title}</h2>
 <div class="lh-faq">${faq.map(([q, a]) => `
 <details class="lh-faq__item"><summary><h3>${q}</h3></summary><div class="lh-faq__a"><p>${a}</p></div></details>`).join('')}
 </div></section>`;

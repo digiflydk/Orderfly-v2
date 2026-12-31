@@ -62,7 +62,7 @@ test('home, category and campaign pages have one short, unique title and descrip
   assert.ok(head.includes(`<meta content="${title(head)}" property="og:title"/>`)&&head.includes(`<meta content="${description(head)}" property="og:description"/>`),path);
   titles.add(title(head));assert.equal(html.split('<h1').length,2,path);
  }
- assert.equal(titles.size,7);
+ assert.equal(titles.size,11);
  const home=await page('/');
  assert.ok(home.includes('ved køb fra 60 kr.')&&!home.includes('køb fra 100 kr.'));
 });
@@ -84,6 +84,23 @@ test('the pasta page guides to all nine dishes with its own questions, and no pa
  for(const path of ['/menu','/menu/pasta','/dishes/25-spaghetti-alla-carbonara']){const html=await page(path);assert.ok(html.includes('Spaghetti med kalkunbacon')&&!html.includes('Bolognese med kalkunbacon'),path);}
 });
 
+test('the pizza, burger and steak pages have a guide with working links and today\'s prices',async()=>{
+ for(const [route,id] of [['/menu/pizza','pizza'],['/menu/burger','burger'],['/menu/a-la-carte','steak']]){
+  const html=await page(route),guide=html.slice(html.indexOf(`id="lh-${id}-h"`),html.indexOf('</main>'));
+  assert.ok(html.includes(`id="lh-${id}-h"`)&&guide.includes('Spørgsmål og svar'),route);
+  for(const [,href] of guide.matchAll(/href="(\/[^"]+)"/g))assert.equal((await get(href)).status,200,href);
+  for(const [,src] of guide.matchAll(/src="(\/[^"]+)"/g))assert.equal((await get(src)).status,200,src);
+ }
+ assert.ok((await page('/menu/burger')).includes(`Steak Burger med oksemørbrad koster ${DISH_PRICES['41-steak-burger']} kr.`));
+});
+
+test('structured data places the restaurant at Albaniensgade 6 on every page that has a position',async()=>{
+ let found=0;
+ for(const path of Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)))
+  for(const [,lat,lng] of (await page(path)).matchAll(/"latitude": ([\d.]+),\s*"longitude": ([\d.]+)/g)){found++;assert.deepEqual([lat,lng],['55.66309','12.6156'],path);}
+ assert.equal(found,3);
+});
+
 test('every page names today\'s chefs, Susan and Dev, and no page the former Italian chef',async()=>{
  for(const path of Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)))
   assert.doesNotMatch(await page(path),/Antonio|taliensk(?:e)? kok\b/,path);
@@ -95,7 +112,7 @@ test('every page names today\'s chefs, Susan and Dev, and no page the former Ita
 
 test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
  const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
- assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);
+ assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);assert.match(ramadan,/menuer til ramadan 2027 er ikke klar endnu/);assert.doesNotMatch(ramadan.slice(ramadan.indexOf('id="lh-main"'),ramadan.indexOf('</main>')),/\d+ kr\.?/);
  assert.doesNotMatch(brunch,/115 kr|149 kr\. pr\. tallerken|18\.10\.2026/);assert.match(brunch,/holder pause/);
  assert.ok(!menu.includes('aggregateRating'));assert.equal(ld(menu)[0]['@type'],'Restaurant');
 });

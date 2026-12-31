@@ -1,7 +1,8 @@
-// Landing pages for what guests search for on Amager: an Italian restaurant, takeaway and delivery, halal and
-// gluten-free pizza. They are served like the offer pages (OFFER_PAGES in website-light-offers.ts). The facts
+// Landing pages for what guests search for on Amager: an Italian restaurant, takeaway and delivery, halal,
+// gluten-free pizza and steak & fries, and two pages in English for hotel guests (lang 'en'; the header and footer stay Danish). They are served like the offer pages (OFFER_PAGES in website-light-offers.ts). The facts
 // come from /faq, the menu and the order page: a gluten-free base costs 30 kr. extra on every pizza.
 import { faqSection, details, visit, type Offer } from '@/lib/website-light-shared';
+import { DISH_PRICES } from '@/lib/website-light-seo';
 
 const ORDER = 'https://esmeralda.dully.io/';
 const ADDRESS: [string, string] = ['Hvor', '<a href="https://maps.app.goo.gl/yxacD5cSYV6m3xm67">Albaniensgade 6, 2300 København S</a>'];
@@ -11,14 +12,17 @@ const book = '<a class="lh-btn lh-btn--lg" href="/bordbooking">Book bord</a>';
 const bookFirst = '<a class="lh-btn lh-btn--accent lh-btn--lg" href="/bordbooking">Book bord</a>';
 const menu = '<a class="lh-btn lh-btn--lg" href="/pages/menukort">Se menukortet</a>';
 
+const EN_ACTIONS = `<a class="lh-btn lh-btn--accent lh-btn--lg" href="/bordbooking">Book a table</a><a class="lh-btn lh-btn--lg" href="${ORDER}">Order online</a>`;
+const EN_ADDRESS: [string, string] = ['Address', ADDRESS[1]];
+
 type Landing = Omit<Offer, 'main'> & {
   kicker: string; h1: string; lead: string; text: string; alt: string; actions: string;
   heading: string; sub: string; cards: [title: string, body: string][];
-  visit: [title: string, text: string, actions: string]; facts: [string, string][];
+  visit: [title: string, text: string, actions: string]; facts: [string, string][]; lang?: 'en';
 };
-const landing = ({ kicker, h1, lead, text, alt, actions, heading, sub, cards, visit: [visitTitle, visitText, visitActions], facts, ...offer }: Landing): Offer => ({
+const landing = ({ kicker, h1, lead, text, alt, actions, heading, sub, cards, visit: [visitTitle, visitText, visitActions], facts, lang, ...offer }: Landing): Offer => ({
   ...offer,
-  main: `<main id="lh-main">
+  main: `<main id="lh-main"${lang ? ` lang="${lang}"` : ''}>
 <section class="lh-wrap lh-hero">
 <div class="lh-hero__text">
 <p class="lh-kicker">${kicker}</p>
@@ -37,7 +41,7 @@ const landing = ({ kicker, h1, lead, text, alt, actions, heading, sub, cards, vi
 ${visit(visitTitle, visitText, visitActions)}
 ${details(facts)}
 </div></section>
-${faqSection(offer.faq)}
+${faqSection(offer.faq, lang && 'Questions and answers')}
 </main>`,
 });
 
@@ -115,6 +119,7 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
       ['Bruger I svinekød?', 'Nej. Vi bruger kalveskinke og kalkunbacon i stedet.'],
       ['Serverer I alkohol?', 'Nej, vi serverer ikke alkohol. Vi har mocktails, sodavand og kaffe.'],
       ['Kan man få halal takeaway på Amager?', 'Ja, du kan bestille hele menukortet online til afhentning eller levering på Amager.'],
+      ['Kan jeg spise iftar hos Esmeralda under ramadan?', 'Ja, vi har åbent alle dage til kl. 22.00. Se <a href="/ramadan">ramadan 2027 hos Esmeralda</a>.'],
     ],
   }),
   '/glutenfri-pizza-amager': landing({
@@ -138,6 +143,88 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
       ['Hvad koster glutenfri bund?', '30 kr. oven i prisen på pizzaen.'],
       ['Kan jeg spise pizzaen, hvis jeg har cøliaki?', 'Pizzaen laves i et køkken, hvor vi også bruger almindeligt mel, så der kan være spor af gluten. Tal med personalet, før du bestiller.'],
       ['Kan jeg få glutenfri pizza leveret?', 'Ja, vi leverer på hele Amager. Vælg glutenfri bund, når du bestiller online.'],
+    ],
+  }),
+  '/steak-fries-amager': landing({
+    title: 'Steak &amp; fries på Amager 149 kr. | Halal steak | Esmeralda',
+    description: '200 g entrecote med pommes frites og sauce til 149 kr. Alle dage fra kl. 15 hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Book bord.',
+    image: '/_campaign/steak-fries.webp', name: 'Steak & fries på Amager',
+    kicker: 'Alle dage fra kl. 15 · 149 kr.', h1: 'Steak &amp; fries på Amager',
+    lead: '200 g entrecote med pommes frites og sauce til 149 kr. Alle dage fra kl. 15.',
+    text: 'Entrecoten er et fedtmarmoreret stykke oksekød, som vi griller på lavagrill. Du får sprøde pommes frites til og vælger selv din sauce. Alt kød er halal.',
+    alt: 'Grillet entrecote med pommes frites og sauce hos Esmeralda på Amager', actions: bookFirst + menu,
+    heading: 'Vil du have mere end en hovedret?', sub: 'Vælg den hurtige steak, hele menuen eller en af de store steaks fra menukortet.',
+    cards: [
+      ['Steak &amp; fries 149 kr.', '<p class="lh-muted">200 g entrecote, pommes frites og sauce. I restauranten eller til afhentning.</p>'],
+      ['Vælg din sauce', '<ul><li>Champignonsauce</li><li>Pebersauce</li><li>Bearnaise</li></ul>'],
+      ['3 retter med steak 199 kr.', '<p class="lh-muted">Tomatsuppe eller bruschetta, steak med pommes frites og sauce, og hjemmelavet tiramisu. Kun i restauranten ved bordbooking.</p><p><a href="/3-retters-menu">Se 3-retters menuen</a></p>'],
+      ['Steaks fra menukortet', `<p class="lh-muted">Entrecote ${DISH_PRICES['43-entrecote']} kr., oksemørbrad fra ${DISH_PRICES['45-oksemorbrad']} kr. og Black Angus Steak ${DISH_PRICES['46-black-angus-steak']} kr.</p><p><a href="/menu/a-la-carte">Se steaks</a></p>`],
+    ],
+    visit: ['Spis steak på Albaniensgade 6', 'Book bord online, eller kom forbi. Vi ligger lige ved Lergravsparken Metro. Er I 9 eller flere, så ring til os på 32 50 50 40.', bookFirst + '<a class="lh-btn lh-btn--lg" href="tel:+4532505040">Ring 32 50 50 40</a>'],
+    facts: [['Pris', '149 kr.'], ['Hvornår', 'Alle dage kl. 15.00–22.00'], ADDRESS, ['Halal', 'Alt kød er halal']],
+    faq: [
+      ['Hvad koster steak &amp; fries?', '149 kr. for 200 g entrecote med pommes frites og sauce.'],
+      ['Hvornår kan jeg få steak &amp; fries?', 'Alle dage fra kl. 15. Vi har åbent til kl. 22.'],
+      ['Kan jeg få det med hjem?', 'Ja, du kan hente steak &amp; fries på Albaniensgade 6.'],
+      ['Er kødet halal?', 'Ja, alt kød hos Esmeralda er 100 % halal-certificeret.'],
+      ['Hvor ligger I?', 'Albaniensgade 6, 2300 København S, få minutter fra Lergravsparken Metro.'],
+    ],
+  }),
+  '/en': landing({
+    lang: 'en',
+    title: 'Italian Restaurant near Lergravsparken, Copenhagen | Esmeralda',
+    description: 'Stone-oven pizza, pasta, burgers and steak a short walk from Lergravsparken Metro and the hotels in Amager. All meat is halal. Open daily 11–22.',
+    image: '/_campaign/halal.webp', name: 'Italian restaurant in Amager, Copenhagen',
+    kicker: 'Albaniensgade 6 · Open every day 11 am–10 pm', h1: 'Italian restaurant in Amager, Copenhagen',
+    lead: 'Stone-oven pizza, pasta, burgers and steak, a two-minute walk from Lergravsparken Metro.',
+    text: 'Staying in Amager? Walk over for dinner, or order online and pick up your food on the way back to your hotel. All our meat is halal, and every pizza is available with a gluten-free base.',
+    alt: 'Steak with fries, stone-oven pizzas and pasta at Esmeralda in Amager, Copenhagen', actions: EN_ACTIONS,
+    heading: 'What to eat', sub: 'An Italian menu with something for everyone at the table.',
+    cards: [
+      [`Stone-oven pizza from ${DISH_PRICES['1-margherita-v']} kr.`, '<p class="lh-muted">19 pizzas, from a classic Margherita to Montanara Speciale with mushrooms and truffle sauce.</p><p><a href="/en/gluten-free-pizza-copenhagen">Gluten-free pizza</a></p>'],
+      [`Pasta from ${DISH_PRICES['24-spaghetti-alla-bolognese']} kr.`, '<p class="lh-muted">Nine dishes, including carbonara with turkey bacon, Bolognese, lasagne and spaghetti with tiger prawns.</p>'],
+      [`Burgers and steak from ${DISH_PRICES['39-esmeralda-burger']} kr.`, '<p class="lh-muted">Burgers with Danish beef, crispy chicken or grilled beef tenderloin. Steak &amp; fries for 149 kr.: 200 g ribeye with fries and mushroom, pepper or béarnaise sauce, every day from 3 pm.</p>'],
+      ['Three courses from 149 kr.', '<p class="lh-muted">Starter, pizza or pasta, and homemade tiramisu. Every day from 3 pm when you book a table.</p>'],
+    ],
+    visit: ['A short walk from your hotel', 'We are at Albaniensgade 6, between Amagerbrogade and Amager Beach Park. Coming from the city centre or the airport? Take Metro line M2 to Lergravsparken. It is about 6 minutes from Kongens Nytorv and 8 minutes from Copenhagen Airport.', EN_ACTIONS],
+    facts: [
+      ['About 5 minutes on foot', 'Sleepcph, Dahei Apartment Hotel and Nord Hotel Apartments'],
+      ['About 10 minutes on foot', 'Go Hotel City and Folk Copenhagen'],
+      ['About 15–20 minutes on foot', 'Hotel Amager, CPH Studio Hotel and Flora Apartment Hotel'],
+      EN_ADDRESS, ['Phone', '<a href="tel:+4532505040">+45 32 50 50 40</a>'],
+    ],
+    faq: [
+      ['Do I need to book?', 'No, walk-ins are welcome. We recommend booking for larger groups, and the three-course menu requires a booking.'],
+      ['When are you open?', 'Every day from 11 am to 10 pm.'],
+      ['Can you deliver to my hotel?', 'We deliver all over Amager. Enter the hotel’s address when you order online, and meet the driver at the entrance.'],
+      ['Is the food halal?', 'Yes, all our meat is 100% halal-certified.'],
+      ['Do you have vegetarian dishes?', 'Yes, four pizzas, a vegetable pasta and a Greek salad.'],
+      ['Do you serve alcohol?', 'No. We have mocktails, Italian soft drinks and coffee.'],
+      ['Is it good for children?', 'Yes, we have high chairs and a children’s menu.'],
+    ],
+  }),
+  '/en/gluten-free-pizza-copenhagen': landing({
+    lang: 'en',
+    title: 'Gluten-Free Pizza in Copenhagen | Every Pizza | Esmeralda',
+    description: 'Get any of our 19 stone-oven pizzas with a gluten-free base for 30 kr. extra. Two minutes from Lergravsparken Metro in Amager, Copenhagen.',
+    image: '/_campaign/glutenfri.webp', name: 'Gluten-free pizza in Copenhagen',
+    kicker: 'Gluten-free base for every pizza', h1: 'Gluten-free pizza in Copenhagen',
+    lead: 'Every pizza on our menu is available with a gluten-free base for 30 kr. extra.',
+    text: 'Our kitchen also uses regular wheat flour, so we cannot guarantee that the pizza is free from traces of gluten. Please talk to us before you order if you have coeliac disease.',
+    alt: 'Pepperoni pizza on a table at Esmeralda in Amager, Copenhagen', actions: EN_ACTIONS,
+    heading: 'How to order', sub: 'It works the same way in the restaurant and for takeaway.',
+    cards: [
+      ['1. Choose your pizza', '<p class="lh-muted">Any of our 19 pizzas, from Margherita to Esmeralda Speciale.</p><p><a href="/menu/pizza">See the pizzas (in Danish)</a></p>'],
+      ['2. Choose the gluten-free base', '<p class="lh-muted">Choose it when you order online, or tell our staff in the restaurant.</p>'],
+      ['3. Tell us about allergies', '<p class="lh-muted">Call us on <a href="tel:+4532505040">+45 32 50 50 40</a> if you have questions about ingredients.</p>'],
+    ],
+    visit: ['Eat here or take it to your hotel', 'Book a table at Albaniensgade 6, two minutes from Lergravsparken Metro, or order online for pickup or delivery in Amager.', EN_ACTIONS],
+    facts: [['Gluten-free base', '+30 kr. per pizza'], ['Available for', 'All 19 pizzas'], EN_ADDRESS, ['Open', 'Every day 11 am–10 pm']],
+    faq: [
+      ['Which pizzas can be gluten-free?', 'All 19 pizzas.'],
+      ['What does it cost?', `30 kr. on top of the price of the pizza, so from ${DISH_PRICES['1-margherita-v'] + 30} kr. for a Margherita.`],
+      ['Is it safe for coeliacs?', 'It is made in a kitchen that also uses wheat flour, so there may be traces of gluten.'],
+      ['Can I take it back to my hotel?', 'Yes, order online for pickup, or have it delivered in Amager.'],
     ],
   }),
 };

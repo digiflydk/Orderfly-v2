@@ -53,3 +53,13 @@ Baseline from Google Search Console, 30 September to 29 December 2026: 1,501 cli
 - `seoSource` corrects the pinned carbonara text, which called the dish a bolognese.
 - Photos: the owner's own from 2026-12-22, in `preview/esmeralda/campaign`.
 - **Chefs** (1.30.1): the pinned pages name a former Italian chef or only Susan. `currentChefs` puts in the current chefs, Susan and Dev (owner, 2026-12-31), in text, image descriptions and structured data. When the chefs change, change it there and in the homepage text (`website-light-design.ts`).
+
+## English pages, steak & fries, guides and Ramadan (1.31.0, 2026-12-31)
+
+- `website-light-landing.ts` adds `/steak-fries-amager`, `/en` and `/en/gluten-free-pizza-copenhagen`. The sitemap now has 90 addresses. The footer links to the first two, and `/en` links to the gluten-free page.
+- **English:** `lang: 'en'` marks the page's `<main>` as English and gives the questions an English heading. The header and footer stay Danish. `TRANSLATIONS` in `website-light-offers.ts` links each English page with its Danish page (`hreflang`).
+- **Hotels:** `/en` names places to stay near the restaurant with walking times only. Never write that Esmeralda works with them.
+- **Steak & fries** (149 kr., 200 g entrecote, from 3 pm) is on the QR menu card, not on the online order page, so its page only offers booking and the menu card. The price is written in the page, not in `DISH_PRICES`.
+- **Guides:** `guide()` in `website-light-seo.ts` builds the "which one to choose" list, photo and questions on the pasta, pizza, burger and steak pages, with prices from `DISH_PRICES`. Salads, starters, desserts and the children's menu have a title, description and introduction without prices.
+- **Position:** `location()` puts Albaniensgade 6 (55.66309, 12.6156) in the structured data of `/kontakt`, `/menu` and `/om-esmeralda-pizza`, which pointed about a kilometre away.
+- **`/ramadan`** tells about iftar in the restaurant and at home, the expected dates and sunset in Copenhagen. The 2027 menus and prices are still not decided, and the page says so. Update the text in `ramadan()` when they are, and every year for the dates.

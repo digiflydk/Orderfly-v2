@@ -98,6 +98,11 @@ ${faqSection(pazzaFaq)}
 export const OFFER_PAGES: Readonly<Record<string, Offer>> = { '/3-retters-menu': threeCourses, '/pizza-pazza': pizzaPazza, ...LANDING_PAGES };
 export const OFFER_URLS = Object.keys(OFFER_PAGES).map(path => ORIGIN + path);
 
+/** Danish and English pages about the same thing, linked with hreflang in both heads. */
+const TRANSLATIONS = [['/italiensk-restaurant-amager', '/en'], ['/glutenfri-pizza-amager', '/en/gluten-free-pizza-copenhagen']];
+const alternates = (path: string) => (TRANSLATIONS.find(pair => pair.includes(path)) ?? [])
+  .map((href, i) => `<link href="${ORIGIN + href}" hreflang="${i ? 'en' : 'da'}" rel="alternate"/>`).join('');
+
 /** Replaces the one match of `re` in the head with `to`; a changed source throws. */
 function once(head: string, re: RegExp, to: string) {
   if (head.match(new RegExp(re.source, 'g'))?.length !== 1) sourceChanged(`offer head ${re.source.slice(0, 40)}`);
@@ -110,7 +115,7 @@ export function offerPage(path: string, html: string) {
   const offer = OFFER_PAGES[path], at = html.indexOf('</head>');
   const graph = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Forside', item: ORIGIN + '/' },
+      { '@type': 'ListItem', position: 1, name: path.startsWith('/en') ? 'Home' : 'Forside', item: ORIGIN + '/' },
       { '@type': 'ListItem', position: 2, name: offer.name, item: ORIGIN + path }] },
     { '@type': 'FAQPage', mainEntity: offer.faq.map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })) }] };
   const title = offer.title.replace(/ \|.*/, ''), image = ORIGIN + offer.image;
@@ -121,7 +126,7 @@ export function offerPage(path: string, html: string) {
     head = once(head, new RegExp(`<meta content="[^"]*" ${prefix}title"/>`), meta(`${prefix}title"`, title));
     head = once(head, new RegExp(`<meta content="[^"]*" ${prefix}description"/>`), meta(`${prefix}description"`, offer.description) + meta(`${prefix}image"`, image));
   }
-  head = once(head, /<link href="[^"]*" rel="canonical"\/>/, `<link href="${ORIGIN + path}" rel="canonical"/><script type="application/ld+json">${JSON.stringify(graph)}</script>`);
+  head = once(head, /<link href="[^"]*" rel="canonical"\/>/, `<link href="${ORIGIN + path}" rel="canonical"/>${alternates(path)}<script type="application/ld+json">${JSON.stringify(graph)}</script>`);
   return head + html.slice(at);
 }
 
