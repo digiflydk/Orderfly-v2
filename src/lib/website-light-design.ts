@@ -8,7 +8,7 @@
 // Live on www.esmeraldapizza.dk and the test host web.orderfly.dk since 1.23.0.
 import { lightBooking } from '@/lib/website-light-booking';
 import { sourceChanged } from '@/lib/website-light-shared';
-import { seoSource } from '@/lib/website-light-seo';
+import { DISH_PRICES, seoSource } from '@/lib/website-light-seo';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
@@ -70,7 +70,7 @@ const footer = `<footer class="lh-footer"><div class="lh-wrap">
 
 const dishes: [string, string, string, string, string][] = [
   ['Margherita', 'a81cbf05056826018ffd101d.avif', 'Tomatsauce, mozzarella, oregano, basilikumblade og olivenolie bagt i gas-stenovn.', '79', 'Stenovnspizza Margherita'],
-  ['Pepperoni', '71613501937b5dd498db67f8.avif', 'Tomatsauce, mozzarella, oregano og pepperoni bagt i gas-stenovn.', '99', 'Stenovnspizza Pepperoni'],
+  ['Pepperoni', '71613501937b5dd498db67f8.avif', 'Tomatsauce, mozzarella, oregano og pepperoni bagt i gas-stenovn.', String(DISH_PRICES['4-pepperoni']), 'Stenovnspizza Pepperoni'],
   ['Penne al Pollo', '7c4237d704dc23d1f6b0f96d.avif', 'Penne pasta med stegt kyllingebryst, paprika og tomatflødesauce.', '115', 'Penne al Pollo'],
   ['Spaghetti alla Carbonara', '7d572fcdf23fffcd3c4f4165.avif', 'Spaghetti med kalkunbacon, æg, høvlet parmesan og flødesauce.', '115', 'Spaghetti alla Carbonara'],
   ['Esmeralda Burger', 'a9dde279b25255807f2f976f.avif', '100 % dansk oksekød med frisk rucola, tomater, smeltet mozzarella samt Esmeraldas pesto-mayo.', '99', 'Esmeralda Burger'],

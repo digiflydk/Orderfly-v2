@@ -4,7 +4,7 @@ import { sourceChanged, faqSection } from '@/lib/website-light-shared';
 
 const ORIGIN = 'https://www.esmeraldapizza.dk';
 
-/** Dish prices in kr., as on the pinned menu pages (tests/unit/website-light-seo.cjs compares them). */
+/** Dish prices in kr., as on the pinned menu pages apart from MENU_PRICE_CHANGES (tests/unit/website-light-seo.cjs compares them). */
 export const DISH_PRICES: Readonly<Record<string, number>> = {
   '43-entrecote': 219, '44-kyllingefilet-2-stk': 189, '45-oksemorbrad': 249, '46-black-angus-steak': 259, 'rodspaettefilet': 119, 'nuggets-6-stk': 69,
   'fiskefilet': 75, '38-crispy-fried-chicken-burger': 99, '39-esmeralda-burger': 99, '40-hot-n-spicy': 99, '41-steak-burger': 139,
@@ -15,12 +15,19 @@ export const DISH_PRICES: Readonly<Record<string, number>> = {
   'galvanina-bio-cola-zero-0-36-l': 39, 'mayo': 10, 'chili-mayo': 10, 'remoulade': 10, 'ketchup': 10, 'chilibaeger': 10, 'hvidlogsbaeger': 10,
   '36-zuppa-del-giorno': 79, '37-bruschetta-2-stk-v': 65, '21-penne-al-pollo': 115, '23-penne-al-filetto': 135, '24-spaghetti-alla-bolognese': 89,
   '25-spaghetti-alla-carbonara': 115, '26-pasta-vegetar-v': 95, '27-lasagna-bolognese': 99, '28-spaghetti-con-gamberoni': 115,
-  '29-tortellini-gratinati-col-polle': 105, '30-fettuccine-ai-funghi-misti-e-tartuffo': 119, '1-margherita-v': 79, 'italiana': 99, '3-hawaii': 99,
-  '4-pepperoni': 99, '5-romana': 105, '6-da-vinci': 105, '7-rocco': 105, '8-salat-pizza': 105, '9-pollo-speciale': 105,
+  '29-tortellini-gratinati-col-polle': 105, '30-fettuccine-ai-funghi-misti-e-tartuffo': 119, '1-margherita-v': 79, 'italiana': 95, '3-hawaii': 95,
+  '4-pepperoni': 95, '5-romana': 105, '6-da-vinci': 105, '7-rocco': 105, '8-salat-pizza': 105, '9-pollo-speciale': 105,
   '10-margherita-speciale-v': 105, '11-formaggi-speciale-v': 109, '12-montanara-speciale': 109, '13-ortalana': 109, '14-vegetariana-v': 109,
   '15-pastrami-speciale': 113, '16-gorgonzola': 113, '17-diavola': 113, '18-esmeralda-speciale': 113, '19-capricciosa': 109,
   '31-insalata-caesar': 159, '32-pasta-salat': 99, '33-insalata-greca': 99, 'pommes-frites': 35, 'parmesan-baeger': 12,
   '34-husets-sandwich': 110, '35-kylling-og-bacon': 110,
+};
+
+/** Dishes whose pinned price on a menu page is outdated: the name there, the pinned price, the dish and how often it is shown. */
+export const MENU_PRICE_CHANGES: Readonly<Record<string, readonly (readonly [name: string, from: number, slug: string, count: number])[]>> = {
+  '/menu': [['2. Stenovnspizza Italiana', 99, 'italiana', 2], ['3. Stenovnspizza Hawaii', 99, '3-hawaii', 2], ['4. Stenovnspizza Pepperoni', 99, '4-pepperoni', 2],
+    ['"name": "Steak Burger"', 159, '41-steak-burger', 1]],
+  '/menu/pizza': [['2. Stenovnspizza Italiana', 99, 'italiana', 1], ['3. Stenovnspizza Hawaii', 99, '3-hawaii', 1], ['4. Stenovnspizza Pepperoni', 99, '4-pepperoni', 1]],
 };
 
 /** Drinks and dips: they stay on the menu, but their near-empty pages are kept out of search engines and the sitemap. */
@@ -123,6 +130,16 @@ const OUTDATED_FACTS: Readonly<Record<string, readonly (readonly [from: string, 
   '/kontakt': [['https://order.site/esmeralda-amager', 'https://esmeralda.dully.io/']],
 };
 
+/** Today's prices in the structured data and the dish cards of a menu page. */
+function menuPrices(path: string, html: string) {
+  for (const [name, from, slug, count] of MENU_PRICE_CHANGES[path] ?? []) {
+    const re = new RegExp(`(${name.replaceAll('.', '\\.')}[\\s\\S]{0,700}?(?:menu-product-price">|menu-card">|"price": "))${from}(?=["<])`, 'g');
+    if (html.match(re)?.length !== count) sourceChanged(`menu price ${name}`);
+    html = html.replace(re, (_, before) => before + DISH_PRICES[slug]);
+  }
+  return html;
+}
+
 /** The pinned pages name one Italian chef or another; the chefs are Susan and Dev (owner, 2026-12-31). */
 export const currentChefs = (html: string) => html
   .replace(/([Vv])ores (?:autentiske )?(?:italienske )?kok,? (?:Antonio|Susan)\b,?/g, '$1ores kokke, Susan og Dev,')
@@ -133,7 +150,7 @@ export const currentChefs = (html: string) => html
 
 /** The pinned page at `path` with today's search engine head. */
 export function seoSource(path: string, pinned: string): string {
-  const html = currentChefs(pinned);
+  const html = menuPrices(path, currentChefs(pinned));
   const at = html.indexOf('</head>');
   if (at < 0) return sourceChanged('page head');
   let head = html.slice(0, at), body = html.slice(at);

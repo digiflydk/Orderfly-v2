@@ -1,7 +1,7 @@
 // Search engine head, dish prices, noindex pages and paused campaigns (src/lib/website-light-seo.ts).
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
-const {DISH_PRICES,NOINDEX_PATHS,CATEGORY_SEO,seoSource}=loadTs('src/lib/website-light-seo.ts');
+const {DISH_PRICES,MENU_PRICE_CHANGES,NOINDEX_PATHS,CATEGORY_SEO,seoSource}=loadTs('src/lib/website-light-seo.ts');
 const {WEBSITE_REDIRECTS}=loadTs('src/lib/website-redirects.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
@@ -14,7 +14,7 @@ const description=html=>/<meta (?:content="([^"]*)" name="description"|name="des
 const decoded=text=>text.replace(/&amp;/g,'&');
 const ld=html=>[...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
 
-test('dish prices equal the pinned category pages and are shown on every dish page, also in the structured data',async()=>{
+test('dish prices equal the pinned category pages apart from the listed changes, and are shown on every dish page, also in the structured data',async()=>{
  const prices={};
  for(const route of Object.keys(manifest.routes).filter(r=>r.startsWith('/menu/')))
   for(const item of pinned(route).split('<div role="listitem" class="menu-product-item w-dyn-item">').slice(1))
@@ -23,6 +23,7 @@ test('dish prices equal the pinned category pages and are shown on every dish pa
  for(const [slug,name] of [['34-husets-sandwich','34. Husets sandwich'],['35-kylling-og-bacon','35. Kylling og bacon sandwich']])
   prices[slug]=Number(new RegExp(`menu-card">${name}<[\\s\\S]*?high menu-card">([^<]+)`).exec(pinned('/menu'))[1]);
  for(const path of Object.keys(WEBSITE_REDIRECTS))delete prices[path.replace('/dishes/','')];
+ for(const [,from,slug] of MENU_PRICE_CHANGES['/menu/pizza']){assert.equal(prices[slug],from,slug);prices[slug]=95;}
  assert.deepEqual({...DISH_PRICES},prices);
  const dishes=Object.keys(manifest.routes).filter(r=>r.startsWith('/dishes/')&&!Object.hasOwn(WEBSITE_REDIRECTS,r));
  for(const path of dishes){
@@ -30,6 +31,17 @@ test('dish prices equal the pinned category pages and are shown on every dish pa
   assert.ok(html.includes(`<span class="lh-price">${DISH_PRICES[path.slice(8)]} kr.</span>`),path);
   assert.equal(item.offers.price,DISH_PRICES[path.slice(8)],path);assert.equal(item.url,'https://www.esmeraldapizza.dk'+path);
  }
+});
+
+test('pizza 2-4 cost 95 kr. and the steak burger 139 kr. on every page that shows them, also in the structured data',async()=>{
+ const card=(html,name)=>Number(new RegExp(`>${name}</h[23]>[\\s\\S]*?<span class="lh-price">(\\d+) kr\\.`).exec(html)[1]);
+ const [menu,pizza,burger,home]=await Promise.all(['/menu','/menu/pizza','/menu/burger','/'].map(page));
+ const offers=new Map(JSON.stringify(ld(menu)).match(/"name":"[^"]+","description":"[^"]*","image":"[^"]*","offers":\{"@type":"Offer","price":"\d+"/g).map(text=>[/"name":"([^"]+)"/.exec(text)[1],Number(/"price":"(\d+)"/.exec(text)[1])]));
+ for(const name of ['2. Stenovnspizza Italiana','3. Stenovnspizza Hawaii','4. Stenovnspizza Pepperoni'])assert.deepEqual([card(menu,name),card(pizza,name),offers.get(name)],[95,95,95],name);
+ assert.deepEqual([card(menu,'41. Steak Burger'),card(burger,'41. Steak Burger'),offers.get('Steak Burger')],[139,139,139]);
+ assert.equal(card(home,'Pepperoni'),95);
+ assert.equal(card(pizza,'1. Stenovnspizza Margherita \\(V\\)'),79);assert.equal(card(pizza,'5. Stenovnspizza Romana'),105);
+ assert.throws(()=>seoSource('/menu/pizza',pinned('/menu/pizza').replace('menu-product-price">99<','menu-product-price">98<')),/menu price/);
 });
 
 test('drinks and dips are noindex and not in the sitemap; every other page stays indexable',async()=>{
