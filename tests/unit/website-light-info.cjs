@@ -3,7 +3,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
 const {loadTs}=require('../helpers/load-ts.cjs');
 const {lightPage,currentHours}=loadTs('src/lib/website-light-design.ts');
-const {seoSource}=loadTs('src/lib/website-light-seo.ts');
+const {seoSource,currentChefs}=loadTs('src/lib/website-light-seo.ts');
 const manifest=require('../../preview/esmeralda/manifest.json'),discovery=require('../../preview/esmeralda/production-discovery.json');
 const server=loadTs('src/lib/web-design-preview-server.ts',{'../../preview/esmeralda/manifest.json':{default:manifest},'../../preview/esmeralda/production-discovery.json':{default:discovery}});
 const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFileSync(`preview/esmeralda/payload.json.gz.part-00${i}`)))));
@@ -27,7 +27,7 @@ const main=html=>{const at=html.indexOf('<main id="lh-main"');return html.slice(
 
 for(const [path,region] of Object.entries(REGIONS))test(`${path}: light page keeps all text and links on both hosts`,async()=>{
  const r=await server.webDesignPreviewResponse(req(path,'web.orderfly.dk'));assert.equal(r.status,200);
- const html=await r.text(),old=region(pinned(path)),now=main(html);
+ const html=await r.text(),old=region(currentChefs(pinned(path))),now=main(html);
  assert.ok(html.includes('class="lh-root"')&&html.includes('/_light/site.css'),'light frame');
  assert.equal(text(now),text(old),'same text in the same order');
  assert.deepEqual(links(now),links(old),'same links in the same order');
