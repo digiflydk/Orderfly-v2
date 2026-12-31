@@ -213,8 +213,8 @@ test('expired accepted test can be renewed once under concurrent clicks without 
  assert.equal([...f.records.keys()].filter(k=>k.startsWith('dullyFeedbackSources/')).length,2);
 });
 
-test('real Dully reply above threshold gets the Google/Trustpilot step once; below threshold and test replies never do', async t => {
-  const review = { emailEnabled: true, externalReviewsEnabled: true, externalReviewsMinRating: 4.7, googleReviewUrl: 'https://g.page/r/example/review', trustpilotReviewUrl: 'https://www.trustpilot.com/evaluate/example.com' };
+test('real Dully reply gets the Google/Trustpilot step once, whatever the rating; test replies never do', async t => {
+  const review = { emailEnabled: true, externalReviewsEnabled: true, googleReviewUrl: 'https://g.page/r/example/review', trustpilotReviewUrl: 'https://www.trustpilot.com/evaluate/example.com' };
   const submitOnce = async (f, form) => assert.rejects(f.public.submitFeedbackAction(null, form), e => e.digest === 'NEXT_REDIRECT');
   const prepared = async (rows) => {
     const f = setup(t); f.records.set('feedbackSettings/' + BRAND, review);
@@ -240,8 +240,8 @@ test('real Dully reply above threshold gets the Google/Trustpilot step once; bel
 
   const low = await prepared([row({ externalOrderId: '2594109', orderNumber: '2155' })]);
   const lowSource = [...low.f.records.values()].find(v => v.sourceType === 'dully_order' && !v.isTest);
-  await submitOnce(low.f, formFor(low.f, lowSource, 4));
-  assert.equal(low.f.cookieJar.size, 0); assert.equal(await low.receipt.readExternalReviewReceipt(BRAND), null);
+  await submitOnce(low.f, formFor(low.f, lowSource, 1));
+  assert.ok(await low.receipt.readExternalReviewReceipt(BRAND));
 });
 
 test('import stores optional follow-up details, updates them on reimport and keeps identity rules', async t => {

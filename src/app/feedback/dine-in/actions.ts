@@ -9,7 +9,7 @@ import { getAdminDb, getAdminFieldValue } from '@/lib/firebase-admin';
 import { readDineInToken, dineInQuestionHash, dineInRateKey, selectDineInQuestions } from '@/lib/feedback/dine-in';
 import { validateFeedbackResponses } from '@/lib/feedback/response-validation';
 import { feedbackMetrics } from '@/lib/feedback/metrics';
-import { eligibleExternalReviewLinks } from '@/lib/feedback/external-review-settings';
+import { externalReviewLinks } from '@/lib/feedback/external-review-settings';
 import { createExternalReviewReceipt, setExternalReviewReceipt } from '@/lib/feedback/external-review-receipt';
 import { feedbackThankYouHref } from '@/lib/feedback/presentation';
 import type { ExperienceFeedbackQuestionsVersion } from '@/lib/feedback/source-types';
@@ -62,7 +62,7 @@ export async function submitDineInFeedbackAction(_previous: unknown, formData: F
         return { count: count + 1, resetAt };
       });
       const metrics = feedbackMetrics({ responses: validated.responses });
-      const links = eligibleExternalReviewLinks(settings.data(), metrics.rating);
+      const links = externalReviewLinks(settings.data());
       const comment = Object.values(validated.responses).find(r => r.type === 'text')?.answer;
       tx.create(feedbackRef, {
         id: feedbackId, sourceType: 'dine_in', sourceId: token.nonce, customerId: '',

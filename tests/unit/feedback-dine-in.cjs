@@ -38,11 +38,11 @@ test('submission stores anonymous QR feedback without customer, invitation or em
  assert.ok(f.writes.every(k=>k.startsWith('feedback/')||k.startsWith('feedbackDineInLimits/')));
 });
 test('replay and simultaneous duplicate submissions save once and do not reissue review receipt',async()=>{
- const f=setup(),p=await f.service.getDineInFeedbackContext('esmeralda','amager');f.records.set('feedbackSettings/b',{externalReviewsEnabled:true,externalReviewsMinRating:4.7,googleReviewUrl:'https://g.page/r/test/review'});
+ const f=setup(),p=await f.service.getDineInFeedbackContext('esmeralda','amager');f.records.set('feedbackSettings/b',{externalReviewsEnabled:true,googleReviewUrl:'https://g.page/r/test/review'});
  await Promise.all([saved(f,p),saved(f,p)]);assert.equal(rows(f).length,1);await saved(f,p);assert.equal(f.cookieJar.has('feedback_review_receipt'),false);
 });
-test('review uses saved server rating and strict threshold, disabled and missing links suppressed',async()=>{
- for(const [settings,rating,expected]of [[{externalReviewsEnabled:true,externalReviewsMinRating:4,googleReviewUrl:'https://g.page/r/test/review'},5,true],[{externalReviewsEnabled:true,externalReviewsMinRating:4,googleReviewUrl:'https://g.page/r/test/review'},4,false],[{externalReviewsEnabled:false,externalReviewsMinRating:4,googleReviewUrl:'https://g.page/r/test/review'},5,false],[{externalReviewsEnabled:true,externalReviewsMinRating:4},5,false]]){
+test('review step follows any rating; disabled and missing links suppressed',async()=>{
+ for(const [settings,rating,expected]of [[{externalReviewsEnabled:true,googleReviewUrl:'https://g.page/r/test/review'},5,true],[{externalReviewsEnabled:true,googleReviewUrl:'https://g.page/r/test/review'},1,true],[{externalReviewsEnabled:false,googleReviewUrl:'https://g.page/r/test/review'},5,false],[{externalReviewsEnabled:true},5,false]]){
   const f=setup(),p=await f.service.getDineInFeedbackContext('esmeralda','amager');f.records.set('feedbackSettings/b',settings);await saved(f,p,{rating:{answer:rating},nps:{answer:10}});assert.equal(Boolean(rows(f)[0].externalReviewReceipt),expected);assert.equal(f.cookieJar.has('feedback_review_receipt'),expected);
  }
 });

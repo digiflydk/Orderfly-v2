@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { eligibleExternalReviewLinks } from './external-review-settings';
+import { externalReviewLinks } from './external-review-settings';
 
 const COOKIE = 'feedback_review_receipt';
 const MAX_AGE_SECONDS = 600;
@@ -35,6 +35,6 @@ export async function readExternalReviewReceipt(brandId: string, now = Date.now(
     const hash = createHash('sha256').update(token).digest();
     if (!timingSafeEqual(Buffer.from(receipt.hash, 'hex'), hash)) return null;
     const settings = (await db.collection('feedbackSettings').doc(feedback.brandId).get()).data();
-    return eligibleExternalReviewLinks(settings, feedback.rating);
+    return externalReviewLinks(settings);
   } catch { return null; }
 }
