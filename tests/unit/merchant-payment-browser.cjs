@@ -31,7 +31,7 @@ async function state(name, receiptProof) {
     ...(order.paymentCollection ? { paymentCollection: order.paymentCollection } : {}),
   }));
   return { brand, location, orders, receipt: receiptProof ? await f.receipts.readGuestReceipt({ ...receiptProof, brandId: 'b', locationId: 'l' }) : null,
-    kpis: (await f.sales.getSalesDashboardData({ dateFrom: '2026-01-01', dateTo: '2026-12-31' })).kpis,
+    kpis: (await f.sales.getSalesDashboardData({ dateFrom: '2026-01-01', dateTo: `${new Date().getFullYear() + 1}-12-31` })).kpis,
     paymentLocations: await f.settings.merchantPaymentLocations() };
 }
 before(async () => {

@@ -22,8 +22,8 @@ const threeFaq: [string, string][] = [
   ['Er maden halal?', 'Ja, alt kød hos Esmeralda er halal.'],
 ];
 const threeCourses: Offer = {
-  title: '3 retters menu på Amager fra 149 kr. | Esmeralda Pizza &amp; Restaurant',
-  description: 'Forret, stenovnspizza eller pasta og hjemmelavet tiramisu fra 149 kr. pr. person. Alle dage fra kl. 15 hos Esmeralda på Albaniensgade 6, Amager. Book bord online.',
+  title: '3 retters menu i København fra 149 kr. | Esmeralda, Amager',
+  description: 'Forret, stenovnspizza eller pasta og hjemmelavet tiramisu fra 149 kr. pr. person. Alle dage fra kl. 15 hos Esmeralda på Amager i København. Book bord online.',
   image: THREE_COURSES, name: '3 retters menu', faq: threeFaq,
   main: `<main id="lh-main">
 <section class="lh-wrap lh-hero">
