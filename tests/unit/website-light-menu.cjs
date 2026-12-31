@@ -39,7 +39,8 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
   const main=html.slice(html.indexOf('<main id="lh-main"'),html.indexOf('</main>'));
   assert.equal((main.match(/<h1[ >]/g)||[]).length,1,`${route} one h1`);
   const start=source.includes('<section class="section_home-hero">')?source.indexOf('<section class="section_home-hero">'):source.indexOf('<div class="main-wrapper');
-  const old=source.slice(start,source.indexOf('<section class="section_footer">'));
+  // The pinned carbonara text calls the dish a bolognese; seoSource corrects it.
+  const old=source.slice(start,source.indexOf('<section class="section_footer">')).replaceAll('Spaghetti alla Bolognese med kalkunbacon','Spaghetti med kalkunbacon');
   const text=squash(main).toLowerCase();
   for(const chunk of old.replace(/<svg[\s\S]*?<\/svg>|<style[\s\S]*?<\/style>|<div class="menu-(?:cms|dish-slug)-helper">[^<]*<\/div>/g,'').split(/<[^>]*>/).map(t=>squash(t).trim()).filter(Boolean)){
    if(REPLACED.has(chunk))continue;

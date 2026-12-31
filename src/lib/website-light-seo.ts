@@ -1,6 +1,6 @@
 // Search engine head and facts for the light pages (docs/website-seo-meta.md). lightPage runs seoSource on the
 // pinned page before it builds the light one, so the pinned payload stays unchanged. A changed head throws.
-import { sourceChanged } from '@/lib/website-light-shared';
+import { sourceChanged, faqSection } from '@/lib/website-light-shared';
 
 const ORIGIN = 'https://www.esmeraldapizza.dk';
 
@@ -47,19 +47,40 @@ const PAGE_SEO: Readonly<Record<string, Seo>> = {
   },
 };
 
-/** Category pages with their own search text: head, H1 and the introduction above the dishes. */
-export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: string }>> = {
+const PASTA_MORE = `<section class="lh-section" aria-labelledby="lh-pasta-h"><div class="lh-split">
+<div class="lh-split__text"><h2 id="lh-pasta-h" class="lh-serif lh-h2">Hvilken pasta skal du vælge?</h2>
+<div class="lh-rich"><ul>
+<li><b>Med kødsauce:</b> <a href="/dishes/24-spaghetti-alla-bolognese">Spaghetti alla Bolognese</a> og <a href="/dishes/27-lasagna-bolognese">Lasagna Bolognese</a></li>
+<li><b>Cremet:</b> <a href="/dishes/25-spaghetti-alla-carbonara">Carbonara</a> med kalkunbacon, æg og parmesan, eller <a href="/dishes/21-penne-al-pollo">Penne al Pollo</a> med kylling og tomatflødesauce</li>
+<li><b>Med oksemørbrad:</b> <a href="/dishes/23-penne-al-filetto">Penne al Filetto</a> i flødepaprikasauce</li>
+<li><b>Med trøffel:</b> <a href="/dishes/30-fettuccine-ai-funghi-misti-e-tartuffo">Fettuccine ai Funghi</a> med svampe, trøffelsauce og oksekød eller kylling</li>
+<li><b>Med tigerrejer:</b> <a href="/dishes/28-spaghetti-con-gamberoni">Spaghetti con Gamberoni</a> med chili, hvidløg og basilikum</li>
+<li><b>Gratineret:</b> <a href="/dishes/29-tortellini-gratinati-col-polle">Tortellini</a> med spinat, ricotta og mozzarella</li>
+<li><b>Vegetarisk:</b> <a href="/dishes/26-pasta-vegetar-v">Pasta Vegetar</a> med grøntsager og tomatsauce</li>
+</ul></div></div>
+<div class="lh-hero__media"><img src="/_campaign/pasta.webp" alt="Penne med tomatflødesauce og frisk basilikum hos Esmeralda på Amager" loading="lazy" width="1200" height="800"></div>
+</div></section>
+${faqSection([
+  ['Hvad koster pasta hos Esmeralda?', 'Pastaretterne koster fra 89 kr. for Spaghetti alla Bolognese til 135 kr. for Penne al Filetto med oksemørbrad.'],
+  ['Kan jeg få pasta som takeaway eller leveret?', 'Ja. Bestil online, og hent pastaen på Albaniensgade 6, eller få den leveret på Amager.'],
+  ['Har I vegetarisk pasta?', 'Ja, Pasta Vegetar med broccoli, blomkål, peberfrugt, gulerødder, cherrytomater og tomatsauce.'],
+  ['Er pastaretterne halal?', 'Ja, alt kød hos Esmeralda er halal. I carbonara bruger vi kalkunbacon.'],
+])}`;
+
+/** Category pages with their own search text: head, H1, the introduction above the dishes and more below them. */
+export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: string; more?: string }>> = {
   '/menu/pizza': {
     title: 'Stenovnspizza på Amager | 19 pizzaer fra 79 kr. | Esmeralda',
     description: '19 stenovnspizzaer fra 79 kr. hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Hent selv, få leveret på Amager, eller book bord.',
     h1: 'Stenovnspizza på Amager',
-    intro: '<p>Vores dej langtidshæves, og pizzaerne bages i gas-stenovn på Albaniensgade 6, lige ved Lergravsparken. Vælg mellem 19 pizzaer, fra en klassisk Margherita til Montanara Speciale med svampe og trøffelsauce. Alt kød er halal, og du kan få glutenfri bund som alternativ.</p><p>Hent selv, få pizzaen leveret på Amager, eller <a href="/bordbooking">book bord</a> i restauranten. Hver tirsdag koster seks af pizzaerne 59 kr. med <a href="/pizza-pazza">Pizza Pazza</a>.</p>',
+    intro: '<p>Vores dej langtidshæves, og pizzaerne bages i gas-stenovn på Albaniensgade 6, lige ved Lergravsparken. Vælg mellem 19 pizzaer, fra en klassisk Margherita til Montanara Speciale med svampe og trøffelsauce. Alt kød er halal, og alle pizzaer kan fås med <a href="/glutenfri-pizza-amager">glutenfri bund</a> for 30 kr. ekstra.</p><p>Hent selv, få pizzaen leveret på Amager, eller <a href="/bordbooking">book bord</a> i restauranten. Hver tirsdag koster seks af pizzaerne 59 kr. med <a href="/pizza-pazza">Pizza Pazza</a>.</p>',
   },
   '/menu/pasta': {
     title: 'Pasta på Amager | Italienske pastaretter fra 89 kr. | Esmeralda',
     description: 'Ni italienske pastaretter fra 89 kr. hos Esmeralda på Albaniensgade 6, Amager: carbonara, bolognese, lasagne og flere. Takeaway, levering eller book bord.',
     h1: 'Pasta på Amager',
-    intro: '<p>Ni italienske pastaretter fra køkkenet på Albaniensgade 6: Spaghetti alla Carbonara med kalkunbacon, Bolognese med hjemmelavet kødsauce, lasagne, tortellini og fettuccine med trøffelsauce. Alt kød er halal.</p><p>Bestil pasta som takeaway, få den leveret på Amager, eller <a href="/bordbooking">book bord</a>. Pasta kan også være hovedret i vores <a href="/3-retters-menu">3-retters menu</a>.</p>',
+    intro: '<p>Ni italienske pastaretter fra køkkenet på Albaniensgade 6: Spaghetti alla Carbonara med kalkunbacon, Bolognese med hjemmelavet kødsauce, lasagne, tortellini og fettuccine med trøffelsauce. Alt kød er halal, og retterne serveres med hjemmebagt brød.</p><p>Bestil pasta som <a href="/takeaway-amager">takeaway eller levering på Amager</a>, eller <a href="/bordbooking">book bord</a>. Pasta kan også være hovedret i vores <a href="/3-retters-menu">3-retters menu</a>.</p>',
+    more: PASTA_MORE,
   },
   '/menu/burger': {
     title: 'Halal burger på Amager | Burgere fra 99 kr. | Esmeralda',
@@ -107,6 +128,8 @@ export function seoSource(path: string, html: string): string {
   const at = html.indexOf('</head>');
   if (at < 0) return sourceChanged('page head');
   let head = html.slice(0, at), body = html.slice(at);
+  // The pinned carbonara text calls the dish a bolognese.
+  body = body.replaceAll('Spaghetti alla Bolognese med kalkunbacon', 'Spaghetti med kalkunbacon');
   const seo = PAGE_SEO[path] ?? CATEGORY_SEO[path];
   if (seo) head = setSeo(head, seo);
   for (const [from, to] of OUTDATED_FACTS[path] ?? []) head = head.includes(from) ? head.replaceAll(from, to) : sourceChanged(`seo fact ${from}`);

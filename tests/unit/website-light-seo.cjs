@@ -65,6 +65,13 @@ test('category texts match the pinned dishes they describe',async()=>{
   for(const [,href] of intro.matchAll(/href="([^"]+)"/g))assert.equal((await get(href)).status,200,href);}
 });
 
+test('the pasta page guides to all nine dishes with its own questions, and no page calls the carbonara a bolognese',async()=>{
+ const pasta=await page('/menu/pasta'),guide=pasta.slice(pasta.indexOf('id="lh-pasta-h"'));
+ for(const [,href] of pinned('/menu/pasta').matchAll(/href="(\/dishes\/[^"]+)"/g))assert.ok(guide.includes(`href="${href}"`),href);
+ assert.match(guide,/fra 89 kr\. for Spaghetti alla Bolognese til 135 kr\. for Penne al Filetto/);
+ for(const path of ['/menu','/menu/pasta','/dishes/25-spaghetti-alla-carbonara']){const html=await page(path);assert.ok(html.includes('Spaghetti med kalkunbacon')&&!html.includes('Bolognese med kalkunbacon'),path);}
+});
+
 test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
  const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
  assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);

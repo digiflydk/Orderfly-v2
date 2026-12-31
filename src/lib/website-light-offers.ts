@@ -1,10 +1,11 @@
-// Offer landing pages on www.esmeraldapizza.dk that have no pinned page of their own: /3-retters-menu and
-// /pizza-pazza. Each is served from the pinned /weekendbrunch page (OFFER_SOURCE): offerPage gives it the
+// Pages on www.esmeraldapizza.dk that have no pinned page of their own: /3-retters-menu, /pizza-pazza and the
+// landing pages in website-light-landing.ts. Each is served from the pinned /weekendbrunch page (OFFER_SOURCE): offerPage gives it the
 // page's own SEO head (title, description, Open Graph, canonical, breadcrumb and FAQ structured data), and the
 // light design (offerPages, one of LIGHT_GROUPS) builds its <main>. The homepage hero shows Pizza Pazza on
 // Monday and Tuesday and the three-course menu on the other days (homeOffer).
 import type { LightGroup } from '@/lib/website-light-design';
-import { sourceChanged } from '@/lib/website-light-shared';
+import { sourceChanged, faqSection, details, visit, type Offer } from '@/lib/website-light-shared';
+import { LANDING_PAGES } from '@/lib/website-light-landing';
 
 export const OFFER_SOURCE = '/weekendbrunch';
 const ORIGIN = 'https://www.esmeraldapizza.dk';
@@ -12,18 +13,6 @@ const ORDER = 'https://esmeralda.dully.io/';
 const PEPPERONI = '/_assets/71613501937b5dd498db67f8.avif';
 const PAZZA = '/_campaign/pizza-pazza.webp'; // WebP share image: social previews do not render AVIF
 const THREE_COURSES = '/_campaign/3-retter-hero.webp';
-
-type Offer = { title: string; description: string; image: string; name: string; faq: [string, string][]; main: string };
-
-const faqSection = (faq: [string, string][]) => `<section class="lh-page lh-info" aria-labelledby="lh-faq-h">
-<h2 id="lh-faq-h" class="lh-serif lh-h2">Spørgsmål og svar</h2>
-<div class="lh-faq">${faq.map(([q, a]) => `
-<details class="lh-faq__item"><summary><h3>${q}</h3></summary><div class="lh-faq__a"><p>${a}</p></div></details>`).join('')}
-</div></section>`;
-const details = (rows: [string, string][]) => `<dl class="lh-details">${rows.map(([label, value]) => `<div><dt class="lh-kicker">${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
-const visit = (title: string, text: string, actions: string) => `<section class="lh-sand lh-section" aria-labelledby="lh-book-h"><div class="lh-wrap lh-split">
-<div class="lh-split__text"><h2 id="lh-book-h" class="lh-serif lh-h2">${title}</h2><p class="lh-muted">${text}</p>
-<div class="lh-actions">${actions}</div></div>`;
 
 const threeFaq: [string, string][] = [
   ['Hvad koster 3-retters menuen?', '149 kr. pr. person med stenovnspizza eller pasta som hovedret og 199 kr. pr. person med entrecote, pommes frites og sauce.'],
@@ -106,7 +95,7 @@ ${faqSection(pazzaFaq)}
 </main>`,
 };
 
-export const OFFER_PAGES: Readonly<Record<string, Offer>> = { '/3-retters-menu': threeCourses, '/pizza-pazza': pizzaPazza };
+export const OFFER_PAGES: Readonly<Record<string, Offer>> = { '/3-retters-menu': threeCourses, '/pizza-pazza': pizzaPazza, ...LANDING_PAGES };
 export const OFFER_URLS = Object.keys(OFFER_PAGES).map(path => ORIGIN + path);
 
 /** Replaces the one match of `re` in the head with `to`; a changed source throws. */
