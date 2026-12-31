@@ -33,7 +33,7 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
   const html=await response.text();
   assert.match(html,/<body class="[^"]*\blh">/,route);
   const today=seoSource(route,source),head=today.slice(0,today.indexOf('<body'));
-  assert.equal(html.slice(0,html.indexOf('<body')).replace(/<link rel="preload" href="\/_light\/[^>]*><link rel="stylesheet" href="\/_light\/site\.css[^>]*>/,''),head,`${route} head`);
+  assert.equal(html.slice(0,html.indexOf('<body')).replace(/(?:<link rel="preload" href="\/_light\/[^>]*>)+<link rel="stylesheet" href="\/_light\/site\.css[^>]*>/,''),head,`${route} head`);
   const jquery=source.lastIndexOf('<script',source.indexOf('/_assets/7dd5e0f0d6218a923ffff42c.js'));
   assert.ok(html.endsWith(source.slice(jquery)),`${route} closing scripts`);
   const main=html.slice(html.indexOf('<main id="lh-main"'),html.indexOf('</main>'));
