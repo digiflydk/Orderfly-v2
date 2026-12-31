@@ -54,6 +54,10 @@ Baseline from Google Search Console, 30 September to 29 December 2026: 1,501 cli
 - Photos: the owner's own from 2026-12-22, in `preview/esmeralda/campaign`.
 - **Chefs** (1.30.1): the pinned pages name a former Italian chef or only Susan. `currentChefs` puts in the current chefs, Susan and Dev (owner, 2026-12-31), in text, image descriptions and structured data. When the chefs change, change it there and in the homepage text (`website-light-design.ts`).
 
+## Answers to general searches (1.32.0, 2027-01-01)
+
+Google's own suggestions and the search terms in Google Ads (owner's request, 2026-12-31) showed searches the site did not answer. The answers are on the existing landing pages, not on new ones, because Google advises against many near-identical pages: halal steak (`/halal-restaurant-amager`, `/en`), "udbringning" and opening hours (`/takeaway-amager`), families and Amager Strand (`/italiensk-restaurant-amager`), Copenhagen (`/3-retters-menu`) and halal food near the airport (`/en`).
+
 ## English pages, steak & fries, guides and Ramadan (1.31.0, 2026-12-31)
 
 - `website-light-landing.ts` adds `/steak-fries-amager`, `/en` and `/en/gluten-free-pizza-copenhagen`. The sitemap now has 90 addresses. The footer links to the first two, and `/en` links to the gluten-free page.

@@ -148,7 +148,7 @@ export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: st
   },
   '/menu/a-la-carte': {
     title: 'Halal steak på Amager | Entrecote og Black Angus | Esmeralda',
-    description: 'Entrecote, oksemørbrad og Black Angus steak hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Se priserne, og book bord online.',
+    description: 'Halal steakhouse på Amager i København med entrecote, oksemørbrad og Black Angus steak. Alt kød er halal. Se priserne, og book bord online.',
     h1: 'Steaks og a la carte på Amager',
     intro: '<p>Entrecote grillet på lavagrill, oksemørbrad, Black Angus steak, kyllingefilet og rødspættefilet. Alt kød er halal. <a href="/bordbooking">Book bord</a> på Albaniensgade 6, lige ved Lergravsparken, eller bestil med hjem.</p>',
     more: STEAK_MORE,
