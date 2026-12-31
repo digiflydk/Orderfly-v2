@@ -90,6 +90,18 @@ function setSeo(head: string, { title, description }: Seo) {
 const jsonLd = (data: object) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 const LD_SCRIPT = /<script type="application\/ld\+json">[\s\S]*?<\/script>/;
 
+/** Outdated facts in the pinned structured data: the wrong Google Maps profile, old order and booking links, old prices. */
+const OUTDATED_FACTS: Readonly<Record<string, readonly (readonly [from: string, to: string])[]>> = {
+  '/om-esmeralda-pizza': [
+    ['maps?cid=15944159392771879762', 'maps?cid=16377112298739895398'],
+    ['https://order.site/esmeralda-amager/da/dnk/copenhagen/restaurant/esmeralda-amager-sf', 'https://esmeralda.dully.io/'],
+    [`${ORIGIN}/bookbord`, `${ORIGIN}/bordbooking`],
+    ['"price": "245"', `"price": "${DISH_PRICES['46-black-angus-steak']}"`],
+    ['"price": "120"', `"price": "${DISH_PRICES['24-spaghetti-alla-bolognese']}"`],
+  ],
+  '/kontakt': [['https://order.site/esmeralda-amager', 'https://esmeralda.dully.io/']],
+};
+
 /** The pinned page at `path` with today's search engine head. */
 export function seoSource(path: string, html: string): string {
   const at = html.indexOf('</head>');
@@ -97,6 +109,7 @@ export function seoSource(path: string, html: string): string {
   let head = html.slice(0, at), body = html.slice(at);
   const seo = PAGE_SEO[path] ?? CATEGORY_SEO[path];
   if (seo) head = setSeo(head, seo);
+  for (const [from, to] of OUTDATED_FACTS[path] ?? []) head = head.includes(from) ? head.replaceAll(from, to) : sourceChanged(`seo fact ${from}`);
   // The Ramadan data lists the 2026 menus and prices.
   if (path === '/ramadan') html.search(LD_SCRIPT) < at ? head = once(head, LD_SCRIPT, '') : body = once(body, LD_SCRIPT, '');
   const price = DISH_PRICES[path.slice('/dishes/'.length)];
