@@ -84,3 +84,9 @@ Esmeralda does not serve Black Angus steak (owner, 2027-01-01), but the pinned p
 - **The 360 kr. "3 Retters Menu"** is left out of `/menu` and `/menu/a-la-carte` (`RETIRED` in `website-light-menu.ts`). It is not on the order page or the QR menu card, and its dish page redirects to `/3-retters-menu` (149 and 199 kr.).
 - `/steak-fries-amager` no longer says "Halal steak" in its title, so it does not compete with `/menu/a-la-carte`.
 - **Checked facts:** the sides and sauces with a steak are on the QR menu card and the order page; street parking and the walk to Amager Bio are on `/faq`.
+
+## Links to the halal page (1.32.5, 2027-01-01)
+
+- `/halal-restaurant-amager` was only linked from the footer. The homepage text, the introductions on pizza, pasta, steak and burgers and the halal line on the dish pages now link to it.
+- The page also answers "halal mad på Amager" and "halal italiensk restaurant København", and has cards for takeaway and children. There is one page for the subject: do not add a second one.
+- Phrases guests search for that no page used are now answered on the existing pages: "mad ud af huset" and "aftensmad" (`/takeaway-amager`), "steakhouse" (`/menu/a-la-carte`), "steak frites" (`/steak-fries-amager`), pizza without pork (`/menu/pizza`) and "spisested" (`/italiensk-restaurant-amager`).
