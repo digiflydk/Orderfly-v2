@@ -45,7 +45,7 @@ test('retired duplicate dessert, old three-course and Black Angus pages redirect
    assert.equal(steak.status,308,host);assert.equal(steak.headers.get('location'),'/menu/a-la-carte',host);
   }
   const locs=[...((await(await server.webDesignPreviewResponse(req('/sitemap.xml'))).text()).matchAll(/<loc>([^<]+)<\/loc>/g))].map(x=>x[1]);
-  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,89);
+  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,90);
   assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')||url.endsWith('/dishes/3-retters-menu')||url.endsWith('/dishes/46-black-angus-steak')));
   assert.ok(locs.includes('https://www.esmeraldapizza.dk/3-retters-menu')&&locs.includes('https://www.esmeraldapizza.dk/pizza-pazza'));
  }finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}

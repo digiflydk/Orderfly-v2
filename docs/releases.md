@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.33.0 | 2027-01-01 | Website SEO | New page in English for visitors looking for halal food: halal restaurant in Copenhagen, with steak, pizza, burgers and pasta, prices and the way from the airport. |
 | 1.32.5 | 2027-01-01 | Website SEO | The halal page answers more of what guests search for (halal food on Amager, a halal Italian restaurant in Copenhagen, halal takeaway and food for children), and the homepage and the menu pages now link to it. Other pages now also answer common searches such as food to go ("mad ud af huset") and steakhouse. |
 | 1.32.4 | 2027-01-01 | Menu card | "47. Costata di Manzo" is removed from Esmeralda Amager's QR menu card, because Esmeralda does not serve Black Angus steak. |
 | 1.32.3 | 2027-01-01 | Website | The website no longer mentions the Black Angus steak, which Esmeralda does not serve: the homepage recommends the entrecote instead, the steak and menu pages no longer list it, and its old dish page now leads to the steak page. |

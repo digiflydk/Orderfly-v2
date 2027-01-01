@@ -1,5 +1,5 @@
 // Landing pages for what guests search for on Amager: an Italian restaurant, takeaway and delivery, halal,
-// gluten-free pizza and steak & fries, and two pages in English for hotel guests (lang 'en'). They are served like the offer pages (OFFER_PAGES in website-light-offers.ts). The facts
+// gluten-free pizza and steak & fries, and three pages in English for hotel guests (lang 'en'). They are served like the offer pages (OFFER_PAGES in website-light-offers.ts). The facts
 // come from /faq, the menu and the order page: a gluten-free base costs 30 kr. extra on every pizza.
 import { faqSection, details, visit, type Offer } from '@/lib/website-light-shared';
 import { DISH_PRICES } from '@/lib/website-light-seo';
@@ -186,7 +186,7 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
     image: '/_campaign/halal.webp', name: 'Italian restaurant in Amager, Copenhagen',
     kicker: 'Albaniensgade 6 · Open every day 11 am–10 pm', h1: 'Italian restaurant in Amager, Copenhagen',
     lead: 'Stone-oven pizza, pasta, burgers and steak, a two-minute walk from Lergravsparken Metro.',
-    text: 'Staying in Amager? Walk over for dinner, or order online and pick up your food on the way back to your hotel. All our meat is halal, and every pizza is available with a gluten-free base.',
+    text: 'Staying in Amager? Walk over for dinner, or order online and pick up your food on the way back to your hotel. We are also a <a href="/en/halal-restaurant-copenhagen">halal restaurant</a>: all our meat is halal. Every pizza is available with a gluten-free base.',
     alt: 'Steak with fries, stone-oven pizzas and pasta at Esmeralda in Amager, Copenhagen', actions: EN_ACTIONS,
     heading: 'What to eat', sub: 'An Italian menu with something for everyone at the table.',
     cards: [
@@ -207,10 +207,37 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
       ['When are you open?', 'Every day from 11 am to 10 pm.'],
       ['Can you deliver to my hotel?', 'We deliver all over Amager. Enter the hotel’s address when you order online, and meet the driver at the entrance.'],
       ['Are you a halal restaurant?', 'Yes, all our meat is 100% halal-certified, including the steaks, the burgers and the pepperoni. We use turkey bacon and veal ham instead of pork.'],
-      ['Where can I get halal steak in Copenhagen?', 'At Esmeralda in Amager. We grill ribeye on a lava grill, and we also serve beef tenderloin.'],
-      ['Is there halal food near Copenhagen Airport?', 'Yes. Take Metro line M2 from the airport to Lergravsparken, about 8 minutes. The restaurant is two minutes from the station.'],
       ['Do you have vegetarian dishes?', 'Yes, four pizzas, a vegetable pasta and a Greek salad.'],
       ['Do you serve alcohol?', 'No. We have mocktails, Italian soft drinks and coffee.'],
+      ['Is it good for children?', 'Yes, we have high chairs and a children’s menu.'],
+    ],
+  }),
+  '/en/halal-restaurant-copenhagen': landing({
+    lang: 'en',
+    title: 'Halal Restaurant in Copenhagen | Steak, Pizza, Burgers | Esmeralda',
+    description: 'Halal Italian restaurant in Amager, Copenhagen: steak, stone-oven pizza, burgers and pasta. 8 minutes by metro from the airport. Open daily 11 am–10 pm.',
+    image: '/_campaign/halal.webp', name: 'Halal restaurant in Copenhagen',
+    kicker: 'All our meat is halal · Open every day 11 am–10 pm', h1: 'Halal restaurant in Copenhagen',
+    lead: 'Steak, stone-oven pizza, burgers and pasta, all with halal meat, at Albaniensgade 6 in Amager.',
+    text: 'We are an Italian restaurant, a pizzeria and a steakhouse in one. We do not use pork: the ham is veal and the bacon is turkey. We do not serve alcohol either, so you can choose anything on the menu.',
+    alt: 'Steak with fries, stone-oven pizzas and pasta at Esmeralda in Amager, Copenhagen', actions: EN_ACTIONS,
+    heading: 'Halal food at Esmeralda', sub: 'The same halal meat in the restaurant, for pickup and for delivery.',
+    cards: [
+      ['Halal steak', `<p class="lh-muted">Ribeye grilled on a lava grill for ${DISH_PRICES['43-entrecote']} kr., or beef tenderloin. Steak &amp; fries with 200 g ribeye and sauce is 149 kr. every day from 3 pm.</p>`],
+      ['Halal pizza', `<p class="lh-muted">19 stone-oven pizzas from ${DISH_PRICES['1-margherita-v']} kr., with toppings such as pepperoni, chicken, beef and veal ham.</p><p><a href="/en/gluten-free-pizza-copenhagen">Gluten-free pizza</a></p>`],
+      ['Halal burgers', `<p class="lh-muted">Homemade burgers from ${DISH_PRICES['39-esmeralda-burger']} kr. with Danish beef, crispy chicken or grilled beef tenderloin. The bacon is turkey.</p>`],
+      ['Halal pasta', `<p class="lh-muted">Nine dishes from ${DISH_PRICES['24-spaghetti-alla-bolognese']} kr., including carbonara with turkey bacon, Bolognese and lasagne.</p>`],
+    ],
+    visit: ['Easy to reach from the city and the airport', 'Take Metro line M2 to Lergravsparken and walk for two minutes. The metro takes about 8 minutes from Copenhagen Airport and about 6 minutes from Kongens Nytorv. You can also have the food delivered to your hotel in Amager.', EN_ACTIONS],
+    facts: [['Halal', 'All meat'], EN_ADDRESS, ['Open', 'Every day 11 am–10 pm'], ['Phone', '<a href="tel:+4532505040">+45 32 50 50 40</a>']],
+    faq: [
+      ['Is all the meat halal?', 'Yes, all our meat is 100% halal-certified, including the steaks, the burgers and the pepperoni.'],
+      ['Where can I get halal steak in Copenhagen?', 'At Esmeralda in Amager. We grill ribeye on a lava grill, and we also serve beef tenderloin.'],
+      ['Do you use pork?', 'No. We use veal ham and turkey bacon instead.'],
+      ['Do you serve alcohol?', 'No. We have mocktails, Italian soft drinks and coffee.'],
+      ['Is there halal food near Copenhagen Airport?', 'Yes. Take Metro line M2 from the airport to Lergravsparken, about 8 minutes. The restaurant is two minutes from the station.'],
+      ['Can I get halal takeaway?', 'Yes, order online for pickup, or have the food delivered in Amager.'],
+      ['Do I need to book?', 'No, walk-ins are welcome. We recommend booking for larger groups.'],
       ['Is it good for children?', 'Yes, we have high chairs and a children’s menu.'],
     ],
   }),
