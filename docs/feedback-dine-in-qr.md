@@ -10,9 +10,9 @@ Saved entries use `sourceType: dine_in`, `answeredVia: qr`, an anonymous empty c
 
 ## Optional second step
 
-Only after the server commits valid feedback does the existing external-review receipt enable the second step. The existing brand settings control activation, strict `rating > X`, and Google/Trustpilot links. The rating is computed from star answers, excluding NPS. Only configured providers appear; “Nej tak” remains available. Disabled configuration, missing links, low/equal score, rejected submissions and duplicates do not create a new invitation. No external review is posted automatically and the saved feedback is independent of whether the guest follows a review link.
+Only after the server commits valid feedback does the existing external-review receipt enable the second step. The existing brand settings control activation and Google/Trustpilot links. Every guest gets the step, whatever the rating. Only configured providers appear; “Nej tak” remains available. Disabled configuration, missing links, rejected submissions and duplicates do not create a new invitation. No external review is posted automatically and the saved feedback is independent of whether the guest follows a review link.
 
-Releasing this feature does not enable external invitations or fill review links. Those remain the operator's existing configuration. The prior platform-policy caveat on score-selective invitations remains applicable.
+Releasing this feature does not enable external invitations or fill review links. Those remain the operator's existing configuration.
 
 ## Validation and release
 

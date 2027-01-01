@@ -25,7 +25,6 @@ const reviewUrl = (provider: 'google' | 'trustpilot') => z.string().trim().max(2
 
 export const externalReviewSettingsSchema = z.object({
   externalReviewsEnabled: z.boolean().default(false),
-  externalReviewsMinRating: z.number().finite().min(0).max(5).default(4.7),
   googleReviewUrl: reviewUrl('google'),
   trustpilotReviewUrl: reviewUrl('trustpilot'),
 });
@@ -37,10 +36,9 @@ export function externalReviewSettings(raw: unknown): ExternalReviewSettings {
   return parsed.success ? parsed.data : externalReviewSettingsSchema.parse({});
 }
 
-export function eligibleExternalReviewLinks(raw: unknown, rating: unknown): Pick<ExternalReviewSettings, 'googleReviewUrl' | 'trustpilotReviewUrl'> | null {
+/** Google and Trustpilot forbid asking only satisfied customers, so the rating never decides who sees the links. */
+export function externalReviewLinks(raw: unknown): Pick<ExternalReviewSettings, 'googleReviewUrl' | 'trustpilotReviewUrl'> | null {
   const settings = externalReviewSettings(raw);
-  if (!settings.externalReviewsEnabled || typeof rating !== 'number' || !Number.isFinite(rating)
-    || rating < 0 || rating > 5 || rating <= settings.externalReviewsMinRating
-    || (!settings.googleReviewUrl && !settings.trustpilotReviewUrl)) return null;
+  if (!settings.externalReviewsEnabled || (!settings.googleReviewUrl && !settings.trustpilotReviewUrl)) return null;
   return { googleReviewUrl: settings.googleReviewUrl, trustpilotReviewUrl: settings.trustpilotReviewUrl };
 }

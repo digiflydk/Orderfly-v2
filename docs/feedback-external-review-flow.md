@@ -2,7 +2,7 @@
 
 Related issues: #774 (coordination), #776 (customer flow).
 
-The existing feedback transaction remains authoritative for source, customer, brand, question version and rating. After a **new** feedback record is committed, an eligible customer can choose Google, Trustpilot or dismiss the invitation. Settings are off by default. Eligibility uses the server-calculated mean of star answers, strictly greater than the configured threshold. NPS and missing star answers do not qualify. Platform policies prohibit selectively soliciting positive reviews; the requested score selection does not remove that restriction.
+The existing feedback transaction remains authoritative for source, customer, brand, question version and rating. After a **new** feedback record is committed, every customer can choose Google, Trustpilot or dismiss the invitation, whatever they answered. Settings are off by default. Google and Trustpilot prohibit asking only satisfied customers, so the rating never decides who sees the links (owner decision 2027-01-01).
 
 ## Receipt and privacy
 
@@ -14,6 +14,6 @@ A previous receipt is cleared at the start of submission, including malformed or
 
 ## Tests and release
 
-`feedback-external-review-flow.cjs` covers successful saved feedback, hashed receipt, cookie flags, tampering, expiry, malformed receipt, brand isolation, disabling, failed validation/commit, duplicate submissions, booking, missing scores/NPS, threshold boundaries and transaction retry ending in duplicate. `feedback-browser.cjs` exercises actual production components and server actions with synthetic I/O in Chromium, including Danish/English at 390/1280 px, dismissal after save, single-provider visibility, direct-link rejection, and admin settings persistence/viewer protection.
+`feedback-external-review-flow.cjs` covers successful saved feedback, hashed receipt, cookie flags, tampering, expiry, malformed receipt, brand isolation, disabling, failed validation/commit, duplicate submissions, booking, low and missing ratings and transaction retry ending in duplicate. `feedback-browser.cjs` exercises actual production components and server actions with synthetic I/O in Chromium, including Danish/English at 390/1280 px, dismissal after save, single-provider visibility, direct-link rejection, and admin settings persistence/viewer protection.
 
 These are isolated integration/browser tests, not production live acceptance. Merge requires current main, completed relevant CI, independent review, typecheck and documentation. The coordinator deploys serially, verifies the actual release and records read-only live QA. No customer feedback, configuration or email is mutated by unattended tests.
