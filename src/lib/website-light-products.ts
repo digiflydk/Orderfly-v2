@@ -111,7 +111,7 @@ function ramadan(html: string) {
   const [, photo, alt] = one(html, /<img src="([^"]+)" loading="lazy" alt="([^"]*)" class="card_overlay-image"\/>/g, 'visit photo');
   return `<main id="lh-main">
 <section class="lh-page lh-rich lh-campaign"><h1 class="lh-serif">Ramadan 2027 på Amager</h1>
-<p>Bryd fasten hos Esmeralda på Albaniensgade 6, få minutter fra Lergravsparken Metro. Alt vores kød er 100 % halal, og vi serverer ikke alkohol.</p>
+<p>Bryd fasten hos Esmeralda på Albaniensgade 6, få minutter fra Lergravsparken Metro. Alt vores kød er 100 % halal, og vi serverer ikke alkohol. Læs mere om vores <a href="/halal-restaurant-amager">halal restaurant på Amager</a>.</p>
 <p>Ramadan 2027 forventes at begynde omkring den 8. februar og slutte omkring den 9. marts. Datoerne afhænger af månen. I København går solen ned omkring kl. 17 i begyndelsen af ramadan og omkring kl. 18 i slutningen, så der er god tid til at spise iftar hos os inden kl. 22.</p>
 <h2 class="lh-serif">Iftar i restauranten</h2>
 <p>Book bord til kort før solnedgang, så I sidder klar, når fasten brydes. Vælg fra vores <a href="/pages/menukort">menukort</a> med <a href="/menu/pizza">stenovnspizza</a>, <a href="/menu/pasta">pasta</a>, <a href="/menu/burger">burgere</a> og <a href="/menu/a-la-carte">steaks</a>. Er I 9 eller flere, så ring til os på <a href="tel:+4532505040">32 50 50 40</a>.</p>

@@ -116,6 +116,10 @@ test('structured data places the restaurant at Albaniensgade 6 on every page tha
  assert.equal(found,3);
 });
 
+test('the homepage and the menu pages link to the halal page in their text',async()=>{
+ for(const path of ['/','/menu/pizza','/menu/pasta','/menu/a-la-carte','/menu/burger'])assert.ok((await page(path)).split('<footer')[0].includes('<a href="/halal-restaurant-amager">'),path);
+});
+
 test('every page names today\'s chefs, Susan and Dev, and no page the former Italian chef',async()=>{
  for(const path of Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)))
   assert.doesNotMatch(await page(path),/Antonio|taliensk(?:e)? kok\b/,path);
