@@ -238,7 +238,7 @@ export function withoutBlackAngus(html: string) {
       (_, item, a, b, offers) => `${item}"name": "Entrecote",${a}"description": "Fedtmarmoreret entrecote grillet på lavagrill, så kødet får en dyb grillsmag og bevarer sin saftighed.",${b}"image": "${ORIGIN}/_assets/c01787bb3b14d2dd5688257d.avif",${offers}"${DISH_PRICES['43-entrecote']}"`)
     .replace(/\{\s*"@type": "MenuItem",\s*"name": "Black Angus Steak",[^{}]*\{[^{}]*\}\s*\},\s*/, '')
     .replaceAll('Black Angus steaks', 'steaks')
-    .replace('>Black Angus Steak med rød peber- og champignonsauce<', '>Entrecote med rød peber- og champignonsauce<');
+    .replace('>Black Angus Steak med rød peber- og champignonsauce<', '>Entrecote fra lavagrillen<');
 }
 
 /** The pinned page at `path` with today's search engine head. */

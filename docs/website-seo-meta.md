@@ -60,7 +60,7 @@ Google's own suggestions and the search terms in Google Ads (owner's request, 20
 
 ## English pages, steak & fries, guides and Ramadan (1.31.0, 2026-12-31)
 
-- `website-light-landing.ts` adds `/steak-fries-amager`, `/en` and `/en/gluten-free-pizza-copenhagen`. The sitemap now has 90 addresses. The footer links to the first two, and `/en` links to the gluten-free page.
+- `website-light-landing.ts` adds `/steak-fries-amager`, `/en` and `/en/gluten-free-pizza-copenhagen`. The sitemap now has 90 addresses (89 since 1.32.2). The footer links to the first two, and `/en` links to the gluten-free page.
 - **English:** `lang: 'en'` marks the page's `<main>` as English and gives the questions an English heading. The header and footer stay Danish. `TRANSLATIONS` in `website-light-offers.ts` links each English page with its Danish page (`hreflang`).
 - **Hotels:** `/en` names places to stay near the restaurant with walking times only. Never write that Esmeralda works with them.
 - **Steak & fries** (149 kr., 200 g entrecote, from 3 pm) is on the QR menu card, not on the online order page, so its page only offers booking and the menu card. The price is written in the page, not in `DISH_PRICES`.

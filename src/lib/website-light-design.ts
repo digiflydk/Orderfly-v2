@@ -75,7 +75,7 @@ const dishes: [string, string, string, string, string][] = [
   ['Penne al Pollo', '7c4237d704dc23d1f6b0f96d.avif', 'Penne pasta med stegt kyllingebryst, paprika og tomatflødesauce.', '115', 'Penne al Pollo'],
   ['Spaghetti alla Carbonara', '7d572fcdf23fffcd3c4f4165.avif', 'Spaghetti med kalkunbacon, æg, høvlet parmesan og flødesauce.', '115', 'Spaghetti alla Carbonara'],
   ['Esmeralda Burger', 'a9dde279b25255807f2f976f.avif', '100 % dansk oksekød med frisk rucola, tomater, smeltet mozzarella samt Esmeraldas pesto-mayo.', '99', 'Esmeralda Burger'],
-  ['Entrecote', 'c01787bb3b14d2dd5688257d.avif', 'Fedtmarmoreret entrecote grillet på lavagrill. Serveres med hasselback kartofler eller pommes frites, grøntsager og sauce.', String(DISH_PRICES['43-entrecote']), 'Grillet entrecote'],
+  ['Entrecote', 'c01787bb3b14d2dd5688257d.avif', 'Fedtmarmoreret entrecote grillet på lavagrill, så kødet får en dyb grillsmag og bevarer sin saftighed.', String(DISH_PRICES['43-entrecote']), 'Grillet entrecote'],
 ];
 
 const home = (now: Date) => `<main id="lh-main">
