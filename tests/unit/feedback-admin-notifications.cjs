@@ -13,7 +13,11 @@ test('every new order or booking reply queues exactly one admin mail independent
  assert.equal([...f.records.keys()].filter(k=>k.startsWith('feedbackMailJobs/')).length,1);assert.equal(f.job().recipientEmail,'admin@example.test');
  await f.mailWorker.runFeedbackMailWorker(f.provider);assert.equal(f.events.length,1);assert.equal(f.events[0][1],'adminNotification');
  assert.equal(f.events[0][2],'admin@example.test');assert.equal(f.events[0][3].adminUrl,'https://orderfly.dk/superadmin/feedback/'+f.key);
- assert.doesNotMatch(JSON.stringify(f.events),/private@example|invitationToken|responses|QA Guest/);
+ // #1016: the internal mail now carries the answer inline — respondent name + email, source and every question/answer.
+ const summary=f.events[0][3].feedbackSummary;
+ assert.match(summary,/Fra: QA Guest · private@example\.test/);assert.match(summary,/Kilde: Online-køb · order/);assert.match(summary,/Hvordan var besøget\?: 5 \/ 5/);
+ // Invitation/login tokens must never appear in the mail payload.
+ assert.doesNotMatch(JSON.stringify(f.events),/invitationToken/);
  await f.mailWorker.runFeedbackMailWorker(f.provider);assert.equal(f.events.length,1);
  await redirected(f.public.submitFeedbackAction(null,responseForm({sourceType:'booking',sourceId:'booking',invitationToken:'valid'})));
  assert.equal([...f.records.values()].filter(v=>v.kind==='adminNotification').length,2);
@@ -64,4 +68,51 @@ test('deletion and resubmission save feedback without colliding with retained no
  assert.equal((await f.admin.deleteFeedback(f.key)).error,false);assert.equal(f.records.has('feedback/'+f.key),false);assert.ok(f.job());
  await redirected(f.public.submitFeedbackAction(null,responseForm()));assert.equal(f.records.has('feedback/'+f.key),true);
  assert.equal(f.job().eventId,event);await f.mailWorker.runFeedbackMailWorker(f.provider);assert.equal(f.events.length,1);
+});
+
+// #1016 – feedback summary builder (plain-text body for the internal admin mail)
+const {loadTs}=require('../helpers/load-ts.cjs');
+const {buildFeedbackAdminSummary}=loadTs('src/lib/feedback/admin-notification-summary.ts',{});
+
+test('summary lists every question and the respondent, da',()=>{
+ const s=buildFeedbackAdminSummary({locale:'da',respondentName:'Mette Hansen',respondentEmail:'mette@example.test',sourceType:'booking',sourceId:'bk-1',receivedAt:new Date('2026-12-31T14:25:00Z'),rating:5,npsScore:10,comment:'Lidt røg',
+  responses:{q1:{type:'stars',answer:5,questionLabel:'Samlet oplevelse'},q2:{type:'nps',answer:10,questionLabel:'Anbefaling'},q3:{type:'text',answer:'Lidt røg',questionLabel:'Kommentar'}}});
+ assert.match(s,/Fra: Mette Hansen · mette@example\.test/);
+ assert.match(s,/Kilde: Restaurant booking · bk-1/);
+ assert.match(s,/Samlet oplevelse: 5 \/ 5 stjerner/);
+ assert.match(s,/Anbefaling: 10 \/ 10/);
+ assert.match(s,/Kommentar: Lidt røg/);
+ // Comment already shown as the text answer → no duplicate "Kommentar:" block.
+ assert.equal((s.match(/Lidt røg/g)||[]).length,1);
+});
+
+test('Dully feedback shows the generic respondent and no email',()=>{
+ const s=buildFeedbackAdminSummary({locale:'da',respondentName:'Dully-kunde',respondentEmail:null,sourceType:'dully_order',sourceId:'2734999',rating:3,
+  responses:{q1:{type:'stars',answer:3,questionLabel:'Maden'},q2:{type:'tags',answer:['Kold','Sen'],questionLabel:'Hvad gik galt'}}});
+ assert.match(s,/Kilde: Dully · 2734999/);
+ assert.match(s,/Dully-kunde/);
+ assert.doesNotMatch(s,/@/);
+ assert.match(s,/Hvad gik galt: Kold, Sen/);
+});
+
+test('imported feedback without structured responses falls back to core metrics and a comment block',()=>{
+ const s=buildFeedbackAdminSummary({locale:'da',respondentName:'Ukendt kunde',sourceType:'commerce_order',sourceId:'o1',rating:4,npsScore:9,comment:'Fint nok',responses:{}});
+ assert.match(s,/Samlet vurdering: 4 \/ 5 stjerner/);
+ assert.match(s,/Anbefaling \(NPS\): 9 \/ 10/);
+ assert.match(s,/\nKommentar:\nFint nok$/);
+});
+
+test('english locale uses english labels',()=>{
+ const s=buildFeedbackAdminSummary({locale:'en',respondentName:'John Doe',respondentEmail:'john@example.test',sourceType:'commerce_order',sourceId:'o2',responses:{}, rating:5});
+ assert.match(s,/From: John Doe · john@example\.test/);
+ assert.match(s,/Source: Online order · o2/);
+ assert.match(s,/Overall rating: 5 \/ 5 stars/);
+});
+
+test('very long content is truncated with a notice and stays plain text',()=>{
+ const long='x'.repeat(7000);
+ const s=buildFeedbackAdminSummary({locale:'da',respondentName:'A',sourceType:'commerce_order',sourceId:'o3',comment:long,responses:{}});
+ assert.ok(s.length<=6200,'summary length capped');
+ assert.match(s,/svaret er forkortet/);
+ assert.doesNotMatch(s,/[<>]/);
 });

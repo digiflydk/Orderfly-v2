@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.34.0 | 2027-01-01 | #1016 | The "new feedback" email to the restaurant now contains the answer itself — who gave it (name and email), every question and rating, and the comment — so you can read it without logging in. |
 | 1.33.1 | 2027-01-01 | Website SEO | The burger page and the homepage now use the words people on Amager search for most: burger, restaurant and pizzaria. The homepage text links straight to the pizza, burger, pasta and steak pages. |
 | 1.33.0 | 2027-01-01 | Website SEO | New page in English for visitors looking for halal food: halal restaurant in Copenhagen, with steak, pizza, burgers and pasta, prices and the way from the airport. |
 | 1.32.5 | 2027-01-01 | Website SEO | The halal page answers more of what guests search for (halal food on Amager, a halal Italian restaurant in Copenhagen, halal takeaway and food for children), and the homepage and the menu pages now link to it. Other pages now also answer common searches such as food to go ("mad ud af huset") and steakhouse. |
