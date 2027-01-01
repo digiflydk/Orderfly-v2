@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.32.4 | 2027-01-01 | Menu card | "47. Costata di Manzo" is removed from Esmeralda Amager's QR menu card, because Esmeralda does not serve Black Angus steak. |
 | 1.32.3 | 2027-01-01 | Website | The website no longer mentions the Black Angus steak, which Esmeralda does not serve: the homepage recommends the entrecote instead, the steak and menu pages no longer list it, and its old dish page now leads to the steak page. |
 | 1.32.2 | 2027-01-01 | Website SEO | The two English pages are English all the way through, including the menu at the top and the footer. Google gets clearer information about the menu pages and the Ramadan page, the Ramadan page shows a photo when it is shared, and the old three-course menu for 360 kr. is gone from the menu. |
 | 1.32.1 | 2027-01-01 | Feedback | After answering our own questions, every guest is asked whether they also want to review us on Google or Trustpilot, not only those who gave a high rating. The minimum-rating setting is gone. |
