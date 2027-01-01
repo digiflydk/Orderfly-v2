@@ -28,14 +28,14 @@ for(const width of [390,1440])test(`light /menu filters by category with keyboar
     return [...list.querySelectorAll('.w-dyn-item')].filter(e=>e.getBoundingClientRect().height>0).length===count;
    },count);
   };
-  // 75 pinned dishes less the Black Angus steak, which Esmeralda does not serve.
-  await shown(74);
+  // 75 pinned dishes less the retired 360 kr. menu and the Black Angus steak, which Esmeralda does not serve.
+  await shown(73);
   assert.match(await all.getAttribute('class'),/is-active/,'"Alle" is selected while no category is');
   await all.focus();await page.keyboard.press('Tab');assert.equal(await pizza.evaluate(e=>e===document.activeElement),true);
   await page.keyboard.press('Space');assert.equal(await pizza.isChecked(),true);await shown(19);
   assert.doesNotMatch(await all.getAttribute('class'),/is-active/);
   await page.keyboard.press('ArrowRight');assert.equal(await pasta.isChecked(),true);await shown(9);
-  await all.focus();await page.keyboard.press('Enter');await shown(74);assert.equal(await form.locator('input:checked').count(),0);
+  await all.focus();await page.keyboard.press('Enter');await shown(73);assert.equal(await form.locator('input:checked').count(),0);
   await form.locator('label',{hasText:'Pasta'}).click();await shown(9);
   assert.equal(page.url(),'https://web.orderfly.dk/menu');
   for(const path of ['/menu','/pages/menukort','/menu/pizza','/dishes/1-margherita-v']){

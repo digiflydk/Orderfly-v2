@@ -1,5 +1,5 @@
 // Landing pages for what guests search for on Amager: an Italian restaurant, takeaway and delivery, halal,
-// gluten-free pizza and steak & fries, and two pages in English for hotel guests (lang 'en'; the header and footer stay Danish). They are served like the offer pages (OFFER_PAGES in website-light-offers.ts). The facts
+// gluten-free pizza and steak & fries, and two pages in English for hotel guests (lang 'en'). They are served like the offer pages (OFFER_PAGES in website-light-offers.ts). The facts
 // come from /faq, the menu and the order page: a gluten-free base costs 30 kr. extra on every pizza.
 import { faqSection, details, visit, type Offer } from '@/lib/website-light-shared';
 import { DISH_PRICES } from '@/lib/website-light-seo';
@@ -22,7 +22,7 @@ type Landing = Omit<Offer, 'main'> & {
 };
 const landing = ({ kicker, h1, lead, text, alt, actions, heading, sub, cards, visit: [visitTitle, visitText, visitActions], facts, lang, ...offer }: Landing): Offer => ({
   ...offer,
-  main: `<main id="lh-main"${lang ? ` lang="${lang}"` : ''}>
+  main: `<main id="lh-main">
 <section class="lh-wrap lh-hero">
 <div class="lh-hero__text">
 <p class="lh-kicker">${kicker}</p>
@@ -52,7 +52,7 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
     image: '/_campaign/italiensk-restaurant.webp', name: 'Italiensk restaurant på Amager',
     kicker: 'Albaniensgade 6 · Få minutter fra Lergravsparken', h1: 'Italiensk restaurant på Amager',
     lead: 'Spis stenovnspizza, pasta og steaks i hyggelige omgivelser hos Esmeralda Pizza &amp; Restaurant.',
-    text: 'Vi laver mad efter klassiske italienske principper: få, gode råvarer, dej der langtidshæves, og pizzaer bagt i gas-stenovn. Kom forbi til en hurtig frokost, en middag for to eller hele familiens aften ude.',
+    text: 'Susan og Dev står i køkkenet. Dejen langtidshæves, pizzaerne bages i gas-stenovn, og steaks grilles på lavagrill. Kom forbi til en hurtig frokost, en middag for to eller hele familiens aften ude.',
     alt: 'Restauranten hos Esmeralda på Amager med gyldne sofaer, træborde og lamper', actions: bookFirst + menu,
     heading: 'Det kan du spise', sub: 'Et italiensk menukort med plads til både pizzaelskeren og dig, der hellere vil have en steak.',
     cards: [
@@ -150,7 +150,7 @@ export const LANDING_PAGES: Readonly<Record<string, Offer>> = {
     ],
   }),
   '/steak-fries-amager': landing({
-    title: 'Steak &amp; fries på Amager 149 kr. | Halal steak | Esmeralda',
+    title: 'Steak &amp; fries på Amager 149 kr. | Esmeralda',
     description: '200 g entrecote med pommes frites og sauce til 149 kr. Alle dage fra kl. 15 hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Book bord.',
     image: '/_campaign/steak-fries.webp', name: 'Steak & fries på Amager',
     kicker: 'Alle dage fra kl. 15 · 149 kr.', h1: 'Steak &amp; fries på Amager',

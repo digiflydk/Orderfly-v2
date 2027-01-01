@@ -1,5 +1,6 @@
 // Helpers shared by the light design modules (website-light-design.ts and its page groups). It imports
 // nothing, so the group modules can use it without importing website-light-design.ts back.
+export const ORIGIN = 'https://www.esmeraldapizza.dk';
 export const sourceChanged = (what: string): never => { throw new Error(`Light design source changed: ${what}`); };
 /** The complete element starting at `start`, which must open a <div>. */
 export function divAt(html: string, start: number) {
@@ -17,6 +18,14 @@ export const backLink = (href: string, label: string) =>
 
 /** A page without a pinned page of its own (OFFER_PAGES in website-light-offers.ts). */
 export type Offer = { title: string; description: string; image: string; name: string; faq: [string, string][]; main: string };
+
+/** Structured data for a page below the homepage: its place on the site (after the homepage) and its questions and answers. */
+export const pageData = (trail: readonly (readonly [name: string, path: string])[], faq: readonly (readonly [string, string])[] = [], home = 'Forside') => {
+  const plain = (text: string) => text.replace(/&amp;/g, '&');
+  return `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'BreadcrumbList', itemListElement: [[home, '/'], ...trail].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name: plain(name), item: ORIGIN + path })) },
+    ...faq.length ? [{ '@type': 'FAQPage', mainEntity: faq.map(([name, text]) => ({ '@type': 'Question', name: plain(name), acceptedAnswer: { '@type': 'Answer', text } })) }] : []] })}</script>`;
+};
 
 export const faqSection = (faq: readonly (readonly [string, string])[], title = 'Spørgsmål og svar') => `<section class="lh-page lh-info" aria-labelledby="lh-faq-h">
 <h2 id="lh-faq-h" class="lh-serif lh-h2">${title}</h2>

@@ -67,6 +67,21 @@ test('home, category and campaign pages have one short, unique title and descrip
  assert.ok(home.includes('ved køb fra 60 kr.')&&!home.includes('køb fra 100 kr.'));
 });
 
+test('category pages and /ramadan tell search engines their place on the site and the questions shown on the page',async()=>{
+ for(const [route,trail] of [...Object.entries(CATEGORY_SEO).map(([route,{h1}])=>[route,['Forside','Menukort',h1]]),['/ramadan',['Forside','Ramadan 2027']]]){
+  const html=await page(route),graph=ld(html).find(data=>data['@graph'])['@graph'],crumbs=graph[0].itemListElement;
+  assert.deepEqual(crumbs.map(c=>c.name),trail,route);assert.equal(crumbs.at(-1).item,'https://www.esmeraldapizza.dk'+route);
+  const shown=[...html.matchAll(/<summary><h3>([^<]+)<\/h3><\/summary><div class="lh-faq__a"><p>(.*?)<\/p>/g)].map(m=>[m[1],m[2]]);
+  assert.deepEqual((graph[1]?.mainEntity??[]).map(q=>[q.name,q.acceptedAnswer.text]),shown,route);
+ }
+ const ramadan=await page('/ramadan');
+ for(const tag of ['property="og:image"','name="twitter:image"'])assert.equal(ramadan.split(tag).length,2,tag);
+});
+
+test('the retired 360 kr. menu is not on the menu pages',async()=>{
+ for(const route of ['/menu','/menu/a-la-carte'])assert.doesNotMatch(await page(route),/3 Retters Menu<|360 kr/,route);
+});
+
 test('category texts match the pinned dishes they describe',async()=>{
  const dishes=route=>[...pinned(route).matchAll(/menu-product-price">([^<]+)/g)].map(m=>Number(m[1]));
  for(const [route,count,from] of [['/menu/pizza',19,79],['/menu/pasta',9,89],['/menu/burger',4,99]]){
