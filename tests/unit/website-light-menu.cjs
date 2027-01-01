@@ -10,7 +10,7 @@ const payload=JSON.parse(zlib.gunzipSync(Buffer.concat([0,1,2].map(i=>fs.readFil
 const pinned=route=>currentHours(Buffer.from(payload[route].data,'base64').toString('utf8'));
 const req=(p,host)=>new Request('https://backend.internal'+p,{headers:{host,'x-forwarded-proto':'https'}});
 const {WEBSITE_REDIRECTS}=loadTs('src/lib/website-redirects.ts');
-const {CATEGORY_SEO,seoSource,currentChefs}=loadTs('src/lib/website-light-seo.ts');
+const {CATEGORY_SEO,seoSource,currentChefs,withoutBlackAngus}=loadTs('src/lib/website-light-seo.ts');
 const routes=Object.keys(manifest.routes).filter(r=>/^\/(pages\/menukort|menu|menu\/[^/]+|dishes\/[^/]+)$/.test(r));
 // Old controls the light page replaces with its own wording, and the old pages' empty-state text (BESTL is a typo of one old order button). Text is compared
 // without case, since the old buttons were in capitals. Hidden CMS slug helpers are not page text.
@@ -40,7 +40,7 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
   assert.equal((main.match(/<h1[ >]/g)||[]).length,1,`${route} one h1`);
   const start=source.includes('<section class="section_home-hero">')?source.indexOf('<section class="section_home-hero">'):source.indexOf('<div class="main-wrapper');
   // The pinned carbonara text calls the dish a bolognese; seoSource corrects it.
-  const old=currentChefs(source.slice(start,source.indexOf('<section class="section_footer">'))).replaceAll('Spaghetti alla Bolognese med kalkunbacon','Spaghetti med kalkunbacon');
+  const old=withoutBlackAngus(currentChefs(source.slice(start,source.indexOf('<section class="section_footer">')))).replaceAll('Spaghetti alla Bolognese med kalkunbacon','Spaghetti med kalkunbacon');
   const text=squash(main).toLowerCase();
   for(const chunk of old.replace(/<svg[\s\S]*?<\/svg>|<style[\s\S]*?<\/style>|<div class="menu-(?:cms|dish-slug)-helper">[^<]*<\/div>/g,'').split(/<[^>]*>/).map(t=>squash(t).trim()).filter(Boolean)){
    if(REPLACED.has(chunk))continue;
@@ -58,7 +58,8 @@ test('/menu keeps the category filter markup the pinned Finsweet script and inli
  assert.match(html,/<div class="w-form lh-mchips"><form fs-cmsfilter-element="filters"/);
  assert.match(html,/<button type="button" class="all-text-wrapper lh-chip" fs-cmsfilter-element="clear">/);
  assert.equal((html.match(/<label class="w-radio lh-chip"><input type="radio"/g)||[]).length,11);
- assert.equal((html.match(/<div role="listitem" class="w-dyn-item">/g)||[]).length,75);
+ // 75 pinned dishes less the Black Angus steak, which Esmeralda does not serve.
+ assert.equal((html.match(/<div role="listitem" class="w-dyn-item">/g)||[]).length,74);
  assert.match(html,/fs-cmsfilter-element="list" role="list" class="w-dyn-items/);
 });
 

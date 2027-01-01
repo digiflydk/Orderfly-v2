@@ -1,6 +1,17 @@
 // Helpers shared by the light design modules (website-light-design.ts and its page groups). It imports
 // nothing, so the group modules can use it without importing website-light-design.ts back.
 export const sourceChanged = (what: string): never => { throw new Error(`Light design source changed: ${what}`); };
+/** The complete element starting at `start`, which must open a <div>. */
+export function divAt(html: string, start: number) {
+  const tag = /<\/?div\b[^>]*>/g;
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let m = tag.exec(html); m; m = tag.exec(html)) {
+    depth += m[0][1] === '/' ? -1 : 1;
+    if (depth === 0) return html.slice(start, tag.lastIndex);
+  }
+  return sourceChanged('unbalanced <div>');
+}
 export const backLink = (href: string, label: string) =>
   `<a class="lh-back" href="${href}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>${label}</a>`;
 

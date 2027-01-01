@@ -32,8 +32,8 @@ test('pinned payload carries the content fixes exactly once and reversibly',()=>
  for(const route of pages)if(route!=='/dishes/hjemmelavet-tiramisu-2')assert.ok(!html(route).includes('href="/dishes/hjemmelavet-tiramisu-2"'),route);
  assert.equal(desserts.split(CARD_MARKER).length-1,1);
 });
-test('retired duplicate dessert and old three-course pages redirect permanently and are left out of the sitemap',async()=>{
- assert.deepEqual(WEBSITE_REDIRECTS,{'/book-bord':'/bordbooking','/dishes/hjemmelavet-tiramisu-2':'/dishes/hjemmelavet-tiramisu','/dishes/3-retters-menu':'/3-retters-menu'});
+test('retired duplicate dessert, old three-course and Black Angus pages redirect permanently and are left out of the sitemap',async()=>{
+ assert.deepEqual(WEBSITE_REDIRECTS,{'/book-bord':'/bordbooking','/dishes/hjemmelavet-tiramisu-2':'/dishes/hjemmelavet-tiramisu','/dishes/3-retters-menu':'/3-retters-menu','/dishes/46-black-angus-steak':'/menu/a-la-carte'});
  process.env.ESMERALDA_PUBLIC_ENABLED='true';
  try{
   for(const host of ['www.esmeraldapizza.dk','web.orderfly.dk']){
@@ -41,10 +41,12 @@ test('retired duplicate dessert and old three-course pages redirect permanently 
    assert.equal(r.status,308,host);assert.equal(r.headers.get('location'),'/dishes/hjemmelavet-tiramisu?utm_source=kampagne',host);
    assert.equal((await server.webDesignPreviewResponse(req('/dishes/hjemmelavet-tiramisu',host))).status,200,host);
    assert.equal((await server.webDesignPreviewResponse(req('/dishes/hjemmelavet-tiramisu-2-stk',host))).status,200,host);
+   const steak=await server.webDesignPreviewResponse(req('/dishes/46-black-angus-steak',host));
+   assert.equal(steak.status,308,host);assert.equal(steak.headers.get('location'),'/menu/a-la-carte',host);
   }
   const locs=[...((await(await server.webDesignPreviewResponse(req('/sitemap.xml'))).text()).matchAll(/<loc>([^<]+)<\/loc>/g))].map(x=>x[1]);
-  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,90);
-  assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')||url.endsWith('/dishes/3-retters-menu')));
+  assert.deepEqual(locs,sitemapUrls(discovery));assert.equal(locs.length,89);
+  assert.ok(!locs.some(url=>url.endsWith('/dishes/hjemmelavet-tiramisu-2')||url.endsWith('/dishes/3-retters-menu')||url.endsWith('/dishes/46-black-angus-steak')));
   assert.ok(locs.includes('https://www.esmeraldapizza.dk/3-retters-menu')&&locs.includes('https://www.esmeraldapizza.dk/pizza-pazza'));
  }finally{delete process.env.ESMERALDA_PUBLIC_ENABLED;}
 });

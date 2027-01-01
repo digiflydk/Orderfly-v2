@@ -67,3 +67,12 @@ Google's own suggestions and the search terms in Google Ads (owner's request, 20
 - **Guides:** `guide()` in `website-light-seo.ts` builds the "which one to choose" list, photo and questions on the pasta, pizza, burger and steak pages, with prices from `DISH_PRICES`. Salads, starters, desserts and the children's menu have a title, description and introduction without prices.
 - **Position:** `location()` puts Albaniensgade 6 (55.66309, 12.6156) in the structured data of `/kontakt`, `/menu` and `/om-esmeralda-pizza`, which pointed about a kilometre away.
 - **`/ramadan`** tells about iftar in the restaurant and at home, the expected dates and sunset in Copenhagen. The 2027 menus and prices are still not decided, and the page says so. Update the text in `ramadan()` when they are, and every year for the dates.
+
+## No Black Angus steak (1.32.1, 2027-01-01)
+
+Esmeralda does not serve Black Angus steak (owner, 2027-01-01), but the pinned pages had it on the menu, in the texts and in the structured data.
+- `withoutBlackAngus` (in `seoSource`, so on every light page) removes its dish card from `/menu`, `/menu/a-la-carte` and the recommendations on the dish pages, removes it from the `/menu` structured data, offers the entrecote in its place on `/om-esmeralda-pizza` (`makesOffer`), turns "Black Angus steaks" into "steaks" in the texts and names the entrecote in the `/faq` list of popular dishes.
+- The own copy (homepage "Vi anbefaler" card and texts, the steak page head, introduction and guide, the landing pages) names entrecote and oksemørbrad. The homepage card uses the pinned entrecote photo.
+- `/dishes/46-black-angus-steak` redirects permanently to `/menu/a-la-carte` and is left out of the sitemap, which now has 89 addresses. Its price is no longer in `DISH_PRICES`.
+- `lightPage` refuses (503) a page that still names Black Angus, so a new mention cannot slip through. `tests/unit/website-light-seo.cjs` checks every served page and the sitemap.
+- The Orderfly catalogue and QR menu card are not changed here.
