@@ -35,10 +35,11 @@ export async function plan(db) {
 export async function applyItem(db, item) {
   check(item.migration === MIGRATION, 'Unexpected migration item.');
   await db.runTransaction(async tx => {
-    const expected = changes(...await read(r => tx.get(r), db));
+    const [product, card] = await read(r => tx.get(r), db), expected = changes(product, card);
     check(expected && JSON.stringify(expected) === JSON.stringify({ deactivate: item.deactivate, sections: item.sections }), 'Product or menu card changed since preview; rerun preview.');
     const now = new Date();
     if (expected.deactivate) tx.update(ref(db, PRODUCT_PATH), { isActive: false, updatedAt: now });
-    if (expected.sections) tx.update(ref(db, CARD_PATH), { sections: expected.sections, updatedAt: now });
+    // Same revision rule as saving in admin: an editor holding the old revision gets "changed by someone else".
+    if (expected.sections) tx.update(ref(db, CARD_PATH), { sections: expected.sections, revision: (Number(card.revision) || 0) + 1, updatedAt: now, updatedBy: `migration:${MIGRATION}` });
   });
 }

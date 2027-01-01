@@ -25,6 +25,6 @@ Tests: `node --test tests/unit/esmeralda-menu-card-nempos-migration.cjs`.
 Esmeralda serverer ikke Black Angus steak (ejerbeslutning 2027-01-01). Migreringen `scripts/migrations/esmeralda-remove-costata-2027-01-01.mjs` (release 1.32.4) deaktiverer produktet "47. Costata di Manzo (240 g)" (`esmeralda-47-costata-di-manzo-240-g-20261214`, beholdes for historikken) og tager det af Amagers QR-menukort. Intet andet på kortet ændres.
 
 - `plan` læser kun. Den kræver Esmeraldas brand, Amager, ikke testdata, det præcise navn og at produktet er oprettet af denne migrering; kortet skal høre til Amager, og produktet må ikke være kortets forside. Den planlægger intet, når produktet er inaktivt og ikke på kortet, og færdiggør en halvt udført tilstand.
-- `applyItem` læser igen i én transaktion og afviser enhver ændring af produktet eller kortet siden forhåndsvisningen.
+- `applyItem` læser igen i én transaktion, afviser enhver ændring af produktet eller kortet siden forhåndsvisningen og tæller kortets `revision` op som en gemning i admin, så en redaktør med kortet åbent får "ændret af en anden" i stedet for at lægge retten tilbage.
 
 Tests: `node --test tests/unit/esmeralda-remove-costata-migration.cjs`.
