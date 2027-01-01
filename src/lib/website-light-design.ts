@@ -7,7 +7,7 @@
 // that build their <main> from the pinned page (LIGHT_GROUPS).
 // Live on www.esmeraldapizza.dk and the test host web.orderfly.dk since 1.23.0.
 import { lightBooking } from '@/lib/website-light-booking';
-import { sourceChanged } from '@/lib/website-light-shared';
+import { sourceChanged, divAt } from '@/lib/website-light-shared';
 import { DISH_PRICES, seoSource } from '@/lib/website-light-seo';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
@@ -86,7 +86,7 @@ const dishes: [string, string, string, string, string][] = [
   ['Penne al Pollo', '7c4237d704dc23d1f6b0f96d.avif', 'Penne pasta med stegt kyllingebryst, paprika og tomatflødesauce.', '115', 'Penne al Pollo'],
   ['Spaghetti alla Carbonara', '7d572fcdf23fffcd3c4f4165.avif', 'Spaghetti med kalkunbacon, æg, høvlet parmesan og flødesauce.', '115', 'Spaghetti alla Carbonara'],
   ['Esmeralda Burger', 'a9dde279b25255807f2f976f.avif', '100 % dansk oksekød med frisk rucola, tomater, smeltet mozzarella samt Esmeraldas pesto-mayo.', '99', 'Esmeralda Burger'],
-  ['Black Angus Steak', 'ad2683abbe575d32fdf2d35a.avif', 'Grillet Black Angus steak på 230 gram med hasselback kartofler eller pommes frites, rucolasalat og grøntsager.', '259', 'Black Angus Steak'],
+  ['Entrecote', 'c01787bb3b14d2dd5688257d.avif', 'Fedtmarmoreret entrecote grillet på lavagrill, så kødet får en dyb grillsmag og bevarer sin saftighed.', String(DISH_PRICES['43-entrecote']), 'Grillet entrecote'],
 ];
 
 const home = (now: Date) => `<main id="lh-main">
@@ -120,7 +120,7 @@ ${homeOffer(now)}
 </section>
 
 <section class="lh-band lh-section" aria-labelledby="lh-dishes-h"><div class="lh-wrap">
-<div class="lh-head"><div><h2 id="lh-dishes-h" class="lh-serif lh-h2">Vi anbefaler</h2><p class="lh-muted">Seks populære favoritter fra vores menukort – fra stenovnspizza og pasta til burger og Black Angus steak.</p></div><a class="lh-link" href="/pages/menukort">Se hele menukortet</a></div>
+<div class="lh-head"><div><h2 id="lh-dishes-h" class="lh-serif lh-h2">Vi anbefaler</h2><p class="lh-muted">Seks populære favoritter fra vores menukort – fra stenovnspizza og pasta til burger og entrecote.</p></div><a class="lh-link" href="/pages/menukort">Se hele menukortet</a></div>
 <div class="lh-dishes">${dishes.map(([name, image, text, price, alt]) => `
 <article class="lh-dish"><img src="${asset(image)}" alt="${alt} fra Esmeralda" loading="lazy" width="1200" height="675"><h3 class="lh-serif">${name}</h3><p>${text}</p>
 <div class="lh-dish__foot"><span class="lh-price">${price} kr.</span><a class="lh-btn lh-btn--accent" href="${ORDER}" aria-label="Bestil ${name}">Bestil</a></div></article>`).join('')}
@@ -153,7 +153,7 @@ ${homeOffer(now)}
 <h2 id="lh-about-h" class="lh-serif lh-h2" style="margin-bottom:24px">Ægte italiensk håndværk og råvarer i topkvalitet</h2>
 <div class="lh-about">
 <div style="display:flex;flex-direction:column;gap:16px">
-<p>Hos Esmeralda Pizza kombinerer vi stolte italienske traditioner med moderne kvalitet. Vores kokke, Susan og Dev, bager sprøde stenovnspizzaer i vores gas-stenovn og serverer saftige Black Angus steaks samt bl.a. hjemmelavede burgere og frisk pasta. Som <a href="/italiensk-restaurant-amager">italiensk restaurant på Amager</a> går vi aldrig på kompromis med smagen. Uanset om du vil spise i vores hyggelige omgivelser i København S eller ønsker hurtig pizza levering, er vi klar til at servere en bid af Italien for dig.</p>
+<p>Hos Esmeralda Pizza kombinerer vi stolte italienske traditioner med moderne kvalitet. Vores kokke, Susan og Dev, bager sprøde stenovnspizzaer i vores gas-stenovn og serverer saftig entrecote fra lavagrillen samt bl.a. hjemmelavede burgere og frisk pasta. Som <a href="/italiensk-restaurant-amager">italiensk restaurant på Amager</a> går vi aldrig på kompromis med smagen. Uanset om du vil spise i vores hyggelige omgivelser i København S eller ønsker hurtig pizza levering, er vi klar til at servere en bid af Italien for dig.</p>
 <h3 class="lh-serif" style="font-size:22px">Nem og hurtig take away på hele Amager</h3>
 <p>Vi leverer til hele Amagerbro, Islands Brygge og resten af Amager. Bestil din <a href="/takeaway-amager">takeaway på Amager</a> online her på siden og få maden leveret direkte fra vores køkken. Vi er stolte af at være det foretrukne pizzaria på Amager for dem, der sætter pris på friske råvarer og god service.</p>
 <h3 class="lh-serif" style="font-size:22px">Bestil din mad direkte her og spar gebyrerne</h3>
@@ -190,17 +190,6 @@ function swap(html: string, from: string, to: string) {
   if (parts.length !== 2) sourceChanged(`"${from.slice(0, 60)}"`);
   return parts.join(to);
 }
-/** The complete element starting at `start`, which must open a <div>. */
-function divAt(html: string, start: number) {
-  const tag = /<\/?div\b[^>]*>/g;
-  tag.lastIndex = start;
-  let depth = 0;
-  for (let m = tag.exec(html); m; m = tag.exec(html)) {
-    depth += m[0][1] === '/' ? -1 : 1;
-    if (depth === 0) return html.slice(start, tag.lastIndex);
-  }
-  return sourceChanged('unbalanced consent fragment');
-}
 
 /** Keeps the pinned head (plus the light stylesheet), consent fragment and closing scripts around a new body. */
 export function lightShell(source: string, main: string, english = false): string {
@@ -218,10 +207,11 @@ export function lightShell(source: string, main: string, english = false): strin
 /** The light page for `path` (isLightRoute), built from the pinned HTML of the same path (offer pages: OFFER_SOURCE). */
 export function lightPage(path: string, pinned: string, now = new Date()): string {
   const source = seoSource(path, pinned);
-  if (path === '/') return currentHours(lightShell(source, home(now)));
-  const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
+  const group = path === '/' ? {main: () => home(now)} : LIGHT_GROUPS.find(candidate => candidate.owns(path));
   if (!group) throw new Error(`Light design: no light page for ${path}`);
-  return currentHours(lightShell(source, group.main(path, source), isEnglish(path)));
+  const page = currentHours(lightShell(source, group.main(path, source), isEnglish(path)));
+  // Esmeralda does not serve Black Angus steak (withoutBlackAngus in website-light-seo.ts).
+  return /black[ -]angus/i.test(page) ? sourceChanged('Black Angus is named') : page;
 }
 
 // The pinned pages still carry the old weekend opening (10.00). Since 2026-12-19 Esmeralda opens

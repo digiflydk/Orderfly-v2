@@ -125,6 +125,19 @@ test('every page names today\'s chefs, Susan and Dev, and no page the former Ita
  assert.ok((await page('/menu')).includes('lavet af vores kokke Susan og Dev med råvarer'));
 });
 
+test('no page names the Black Angus steak, which Esmeralda does not serve (owner, 2027-01-01)',async()=>{
+ const {lightPage}=loadTs('src/lib/website-light-design.ts');
+ const paths=[...new Set([...Object.keys(manifest.routes).filter(r=>manifest.routes[r].file.endsWith('.html')&&!Object.hasOwn(WEBSITE_REDIRECTS,r)),...[...(await page('/sitemap.xml')).matchAll(/<loc>https:\/\/www\.esmeraldapizza\.dk([^<]*)<\/loc>/g)].map(m=>m[1]||'/'),'/sitemap.xml'])];
+ for(const path of paths){const r=await get(path);assert.equal(r.status,200,path);assert.doesNotMatch(await r.text(),/angus/i,path);}
+ const steaks=await page('/menu/a-la-carte'),home=await page('/');
+ for(const slug of ['43-entrecote','45-oksemorbrad','44-kyllingefilet-2-stk','rodspaettefilet'])assert.ok(steaks.includes(`<a class="lh-mitem" href="/dishes/${slug}">`),slug);
+ assert.ok(home.includes('<img src="/_assets/c01787bb3b14d2dd5688257d.avif" alt="Grillet entrecote fra Esmeralda"')&&home.includes(`<span class="lh-price">${DISH_PRICES['43-entrecote']} kr.</span>`));
+ const offer=ld(await page('/om-esmeralda-pizza')).flatMap(data=>data['@graph']??data).find(data=>data['@type']==='Restaurant').makesOffer[0].itemOffered;
+ assert.deepEqual([offer.name,offer.image],['Entrecote','https://www.esmeraldapizza.dk/_assets/c01787bb3b14d2dd5688257d.avif']);
+ assert.ok(!ld(await page('/menu')).some(data=>JSON.stringify(data).includes('Angus')));
+ assert.throws(()=>lightPage('/faq',pinned('/faq').replace('Esmeralda Burger med frisk','Black Angus Burger med frisk')),/Black Angus/);
+});
+
 test('ramadan has no old menus, prices or dates, brunch is on hold, and /menu marks up no rating',async()=>{
  const ramadan=await page('/ramadan'),brunch=await page('/weekendbrunch'),menu=await page('/menu');
  assert.doesNotMatch(ramadan,/17\. februar|19\. marts|"Menu 1"|"price"|seks forskellige/);assert.match(ramadan,/omkring den 8\. februar/);assert.match(ramadan,/menuer til ramadan 2027 er ikke klar endnu/);assert.doesNotMatch(ramadan.slice(ramadan.indexOf('id="lh-main"'),ramadan.indexOf('</main>')),/\d+ kr\.?/);
@@ -143,6 +156,6 @@ test('structured data points to the right Google profile, order and booking page
  const about=ld(await page('/om-esmeralda-pizza')).flatMap(data=>data['@graph']??data).find(data=>data['@type']==='Restaurant');
  assert.equal(about.hasMap,'https://www.google.com/maps?cid=16377112298739895398');assert.ok(about.sameAs.includes(about.hasMap));
  assert.deepEqual(about.potentialAction.map(a=>a.target.urlTemplate),['https://esmeralda.dully.io/','https://www.esmeraldapizza.dk/bordbooking']);
- assert.deepEqual(about.makesOffer.map(o=>Number(o.itemOffered.offers.price)),['46-black-angus-steak','39-esmeralda-burger','7-rocco','24-spaghetti-alla-bolognese'].map(slug=>DISH_PRICES[slug]));
+ assert.deepEqual(about.makesOffer.map(o=>Number(o.itemOffered.offers.price)),['43-entrecote','39-esmeralda-burger','7-rocco','24-spaghetti-alla-bolognese'].map(slug=>DISH_PRICES[slug]));
  assert.throws(()=>seoSource('/kontakt',pinned('/kontakt').replaceAll('order.site','x.site')),/seo fact/);
 });

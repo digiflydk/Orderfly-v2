@@ -1,10 +1,10 @@
 // Search engine head and facts for the light pages (docs/website-seo-meta.md). lightPage runs seoSource on the
 // pinned page before it builds the light one, so the pinned payload stays unchanged. A changed head throws.
-import { ORIGIN, sourceChanged, faqSection, pageData } from '@/lib/website-light-shared';
+import { ORIGIN, sourceChanged, faqSection, pageData, divAt } from '@/lib/website-light-shared';
 
 /** Dish prices in kr., as on the pinned menu pages apart from MENU_PRICE_CHANGES (tests/unit/website-light-seo.cjs compares them). */
 export const DISH_PRICES: Readonly<Record<string, number>> = {
-  '43-entrecote': 219, '44-kyllingefilet-2-stk': 189, '45-oksemorbrad': 249, '46-black-angus-steak': 259, 'rodspaettefilet': 119, 'nuggets-6-stk': 69,
+  '43-entrecote': 219, '44-kyllingefilet-2-stk': 189, '45-oksemorbrad': 249, 'rodspaettefilet': 119, 'nuggets-6-stk': 69,
   'fiskefilet': 75, '38-crispy-fried-chicken-burger': 99, '39-esmeralda-burger': 99, '40-hot-n-spicy': 99, '41-steak-burger': 139,
   'hjemmelavet-tiramisu': 65, '50-nutella-pizza': 115, 'nutella-pizza-2-skiver': 65, 'hjemmelavet-tiramisu-2-stk': 110,
   'kildevand-0-5-l-kildevand-0-5-l': 25, 'coca-cola-0-5-l': 30, 'pepsi-max-0-5-l': 30, 'faxe-kondi-0-5-l': 30, 'coca-cola-1-5-l': 40,
@@ -119,7 +119,6 @@ const BURGER_MORE = guide('burger', 'Hvilken burger skal du vælge?', [
 const STEAK_MORE = guide('steak', 'Hvilken steak skal du vælge?', [
   `<b>Mest smag:</b> <a href="/dishes/43-entrecote">Entrecote</a> er fedtmarmoreret og grilles på lavagrill, så den får en tydelig grillsmag. ${kr('43-entrecote')}`,
   `<b>Mørest:</b> <a href="/dishes/45-oksemorbrad">Oksemørbrad</a> er det magre valg. Vælg 240 eller 300 g. Fra ${kr('45-oksemorbrad')}`,
-  `<b>Den hele tallerken:</b> <a href="/dishes/46-black-angus-steak">Black Angus Steak</a> på 230 g med kartofler, rucola, grøntsager, rød pebersauce og champignonsauce. ${kr('46-black-angus-steak')}`,
   '<b>Den hurtige:</b> <a href="/steak-fries-amager">Steak &amp; fries</a> med 200 g entrecote, pommes frites og sauce. 149 kr. alle dage fra kl. 15.',
   `<b>Hellere kylling eller fisk?</b> <a href="/dishes/44-kyllingefilet-2-stk">To grillede kyllingefileter</a> til ${kr('44-kyllingefilet-2-stk')} eller <a href="/dishes/rodspaettefilet">paneret rødspættefilet</a> med pommes frites og remoulade til ${kr('rodspaettefilet')}`,
 ], '/_campaign/steak-fries.webp', 'Grillet entrecote med pommes frites og sauce hos Esmeralda på Amager', [
@@ -153,10 +152,10 @@ export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: st
     more: BURGER_MORE,
   },
   '/menu/a-la-carte': {
-    title: 'Halal steak på Amager | Entrecote og Black Angus | Esmeralda',
-    description: 'Halal steakhouse på Amager i København med entrecote, oksemørbrad og Black Angus steak. Alt kød er halal. Se priserne, og book bord online.',
+    title: 'Halal steak på Amager | Entrecote og oksemørbrad | Esmeralda',
+    description: 'Halal steakhouse på Amager i København med entrecote fra lavagrillen og oksemørbrad. Alt kød er halal. Se priserne, og book bord online.',
     h1: 'Steaks og a la carte på Amager',
-    intro: '<p>Entrecote grillet på lavagrill, oksemørbrad, Black Angus steak, kyllingefilet og rødspættefilet. Alt kød er halal. <a href="/bordbooking">Book bord</a> på Albaniensgade 6, lige ved Lergravsparken, eller bestil med hjem.</p>',
+    intro: '<p>Entrecote grillet på lavagrill, oksemørbrad, kyllingefilet og rødspættefilet. Alt kød er halal. <a href="/bordbooking">Book bord</a> på Albaniensgade 6, lige ved Lergravsparken, eller bestil med hjem.</p>',
     more: STEAK_MORE,
   },
   '/menu/salat': {
@@ -206,7 +205,6 @@ const OUTDATED_FACTS: Readonly<Record<string, readonly (readonly [from: string, 
     ['maps?cid=15944159392771879762', 'maps?cid=16377112298739895398'],
     ['https://order.site/esmeralda-amager/da/dnk/copenhagen/restaurant/esmeralda-amager-sf', 'https://esmeralda.dully.io/'],
     [`${ORIGIN}/bookbord`, `${ORIGIN}/bordbooking`],
-    ['"price": "245"', `"price": "${DISH_PRICES['46-black-angus-steak']}"`],
     ['"price": "120"', `"price": "${DISH_PRICES['24-spaghetti-alla-bolognese']}"`],
   ],
   '/kontakt': [['https://order.site/esmeralda-amager', 'https://esmeralda.dully.io/']],
@@ -233,9 +231,25 @@ export const currentChefs = (html: string) => html
   .replace(/([Vv]ores (?:passionerede )?)italienske kok\b/g, '$1kokke')
   .replace(/"employee": \{[^}]*\},\s*/, '');
 
+const LIST_ITEM = '<div role="listitem"';
+/** Esmeralda does not serve Black Angus steak (owner, 2027-01-01). The pinned pages lose its dish cards and its menu data,
+ * the about page offers the entrecote in its place, and the texts say steaks. lightPage refuses a page that still names it. */
+export function withoutBlackAngus(html: string) {
+  for (let at = html.indexOf(LIST_ITEM); at >= 0; at = html.indexOf(LIST_ITEM, at)) {
+    const item = divAt(html, at);
+    if (item.includes('Black Angus Steak')) html = html.slice(0, at) + html.slice(at + item.length); else at += LIST_ITEM.length;
+  }
+  return html
+    .replace(/("itemOffered": \{\s*"@type": "MenuItem",\s*)"name": "Black Angus Steak",(\s*)"description": "[^"]*",(\s*)"image": "[^"]*",(\s*"offers": \{\s*"@type": "Offer",\s*"price": )"\d+"/,
+      (_, item, a, b, offers) => `${item}"name": "Entrecote",${a}"description": "Fedtmarmoreret entrecote grillet på lavagrill, så kødet får en dyb grillsmag og bevarer sin saftighed.",${b}"image": "${ORIGIN}/_assets/c01787bb3b14d2dd5688257d.avif",${offers}"${DISH_PRICES['43-entrecote']}"`)
+    .replace(/\{\s*"@type": "MenuItem",\s*"name": "Black Angus Steak",[^{}]*\{[^{}]*\}\s*\},\s*/, '')
+    .replaceAll('Black Angus steaks', 'steaks')
+    .replace('>Black Angus Steak med rød peber- og champignonsauce<', '>Entrecote fra lavagrillen<');
+}
+
 /** The pinned page at `path` with today's search engine head. */
 export function seoSource(path: string, pinned: string): string {
-  const html = menuPrices(path, currentChefs(pinned));
+  const html = menuPrices(path, withoutBlackAngus(currentChefs(pinned)));
   const at = html.indexOf('</head>');
   if (at < 0) return sourceChanged('page head');
   let head = location(html.slice(0, at)), body = html.slice(at);

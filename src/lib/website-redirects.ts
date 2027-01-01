@@ -8,4 +8,6 @@ export const WEBSITE_REDIRECTS: Readonly<Record<string, string>> = Object.freeze
   '/dishes/hjemmelavet-tiramisu-2': '/dishes/hjemmelavet-tiramisu',
   // The old three-course dish page described a menu that is no longer served (2026-12-30); the offer page replaces it.
   '/dishes/3-retters-menu': '/3-retters-menu',
+  // Esmeralda does not serve Black Angus steak (owner, 2027-01-01); the steak page lists the steaks it does serve.
+  '/dishes/46-black-angus-steak': '/menu/a-la-carte',
 });
