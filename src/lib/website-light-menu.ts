@@ -24,10 +24,12 @@ function content(html: string, start: string) {
   const from = html.indexOf(start), to = html.indexOf('<section class="section_footer">');
   return from >= 0 && to > from ? html.slice(from, to) : sourceChanged('menu page structure');
 }
-/** The list items after `opener`, each as its own string. */
+/** The old 360 kr. menu, replaced by /3-retters-menu (149 and 199 kr.); its dish page redirects there. */
+const RETIRED = />3 Retters Menu</;
+/** The list items after `opener`, each as its own string, without the retired dish. */
 const items = (html: string, opener: string) => {
   const parts = html.split(opener).slice(1);
-  return parts.length ? parts : sourceChanged(opener);
+  return parts.length ? parts.filter(item => !RETIRED.test(item)) : sourceChanged(opener);
 };
 const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1] ?? '';
 /** A lazy image rebuilt from a pinned <img> tag; a CMS item without an image gets an empty frame. */
@@ -97,7 +99,7 @@ function category(path: string, html: string) {
 ${backLink(backTo[1], backTo[2])}
 <div class="lh-mhead"><p class="lh-kicker">Menukort</p><h1 class="lh-serif">${own?.h1 ?? first(page, /<h1 class="menu-category-heading">([^<]+)<\/h1>/, 'category h1')}</h1>${description ? `<div class="lh-mlead lh-muted">${description}</div>` : ''}</div>
 <div class="lh-mgrid">${cards.join('')}</div>
-${own?.more ?? ''}</main>`;
+${own?.more?.html ?? ''}</main>`;
 }
 
 /** /dishes/<slug>: one dish with its recommendations. */

@@ -61,9 +61,17 @@ Google's own suggestions and the search terms in Google Ads (owner's request, 20
 ## English pages, steak & fries, guides and Ramadan (1.31.0, 2026-12-31)
 
 - `website-light-landing.ts` adds `/steak-fries-amager`, `/en` and `/en/gluten-free-pizza-copenhagen`. The sitemap now has 90 addresses. The footer links to the first two, and `/en` links to the gluten-free page.
-- **English:** `lang: 'en'` marks the page's `<main>` as English and gives the questions an English heading. The header and footer stay Danish. `TRANSLATIONS` in `website-light-offers.ts` links each English page with its Danish page (`hreflang`).
+- **English:** pages under `/en` have `<html lang="en">`, an English header and footer (`ENGLISH` in `website-light-design.ts`; 1.32.2) and an English heading above the questions. The cookie box and the pages they link to are Danish. `TRANSLATIONS` in `website-light-offers.ts` links each English page with its Danish page (`hreflang`).
 - **Hotels:** `/en` names places to stay near the restaurant with walking times only. Never write that Esmeralda works with them.
 - **Steak & fries** (149 kr., 200 g entrecote, from 3 pm) is on the QR menu card, not on the online order page, so its page only offers booking and the menu card. The price is written in the page, not in `DISH_PRICES`.
 - **Guides:** `guide()` in `website-light-seo.ts` builds the "which one to choose" list, photo and questions on the pasta, pizza, burger and steak pages, with prices from `DISH_PRICES`. Salads, starters, desserts and the children's menu have a title, description and introduction without prices.
 - **Position:** `location()` puts Albaniensgade 6 (55.66309, 12.6156) in the structured data of `/kontakt`, `/menu` and `/om-esmeralda-pizza`, which pointed about a kilometre away.
 - **`/ramadan`** tells about iftar in the restaurant and at home, the expected dates and sunset in Copenhagen. The 2027 menus and prices are still not decided, and the page says so. Update the text in `ramadan()` when they are, and every year for the dates.
+
+## Corrections after the review of the new pages (1.32.2, 2027-01-01)
+
+- **Structured data:** the menu category pages and `/ramadan` now have `BreadcrumbList`, and `FAQPage` where the page shows questions, from the same `pageData` helper as the offer pages. The questions are read from the ones on the page. Google shows FAQ results for few sites, so this mainly helps it understand the page.
+- **`/ramadan`** has a share image. Its questions are in `RAMADAN_FAQ`.
+- **The 360 kr. "3 Retters Menu"** is left out of `/menu` and `/menu/a-la-carte` (`RETIRED` in `website-light-menu.ts`). It is not on the order page or the QR menu card, and its dish page redirects to `/3-retters-menu` (149 and 199 kr.).
+- `/steak-fries-amager` no longer says "Halal steak" in its title, so it does not compete with `/menu/a-la-carte`.
+- **Checked facts:** the sides and sauces with a steak are on the QR menu card and the order page; street parking and the walk to Amager Bio are on `/faq`.

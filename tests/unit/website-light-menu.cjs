@@ -16,6 +16,8 @@ const routes=Object.keys(manifest.routes).filter(r=>/^\/(pages\/menukort|menu|me
 // without case, since the old buttons were in capitals. Hidden CMS slug helpers are not page text.
 const REPLACED=new Set(['all','kr','BESTL','&lt; Back to Menu','Læs mere','← Tilbage til menukort','This Item Not Available',
  'Thank you! Your submission has been received!','Oops! Something went wrong while submitting the form.']);
+// The pinned page without the retired "3 Retters Menu" (360 kr.) card, which starts a list item and ends where the next one starts.
+const current=html=>html.split(/(?=<div role="listitem" class="(?:collection-item-3|menu-product-item) w-dyn-item">)/).map(part=>part.includes('>3 Retters Menu<')?part.replace(/>[^<]+</g,'><').replace(/ href="[^"]*"/g,''):part).join('');
 const squash=s=>s.replace(/<\/?em>/g,'').replace(/\s+/g,' ');
 
 test('the menu group owns all 88 menu, category and dish pages',()=>{
@@ -40,7 +42,7 @@ test('every menu page keeps its head, text, prices, links and closing scripts on
   assert.equal((main.match(/<h1[ >]/g)||[]).length,1,`${route} one h1`);
   const start=source.includes('<section class="section_home-hero">')?source.indexOf('<section class="section_home-hero">'):source.indexOf('<div class="main-wrapper');
   // The pinned carbonara text calls the dish a bolognese; seoSource corrects it.
-  const old=currentChefs(source.slice(start,source.indexOf('<section class="section_footer">'))).replaceAll('Spaghetti alla Bolognese med kalkunbacon','Spaghetti med kalkunbacon');
+  const old=current(currentChefs(source.slice(start,source.indexOf('<section class="section_footer">')))).replaceAll('Spaghetti alla Bolognese med kalkunbacon','Spaghetti med kalkunbacon');
   const text=squash(main).toLowerCase();
   for(const chunk of old.replace(/<svg[\s\S]*?<\/svg>|<style[\s\S]*?<\/style>|<div class="menu-(?:cms|dish-slug)-helper">[^<]*<\/div>/g,'').split(/<[^>]*>/).map(t=>squash(t).trim()).filter(Boolean)){
    if(REPLACED.has(chunk))continue;
@@ -58,7 +60,7 @@ test('/menu keeps the category filter markup the pinned Finsweet script and inli
  assert.match(html,/<div class="w-form lh-mchips"><form fs-cmsfilter-element="filters"/);
  assert.match(html,/<button type="button" class="all-text-wrapper lh-chip" fs-cmsfilter-element="clear">/);
  assert.equal((html.match(/<label class="w-radio lh-chip"><input type="radio"/g)||[]).length,11);
- assert.equal((html.match(/<div role="listitem" class="w-dyn-item">/g)||[]).length,75);
+ assert.equal((html.match(/<div role="listitem" class="w-dyn-item">/g)||[]).length,74);
  assert.match(html,/fs-cmsfilter-element="list" role="list" class="w-dyn-items/);
 });
 

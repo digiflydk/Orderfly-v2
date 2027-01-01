@@ -12,7 +12,7 @@ import { DISH_PRICES, seoSource } from '@/lib/website-light-seo';
 import { infoPages } from '@/lib/website-light-info';
 import { LIGHT_PRODUCTS } from '@/lib/website-light-products';
 import { menuPages } from '@/lib/website-light-menu';
-import { offerPages, homeOffer } from '@/lib/website-light-offers';
+import { offerPages, homeOffer, isEnglish } from '@/lib/website-light-offers';
 
 /** Images served from preview/esmeralda/campaign for the homepage and the pages without a pinned page. */
 export const CAMPAIGN_IMAGES: Readonly<Record<string, string>> = {
@@ -68,6 +68,17 @@ const footer = `<footer class="lh-footer"><div class="lh-wrap">
 <div class="lh-legal"><span>© 2026 Digifly ApS. Alle rettigheder forbeholdes.</span><a href="/privatlivspolitik">Privatlivspolitik</a><a href="/handelsbetingelser">Handelsbetingelser</a><a href="#" flowappz-cookie-command="manage-settings">Cookieindstillinger</a></div>
 </div></footer>
 <nav class="esmeralda-mobile-cta lh-bar" aria-label="Hurtige handlinger"><a class="lh-btn" href="/bordbooking">Book bord</a><a class="lh-btn lh-btn--accent" href="${ORDER}">Bestil her</a></nav>`;
+
+/** The visible Danish texts of the shared header and footer, in English for the pages under /en. */
+const ENGLISH: readonly (readonly [danish: string, english: string])[] = [
+  ['Gå til indhold', 'Skip to content'], ['Alle dage fra kl. 15', 'Every day from 3 pm'], ['3 retter fra 149 kr. pr. person', 'Three courses from 149 kr. per person'], ['Kun ved bordbooking', 'Only with a booking'],
+  [' – forside', ' – home'], ['Hovedmenu', 'Main menu'], ['>Menukort<', '>Menu<'], ['>Produkter<', '>Products<'], ['>Om Esmeralda<', '>About us<'], ['>Kontakt os<', '>Contact<'], ['>Kontakt<', '>Contact<'],
+  ['>Book bord<', '>Book a table<'], ['>Bestil her<', '>Order online<'], ['En bid af det italienske køkken i hjertet af Amager', 'A taste of Italy in the heart of Amager'],
+  ['>Burgere<', '>Burgers<'], ['>3 retters menu<', '>Three-course menu<'], ['href="/glutenfri-pizza-amager">Glutenfri pizza<', 'href="/en/gluten-free-pizza-copenhagen">Gluten-free pizza<'], ['>Takeaway og levering<', '>Takeaway and delivery<'],
+  ['>Italiensk restaurant<', '>Italian restaurant<'], ['<a href="/en" lang="en" hreflang="en">In English</a>', '<a href="/" lang="da" hreflang="da">På dansk</a>'], ['>Tilmeld nyhedsbrev<', '>Newsletter<'], ['>Kontrolrapport<', '>Food inspection report<'],
+  ['>Adresse<', '>Address<'], ['Tlf: ', 'Phone: '], ['Alle rettigheder forbeholdes.', 'All rights reserved.'], ['>Privatlivspolitik<', '>Privacy policy<'], ['>Handelsbetingelser<', '>Terms<'], ['>Cookieindstillinger<', '>Cookie settings<'], ['Hurtige handlinger', 'Quick actions'],
+];
+const inEnglish = (html: string) => ENGLISH.reduce((text, [danish, english]) => text.replaceAll(danish, english), html);
 
 const dishes: [string, string, string, string, string][] = [
   ['Margherita', 'a81cbf05056826018ffd101d.avif', 'Tomatsauce, mozzarella, oregano, basilikumblade og olivenolie bagt i gas-stenovn.', '79', 'Stenovnspizza Margherita'],
@@ -192,7 +203,7 @@ function divAt(html: string, start: number) {
 }
 
 /** Keeps the pinned head (plus the light stylesheet), consent fragment and closing scripts around a new body. */
-export function lightShell(source: string, main: string): string {
+export function lightShell(source: string, main: string, english = false): string {
   const body = /<body( class="([^"]*)")?>/.exec(source);
   const consentAt = source.indexOf('<div flowappz-cookie-consent-container="true" class="flowappz-cookie-consent">');
   const consent = consentAt < 0 ? '' : divAt(source, consentAt);
@@ -200,7 +211,7 @@ export function lightShell(source: string, main: string): string {
   const tailAt = consent ? source.indexOf('<script', consentAt + consent.length) : -1;
   if (!body || tailAt < 0 || source.lastIndexOf('<body') !== body.index) return sourceChanged('page structure');
   const pinnedHead = swap(source.slice(0, body.index), '</head>', `<link rel="preload" href="/_light/oswald.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/_light/figtree.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/_light/site.css?${VERSION}"></head>`);
-  return pinnedHead + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + header + '\n' + main + '\n' + footer + '</div>\n'
+  return pinnedHead + `<body class="${body[2] ? body[2] + ' ' : ''}lh">\n<div class="lh-root">` + (english ? inEnglish(header) : header) + '\n' + main + '\n' + (english ? inEnglish(footer) : footer) + '</div>\n'
     + consent + `\n<script defer src="/_light/site.js?${VERSION}"></script>` + source.slice(tailAt);
 }
 
@@ -210,7 +221,7 @@ export function lightPage(path: string, pinned: string, now = new Date()): strin
   if (path === '/') return currentHours(lightShell(source, home(now)));
   const group = LIGHT_GROUPS.find(candidate => candidate.owns(path));
   if (!group) throw new Error(`Light design: no light page for ${path}`);
-  return currentHours(lightShell(source, group.main(path, source)));
+  return currentHours(lightShell(source, group.main(path, source), isEnglish(path)));
 }
 
 // The pinned pages still carry the old weekend opening (10.00). Since 2026-12-19 Esmeralda opens
