@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.32.1 | 2027-01-01 | Feedback | After answering our own questions, every guest is asked whether they also want to review us on Google or Trustpilot, not only those who gave a high rating. The minimum-rating setting is gone. |
 | 1.32.0 | 2027-01-01 | Website SEO | The website answers more of what guests search for on Google: halal steak in Copenhagen, pizza delivery on Amager, a child-friendly restaurant, an Italian restaurant near Amager Strand, a three-course menu in Copenhagen, and halal food near the airport (in English). |
 | 1.31.0 | 2026-12-31 | Website SEO | The website has three new pages: steak & fries on Amager, and two pages in English for hotel guests (the restaurant and gluten-free pizza). The pizza, burger and steak pages have a guide and answers to common questions, salads, starters, desserts and the children's menu have their own introductions, the Ramadan page tells about iftar at Esmeralda without promising a menu, and the hidden map position is now right. |
 | 1.30.3 | 2026-12-31 | Prices | Pizza 2 Italiana, 3 Hawaii and 4 Pepperoni cost 95 kr. and the Steak burger 139 kr. everywhere: on the website, in the Orderfly webshop and on Esmeralda Amager's QR menu card. |

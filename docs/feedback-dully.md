@@ -42,7 +42,7 @@ Question labels and answer options come from the active questionnaire, not autom
 
 ## Google and Trustpilot step after Dully replies
 
-A real Dully reply uses the same optional Google/Trustpilot step as other feedback sources: after a successful first commit, if the brand's `externalReviewsEnabled` is on and the server-computed overall star rating is strictly above `externalReviewsMinRating`, the thank-you page receives the short-lived HttpOnly receipt and shows the configured links. Duplicate submissions, ratings at or below the threshold and test replies (`dullyFeedbackTests`) never receive a receipt. `tests/unit/feedback-dully.cjs` covers these cases.
+A real Dully reply uses the same optional Google/Trustpilot step as other feedback sources: after a successful first commit, if the brand's `externalReviewsEnabled` is on, the thank-you page receives the short-lived HttpOnly receipt and shows the configured links. Every rating gets the step. Duplicate submissions and test replies (`dullyFeedbackTests`) never receive a receipt. `tests/unit/feedback-dully.cjs` covers these cases.
 
 ## Follow-up details in the feedback admin
 

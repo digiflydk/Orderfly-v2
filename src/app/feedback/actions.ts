@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { readActiveQuestions, readActiveQuestionsForBrand } from '@/lib/feedback/question-store';
 import { createExternalReviewReceipt, setExternalReviewReceipt } from '@/lib/feedback/external-review-receipt';
-import { eligibleExternalReviewLinks } from '@/lib/feedback/external-review-settings';
+import { externalReviewLinks } from '@/lib/feedback/external-review-settings';
 import { feedbackMetrics } from '@/lib/feedback/metrics';
 import { resolveDullyInvitation } from '@/lib/feedback/dully-source';
 import { dullyEligible } from '@/lib/feedback/dully-contract';
@@ -254,7 +254,7 @@ export async function submitFeedbackAction(_prevState: any, formData: FormData) 
       const legacyId = legacy?.docs.find(doc => doc.data().brandId === source.brandId && doc.data().customerId === source.customerId)?.id;
       const savedId = existing.exists ? existing.id : legacyId || feedbackId;
       if (!existing.exists && !legacyId) {
-        if (!source.isTest && eligibleExternalReviewLinks(currentSettings.data(), feedbackMetrics({ responses: validatedResponses }).rating)) {
+        if (!source.isTest && externalReviewLinks(currentSettings.data())) {
           feedbackData.externalReviewReceipt = { hash: reviewReceipt.hash, expiresAt: reviewReceipt.expiresAt };
         } else {
           delete feedbackData.externalReviewReceipt;
