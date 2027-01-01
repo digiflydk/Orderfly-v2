@@ -95,3 +95,9 @@ Esmeralda does not serve Black Angus steak (owner, 2027-01-01), but the pinned p
 
 - `/en/halal-restaurant-copenhagen` answers the English halal searches (restaurant, food, steak, pizza, burger, airport). It is the English version of `/halal-restaurant-amager` (hreflang both ways) and is linked from the text on `/en` and from the footer of the English pages. The sitemap now has 90 addresses.
 - The questions about halal steak and food near the airport moved from `/en` to this page, so the two do not compete.
+
+## Most searched words on Amager (1.33.1, 2027-01-01)
+
+- Google Keyword Planner, Amager Øst and Amager Vest together, rounded searches a month: pizza 5,400, burger 1,900, "restaurant amager" 1,300, "pizza amager" 720, pasta 720, steak 210. Google gives no figures for a 2 km radius or for postcode 2300.
+- `/menu/burger` therefore leads with "Burger på Amager" in the title, H1 and introduction (halal comes second).
+- The homepage keeps its title and H1 for "pizza Amager" and "italiensk restaurant Amager". "Restaurant på Amager" and "pizzaria" are in the description and the visit section, and the text links to the four category pages.

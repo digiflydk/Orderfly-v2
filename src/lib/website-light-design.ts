@@ -162,7 +162,7 @@ ${homeOffer(now)}
 <div style="display:flex;flex-direction:column;gap:16px"><h3 class="lh-serif" style="font-size:22px">Hvorfor vælge Esmeralda Pizza?</h3>
 <ul>
 <li><b>Hjemmelavet kvalitet:</b> Vores dej langtidshæves for den perfekte bund, og vi bruger kun udvalgte råvarer af høj kvalitet.</li>
-<li><b>Stort udvalg:</b> Fra klassiske pizzaer, steak og burgere til lækre <a href="/menu/pasta">pastaretter</a> og tiramisu.</li>
+<li><b>Stort udvalg:</b> <a href="/menu/pizza">Stenovnspizza</a>, <a href="/menu/burger">burgere</a>, <a href="/menu/pasta">pasta</a>, <a href="/menu/a-la-carte">steaks</a> og hjemmelavet tiramisu.</li>
 <li><b>Hurtig levering:</b> Bestil direkte hos os for hurtig levering på hele Amager eller afhent selv i restauranten.</li>
 <li><b>Spis i hyggelige omgivelser:</b> Nyd din mad i vores restaurant – uanset om det bare er dig, eller I er et stort selskab.</li>
 </ul></div>
@@ -171,8 +171,8 @@ ${homeOffer(now)}
 <section class="lh-sand lh-section" aria-labelledby="lh-visit-h"><div class="lh-wrap lh-split lh-visit">
 <div class="lh-split__text">
 <p class="lh-kicker">Besøg os på Albaniensgade 6</p>
-<h2 id="lh-visit-h" class="lh-serif lh-h2">En bid af det italienske køkken i hjertet af Amager</h2>
-<p class="lh-muted">Nyd din pizza, pasta, steak eller burger i hyggelige omgivelser – afslappet, familievenligt og med plads til alle. Vi leverer til hele Amagerbro, Islands Brygge og resten af Amager.</p>
+<h2 id="lh-visit-h" class="lh-serif lh-h2">Din restaurant på Amager til pizza, pasta, burger og steak</h2>
+<p class="lh-muted">Spis i vores restaurant to minutter fra Lergravsparken Metro – afslappet, familievenligt og med plads til alle. Vi har åbent alle dage kl. 11–22. Vi leverer til hele Amagerbro, Islands Brygge og resten af Amager.</p>
 <ul class="lh-contact">
 <li>${pin}<a href="https://maps.app.goo.gl/yxacD5cSYV6m3xm67">Albaniensgade 6, 2300 København S</a></li>
 <li>${phone}<a href="tel:+4532505040">+45 32 50 50 40</a></li>
