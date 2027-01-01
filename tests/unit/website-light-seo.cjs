@@ -106,6 +106,11 @@ test('the pizza, burger and steak pages have a guide with working links and toda
   for(const [,href] of guide.matchAll(/href="(\/[^"]+)"/g))assert.equal((await get(href)).status,200,href);
   for(const [,src] of guide.matchAll(/src="(\/[^"]+)"/g))assert.equal((await get(src)).status,200,src);
  }
+ const [home,burger]=await Promise.all(['/','/menu/burger'].map(page));
+ assert.match(burger,/<title>Burger på Amager \|/);assert.match(burger,/<h1[^>]*>\s*Burger på Amager\s*<\/h1>/);
+ assert.match(home,/<title>Pizza på Amager \|/);assert.match(home,/<h2[^>]*>Din restaurant på Amager til pizza, pasta, burger og steak<\/h2>/);
+ const homeText=home.split('<footer')[0];
+ for(const path of ['/menu/pizza','/menu/burger','/menu/pasta','/menu/a-la-carte'])assert.ok(homeText.includes(`<a href="${path}">`),path);
  assert.ok((await page('/menu/burger')).includes(`Steak Burger med oksemørbrad koster ${DISH_PRICES['41-steak-burger']} kr.`));
 });
 

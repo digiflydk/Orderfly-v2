@@ -41,7 +41,7 @@ type Faq = readonly (readonly [string, string])[];
 const PAGE_SEO: Readonly<Record<string, Seo>> = {
   '/': {
     title: 'Pizza på Amager | Italiensk restaurant &amp; takeaway | Esmeralda',
-    description: 'Stenovnspizza, pasta, burgere og steaks hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Bestil takeaway og levering, eller book bord online.',
+    description: 'Restaurant og pizzaria på Amager med stenovnspizza, pasta, burgere og steaks. Alt kød er halal. Bestil takeaway og levering, eller book bord online.',
   },
   '/ramadan': {
     title: 'Ramadan 2027 på Amager | Iftar og halal mad | Esmeralda',
@@ -110,6 +110,7 @@ const BURGER_MORE = guide('burger', 'Hvilken burger skal du vælge?', [
   '<b>Ved siden af:</b> <a href="/dishes/pommes-frites">pommes frites</a> og en dip',
 ], '/_assets/a9dde279b25255807f2f976f.avif', 'Esmeralda Burger med rucola, tomat og smeltet mozzarella', [
   ['Hvad koster en burger hos Esmeralda?', `Tre af burgerne koster ${kr('39-esmeralda-burger')}, og Steak Burger med oksemørbrad koster ${kr('41-steak-burger')}`],
+  ['Hvor kan man spise burger på Amager?', 'I vores restaurant på Albaniensgade 6, 2300 København S, to minutter fra Lergravsparken Metro. Vi har åbent alle dage kl. 11–22.'],
   ['Er burgerne halal?', 'Ja, alt kød er 100 % halal-certificeret, og vi bruger kalkunbacon.'],
   ['Kan jeg få en burger leveret på Amager?', 'Ja. Bestil online, og få den leveret, eller hent den på Albaniensgade 6.'],
   ['Har I en burger med kylling?', 'Ja, Crispy Fried Chicken Burger med sprød kylling, ost og bacon.'],
@@ -145,10 +146,10 @@ export const CATEGORY_SEO: Readonly<Record<string, Seo & { h1: string; intro: st
     more: PASTA_MORE,
   },
   '/menu/burger': {
-    title: 'Halal burger på Amager | Burgere fra 99 kr. | Esmeralda',
-    description: 'Burgere med oksekød, oksemørbrad og sprød kylling fra 99 kr. hos Esmeralda på Albaniensgade 6, Amager. Alt kød er halal. Bestil online eller book bord.',
-    h1: 'Burgere på Amager',
-    intro: '<p>Fire hjemmelavede burgere fra køkkenet på Albaniensgade 6: to med oksekød, en med sprød kylling og en med oksemørbrad. <a href="/halal-restaurant-amager">Alt kød er halal</a>, og baconen er kalkunbacon.</p><p>Bestil burgere som <a href="/takeaway-amager">takeaway eller levering på Amager</a>, eller <a href="/bordbooking">book bord</a> og spis dem i restauranten.</p>',
+    title: 'Burger på Amager | Halal burgere fra 99 kr. | Esmeralda',
+    description: 'Burger på Amager fra 99 kr.: oksekød, oksemørbrad eller sprød kylling hos Esmeralda på Albaniensgade 6. Alt kød er halal. Bestil online eller book bord.',
+    h1: 'Burger på Amager',
+    intro: '<p>Få en hjemmelavet burger på Amager, to minutter fra Lergravsparken Metro. Vi har fire burgere: to med oksekød, en med sprød kylling og en med oksemørbrad. <a href="/halal-restaurant-amager">Alt kød er halal</a>, og baconen er kalkunbacon.</p><p>Bestil burgere som <a href="/takeaway-amager">takeaway eller levering på Amager</a>, eller <a href="/bordbooking">book bord</a> og spis dem i restauranten.</p>',
     more: BURGER_MORE,
   },
   '/menu/a-la-carte': {
