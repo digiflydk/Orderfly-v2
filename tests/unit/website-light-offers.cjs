@@ -51,22 +51,22 @@ test('offer facts: Pizza Pazza names the six pizzas and where it applies; the th
 
 test('landing pages: short unique head, working links, in the sitemap and linked from every footer',async()=>{
  const paths=Object.keys(LANDING_PAGES),sitemap=await (await live('/sitemap.xml')).text(),home=await (await live('/')).text(),heads=new Set();
- assert.equal(paths.length,7);
+ assert.equal(paths.length,8);
  for(const path of paths){
   const offer=LANDING_PAGES[path],text=value=>value.replace(/&amp;/g,'&');
   assert.ok(text(offer.title).length<=70&&text(offer.description).length<=160,path);heads.add(offer.title).add(offer.description);
-  assert.ok(sitemap.includes(`<loc>https://www.esmeraldapizza.dk${path}</loc>`)&&(path==='/en/gluten-free-pizza-copenhagen'?LANDING_PAGES['/en'].main:home.slice(home.indexOf('<footer'))).includes(`href="${path}"`),path);
+  assert.ok(sitemap.includes(`<loc>https://www.esmeraldapizza.dk${path}</loc>`)&&(path.startsWith('/en/')?LANDING_PAGES['/en'].main:home.slice(home.indexOf('<footer'))).includes(`href="${path}"`),path);
   assert.doesNotMatch(offer.main,/brunch|øl\b|vin\b|cocktail(?<!mocktail)/i,path);
   for(const [,href] of offer.main.matchAll(/href="(\/[^"]*)"/g))assert.equal((await live(href)).status,200,href);
  }
- assert.equal(heads.size,14);
+ assert.equal(heads.size,16);
  // The gluten-free page warns about flour in the kitchen, also in the answer search engines show.
  const gluten=LANDING_PAGES['/glutenfri-pizza-amager'];
  assert.match(gluten.main,/ikke love, at den er helt fri for spor af gluten/);assert.match(gluten.faq.find(([q])=>q.includes('cøliaki'))[1],/spor af gluten/);
 });
 
 test('the English pages are marked as English, linked with their Danish page, and warn about gluten',async()=>{
- for(const [da,en] of [['/italiensk-restaurant-amager','/en'],['/glutenfri-pizza-amager','/en/gluten-free-pizza-copenhagen']]){
+ for(const [da,en] of [['/italiensk-restaurant-amager','/en'],['/glutenfri-pizza-amager','/en/gluten-free-pizza-copenhagen'],['/halal-restaurant-amager','/en/halal-restaurant-copenhagen']]){
   for(const path of [da,en]){const h=head(await (await live(path)).text());
    for(const [lang,href] of [['da',da],['en',en]])assert.ok(h.includes(`<link href="https://www.esmeraldapizza.dk${href}" hreflang="${lang}" rel="alternate"/>`),path+lang);}
   assert.ok(LANDING_PAGES[en].main.includes('Questions and answers')&&!LANDING_PAGES[en].main.includes('Spørgsmål'),en);

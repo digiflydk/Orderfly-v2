@@ -98,7 +98,7 @@ export const OFFER_PAGES: Readonly<Record<string, Offer>> = { '/3-retters-menu':
 export const OFFER_URLS = Object.keys(OFFER_PAGES).map(path => ORIGIN + path);
 
 /** Danish and English pages about the same thing, linked with hreflang in both heads. */
-const TRANSLATIONS = [['/italiensk-restaurant-amager', '/en'], ['/glutenfri-pizza-amager', '/en/gluten-free-pizza-copenhagen']];
+const TRANSLATIONS = [['/italiensk-restaurant-amager', '/en'], ['/glutenfri-pizza-amager', '/en/gluten-free-pizza-copenhagen'], ['/halal-restaurant-amager', '/en/halal-restaurant-copenhagen']];
 const alternates = (path: string) => (TRANSLATIONS.find(pair => pair.includes(path)) ?? [])
   .map((href, i) => `<link href="${ORIGIN + href}" hreflang="${i ? 'en' : 'da'}" rel="alternate"/>`).join('');
 

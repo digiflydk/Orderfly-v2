@@ -90,3 +90,8 @@ Esmeralda does not serve Black Angus steak (owner, 2027-01-01), but the pinned p
 - `/halal-restaurant-amager` was only linked from the footer. The homepage text, the introductions on pizza, pasta, steak and burgers and the halal line on the dish pages now link to it.
 - The page also answers "halal mad på Amager" and "halal italiensk restaurant København", and has cards for takeaway and children. There is one page for the subject: do not add a second one.
 - Phrases guests search for that no page used are now answered on the existing pages: "mad ud af huset" and "aftensmad" (`/takeaway-amager`), "steakhouse" (`/menu/a-la-carte`), "steak frites" (`/steak-fries-amager`), pizza without pork (`/menu/pizza`) and "spisested" (`/italiensk-restaurant-amager`).
+
+## English halal page (1.33.0, 2027-01-01)
+
+- `/en/halal-restaurant-copenhagen` answers the English halal searches (restaurant, food, steak, pizza, burger, airport). It is the English version of `/halal-restaurant-amager` (hreflang both ways) and is linked from the text on `/en` and from the footer of the English pages. The sitemap now has 90 addresses.
+- The questions about halal steak and food near the airport moved from `/en` to this page, so the two do not compete.
