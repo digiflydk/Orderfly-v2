@@ -19,3 +19,12 @@ The owner asked (project chat, 2026-12-14) for everything sold in nemPOS but mis
 - `applyItem` re-reads everything in one transaction, rejects any change since the preview (source, card and translation hash and rebuilt plan) and creates the products, updates the card and adds the English atomically. No personal data.
 
 Tests: `node --test tests/unit/esmeralda-menu-card-nempos-migration.cjs`.
+
+## Costata di Manzo fjernet (2027-01-01)
+
+Esmeralda serverer ikke Black Angus steak (ejerbeslutning 2027-01-01). Migreringen `scripts/migrations/esmeralda-remove-costata-2027-01-01.mjs` (release 1.32.4) deaktiverer produktet "47. Costata di Manzo (240 g)" (`esmeralda-47-costata-di-manzo-240-g-20261214`, beholdes for historikken) og tager det af Amagers QR-menukort. Intet andet på kortet ændres.
+
+- `plan` læser kun. Den kræver Esmeraldas brand, Amager, ikke testdata, det præcise navn og at produktet er oprettet af denne migrering; kortet skal høre til Amager, og produktet må ikke være kortets forside. Den planlægger intet, når produktet er inaktivt og ikke på kortet, og færdiggør en halvt udført tilstand.
+- `applyItem` læser igen i én transaktion og afviser enhver ændring af produktet eller kortet siden forhåndsvisningen.
+
+Tests: `node --test tests/unit/esmeralda-remove-costata-migration.cjs`.
