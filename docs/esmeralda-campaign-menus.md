@@ -34,3 +34,15 @@ Tests: `node --test tests/unit/esmeralda-campaign-menus-migration.cjs` (creates 
 ## Steak-menu: billede og forretter (2026-12-30)
 
 Migreringen `scripts/migrations/esmeralda-steak-menu-photo-2026-12-30.mjs` (release 1.28.2) giver "Steak-menu – 3 retter" ejerens foto (tomatsuppe, entrecote med pommes og tiramisu, `public/images/esmeralda-v2/combos/steak-menu-3-retter.webp`) og teksten "Tomatsuppe eller bruschetta, 200 g entrecote med pommes og sauce samt hjemmelavet tiramisu. Kun i restauranten." Forretvalget i menuen var allerede Zuppa del Giorno eller Bruschetta. Den engelske tekst lægges i kortets oversættelser; eksisterende oversættelser bevares. Migreringen ændrer kun menuen, når teksten stadig er den oprindelige, og planlægger intet, når den har kørt. Test: `tests/unit/esmeralda-steak-menu-photo-migration.cjs`.
+
+## Menuerne som i nemPOS og Sandwich menu (2027-01-02)
+
+Migreringen `scripts/migrations/esmeralda-menus-pos-align-2027-01-02.mjs` (release 1.35.0) retter menuerne til, så de svarer til kassen (nemPOS), i webshoppen og på QR-menukortet:
+
+- De tre frokostmenuer har sodavandsvalget Pepsi, Pepsi Max, Faxe Kondi eller Faxe Kondi free 0,33 l (skal vælges, præcis én). Appelsin, Eksotisk og Pink er taget ud.
+- "Pizza & pasta-menu – 3 retter", "Steak-menu – 3 retter" og "Steak & fries" får gruppen `dip` "Vælg dip" (Mayo, Chili mayo, Remoulade, Ketchup; valgfri, højst én, inkluderet i prisen) efter hovedretten, og teksterne nævner dip. Steak-menuen hedder nu "Steak & Fries 3 retters".
+- Ny menu `comboMenus/esmeralda-sandwich-menu-20270102` "Sandwich menu", 120 kr., **Kun i restauranten** (`dineInOnly`, `orderTypes: ['pickup']`), alle dage uden tidsrum (kortet viser ingen tidslinje): 34. Husets sandwich eller 35. Kylling og bacon (+5 kr., så begge koster normalprisen + 35 kr.), Pommes frites, valgfri dip og en af de fire sodavand. Billedet er Husets sandwichs foto. Den lægges på kortet lige efter frokost-burgermenuen (kortets revision tælles op som ved en gemning i admin).
+- `calculatedNormalPrice*` og `priceDifferencePickup` regnes igen med kampagnereglen, hvor menuen stadig har dem (admin fjerner dem ved gemning, se `combo-menu-upsell.md`); den nye menu får dem ikke. Den valgfri dip og de ens prissatte sodavand ændrer ikke normalprisen.
+- Engelsk tekst for de nye navne, beskrivelser og gruppenavne lægges i kortets oversættelser; eksisterende oversættelser bevares.
+
+Sikkerhed: hver menu skal være kampagnens (brand, Amager, ikke testdata) med det forventede navn og tekst (eller allerede den nye), sodavandsgruppen skal være kampagnens syv eller allerede de fire, og en dipgruppe må kun findes, hvis den er præcis denne. Alle nye produkter kontrolleres (navn, pris, kategori, aktiv, brand, Amager). Alt skrives i én transaktion; når Sandwich menu findes fra denne migrering, planlægges intet, så senere ændringer i admin bevares. `applyItem` læser alt igen og afviser enhver ændring siden preview. Test: `tests/unit/esmeralda-menus-pos-align-migration.cjs`.
