@@ -10,6 +10,7 @@ import { pendingFeedbackMessage, type FeedbackMailKind, type FeedbackMailSource 
 import { readActiveQuestionsForBrand } from './question-store';
 import { transientReadError } from '@/lib/firestore-transient';
 import { feedbackAdminNotificationConfig, feedbackAdminNotifications, type FeedbackAdminNotificationSource } from './admin-notifications';
+import { buildFeedbackAdminSummary } from './admin-notification-summary';
 const never = Number.MAX_SAFE_INTEGER, leaseMs = 120000;
 type Lease = { eventId: string; lease: string; attempts: number };
 type Job = (FeedbackMailSource & { kind: FeedbackMailKind } | FeedbackAdminNotificationSource & { kind: 'adminNotification' }) & Lease;
@@ -30,10 +31,25 @@ async function context(job: Job) {
     if (!notifications.adminNotificationsEnabled || !notifications.adminNotificationEmail || notifications.adminNotificationEmail !== job.recipientEmail || notifications.adminNotificationEmail !== feedbackAdminNotificationConfig(job.brandId)?.recipientEmail ||
       !data || data.brandId !== job.brandId || data.locationId !== job.locationId || data.sourceId !== job.sourceId || data.sourceType !== job.sourceType ||
       brand.data()?.status !== 'active' || location.data()?.brandId !== job.brandId || location.data()?.isActive === false || !/^[a-f0-9]{64}$/.test(job.feedbackId)) return null;
+    // Resolve the respondent so the internal mail shows who answered (#1016). Dully has no stored identity.
+    const dully = job.sourceType === 'dully_order';
+    let respondentName = dully ? (settings.language === 'en' ? 'Dully customer' : 'Dully-kunde') : (settings.language === 'en' ? 'Unknown customer' : 'Ukendt kunde');
+    let respondentEmail: string | null = null;
+    if (!dully && typeof data.customerId === 'string' && data.customerId) {
+      const customer = (await db.collection('customers').doc(data.customerId).get()).data();
+      if (customer && customer.brandId === job.brandId) {
+        if (typeof customer.fullName === 'string' && customer.fullName.trim()) respondentName = customer.fullName.trim();
+        if (typeof customer.email === 'string' && customer.email.trim()) respondentEmail = customer.email.trim();
+      }
+    }
+    const feedbackSummary = buildFeedbackAdminSummary({
+      locale: settings.language, respondentName, respondentEmail, sourceType: job.sourceType, sourceId: job.sourceId,
+      receivedAt: data.receivedAt, rating: data.rating, npsScore: data.npsScore, comment: data.comment, responses: data.responses,
+    });
     return { email: notifications.adminNotificationEmail, settings, properties: {
       adminUrl: 'https://orderfly.dk/superadmin/feedback/' + job.feedbackId, feedbackId: job.feedbackId, brandId: job.brandId,
       brandName: String(brand.data()?.name || ''), locationName: String(location.data()?.name || ''),
-      sourceType: job.sourceType, sourceId: job.sourceId, language: settings.language,
+      sourceType: job.sourceType, sourceId: job.sourceId, language: settings.language, feedbackSummary,
     } };
   }
   const [settingsDoc, customer, brand, location, feedback] = await Promise.all([
