@@ -83,7 +83,9 @@ test('aligns the menus with nemPOS, adds the sandwich menu after the burger menu
  assert.equal(card.revision,4);assert.equal(card.updatedBy,`migration:${m.MIGRATION}`);
  const en=Object.fromEntries(data.get(m.TRANSLATIONS_PATH).entries.map(e=>[e.da,e.en]));
  assert.equal(en['Vælg dip'],'Kept by a person');assert.equal(en['Steak & Fries 3 retters'],'Steak & Fries 3 courses');
- assert.equal(en['Sandwich menu'],'Sandwich menu');assert.match(en[s.description],/^House sandwich or chicken and bacon/);
+ assert.equal(en['Sandwich menu'],'Sandwich menu');assert.match(en[s.description],/^House sandwich \(120 kr\.\) or chicken and bacon \(125 kr\.\)/);
+ // The card shows only the menu price, so the text names the chicken and bacon price (+5 kr.).
+ assert.match(s.description,/kylling og bacon \(125 kr\.\)/);
  // The guest card shows the sandwich menu after the burger menu, with its choices, in English too.
  const products=[...data].filter(([p])=>p.startsWith('products/')).map(([p,v])=>({id:p.split('/')[1],...v}));
  const combos=[...data].filter(([p])=>p.startsWith('comboMenus/')).map(([p,v])=>({id:p.split('/')[1],...v}));

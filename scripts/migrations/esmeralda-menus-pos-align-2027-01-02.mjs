@@ -42,14 +42,14 @@ export const CHANGES = [
   { id: IDS.steakFries, comboName: ['Steak & fries'], dipAfter: 'steak',
     description: [STEAK_FRIES_TEXT, '200 g entrecote med pommes frites, dip og sauce (champignon, peber eller bearnaise).'] },
 ];
-const SANDWICH_TEXT = 'Husets sandwich eller kylling og bacon med pommes frites, dip og en 0,33 l sodavand.';
+const SANDWICH_TEXT = 'Husets sandwich (120 kr.) eller kylling og bacon (125 kr.) med pommes frites, dip og en 0,33 l sodavand.';
 const ENGLISH = [
   ['Steak & Fries 3 retters', 'Steak & Fries 3 courses'],
   [CHANGES[3].description[1], 'Starter, pizza or pasta with a dip, and homemade tiramisu. Dine-in only.'],
   [CHANGES[4].description[1], 'Tomato soup or bruschetta, 200 g entrecôte with French fries, a dip and sauce, and homemade tiramisu. Dine-in only.'],
   [CHANGES[5].description[1], '200 g entrecôte with French fries, a dip and sauce (mushroom, pepper or béarnaise).'],
   ['Sandwich menu', 'Sandwich menu'],
-  [SANDWICH_TEXT, 'House sandwich or chicken and bacon with French fries, a dip and a 0.33 l soft drink.'],
+  [SANDWICH_TEXT, 'House sandwich (120 kr.) or chicken and bacon (125 kr.) with French fries, a dip and a 0.33 l soft drink.'],
   ['Vælg sandwich', 'Choose a sandwich'],
   ['Vælg dip', 'Choose a dip'],
 ];
