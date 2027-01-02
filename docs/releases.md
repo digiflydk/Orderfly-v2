@@ -4,6 +4,7 @@ Every release bumps `version` in `package.json` (semver: minor for features, pat
 
 | Release | Date | Issue/PR | What changed |
 |---|---|---|---|
+| 1.35.0 | 2027-01-02 | #1018 | The menus at Esmeralda Amager match the register: the three-course pizza & pasta menu is now two menus, Pizza 3 retters and Pasta 3 retters; the lunch menus include Pepsi, Pepsi Max, Faxe Kondi or Faxe Kondi free, the three-course menus and Steak & fries include a free dip, the steak menu is now called "Steak & Fries 3 retters", and the new restaurant-only Sandwich menu is on the QR menu card after the burger menu. |
 | 1.34.0 | 2027-01-01 | #1016 | The "new feedback" email to the restaurant now contains the answer itself — who gave it (name and email), every question and rating, and the comment — so you can read it without logging in. |
 | 1.33.1 | 2027-01-01 | Website SEO | The burger page and the homepage now use the words people on Amager search for most: burger, restaurant and pizzaria. The homepage text links straight to the pizza, burger, pasta and steak pages. |
 | 1.33.0 | 2027-01-01 | Website SEO | New page in English for visitors looking for halal food: halal restaurant in Copenhagen, with steak, pizza, burgers and pasta, prices and the way from the airport. |

@@ -19,7 +19,7 @@ Each workflow has its own concurrency group (`firestore-rules`, `firestore-index
 ## Runbooks for one-time migrations
 
 - [test-order-cleanup-2026-10-18.md](test-order-cleanup-2026-10-18.md): sletning af testordrerne fra live-testen 2026-10-18.
-- [esmeralda-campaign-menus.md](esmeralda-campaign-menus.md): Esmeraldas kampagnemenuer i Amager (`esmeralda-campaign-menus-2026-12-14`; steak-menuens billede og forretter: `esmeralda-steak-menu-photo-2026-12-30`), oprettes automatisk efter merge.
+- [esmeralda-campaign-menus.md](esmeralda-campaign-menus.md): Esmeraldas kampagnemenuer i Amager (`esmeralda-campaign-menus-2026-12-14`; steak-menuens billede og forretter: `esmeralda-steak-menu-photo-2026-12-30`; menuerne som i nemPOS og Sandwich menu: `esmeralda-menus-pos-align-2027-01-02`), oprettes automatisk efter merge.
 - [esmeralda-menu-card-nempos.md](esmeralda-menu-card-nempos.md): retter og drikke fra nemPOS, der manglede på Amagers QR-menukort (`esmeralda-menu-card-nempos-2026-12-14`), oprettes som "Kun i restauranten" og lægges på kortet automatisk efter merge; Costata di Manzo fjernes igen med `esmeralda-remove-costata-2027-01-01`.
 - [esmeralda-menu-categories.md](esmeralda-menu-categories.md): Esmeraldas kategorier samles til "Tilbehør & dip" og "Vand & Sodavand", Galvanina og is slås fra, og San Pellegrino og Depanneur kan bestilles online (`esmeralda-menu-categories-2026-12-21`).
 - [esmeralda-menu-card-drink-prices.md](esmeralda-menu-card-drink-prices.md): QR-menukortet viser nemPOS-priserne på sodavand og kildevand (`esmeralda-menu-card-drink-prices-2026-12-26`), og lille/stor sodavand med smage (`esmeralda-menu-card-soft-drinks-2026-12-26`).
